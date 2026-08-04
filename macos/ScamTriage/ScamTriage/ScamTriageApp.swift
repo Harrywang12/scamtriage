@@ -1,32 +1,33 @@
-//
-//  ScamTriageApp.swift
-//  ScamTriage
-//
-//  Created by Harrison Wang on 2026-08-04.
-//
-
 import SwiftUI
-import SwiftData
 
 @main
 struct ScamTriageApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        WindowGroup("Scam Triage", id: "main") {
+            ContentView(model: model)
         }
-        .modelContainer(sharedModelContainer)
+        .defaultSize(width: 820, height: 680)
+
+        MenuBarExtra {
+            MenuBarView(model: model)
+        } label: {
+            Label("Scam Triage", systemImage: menuBarIcon)
+        }
+
+        Settings {
+            SettingsView()
+        }
+    }
+
+    private var menuBarIcon: String {
+        if model.isWatchingActive {
+            return "eye.circle.fill"
+        }
+        if model.status == .paused {
+            return "pause.circle.fill"
+        }
+        return "checkmark.shield"
     }
 }

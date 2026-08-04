@@ -10,6 +10,7 @@
 # Build output
 DerivedData/
 build/
+.build/
 
 # Python
 .venv/

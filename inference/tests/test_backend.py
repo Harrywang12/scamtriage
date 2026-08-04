@@ -1,0 +1,45 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from scam_triage_inference.backend import FakeModelBackend
+from scam_triage_inference.models import InputEvent, InputSource, Verdict
+
+
+def make_event(text: str) -> InputEvent:
+    return InputEvent(
+        request_id=uuid4(),
+        source=InputSource.PASTE,
+        captured_at=datetime.now(UTC),
+        text=text,
+    )
+
+
+def test_fake_backend_returns_evidence_from_input() -> None:
+    text = "CRA final notice: pay a fee immediately using a gift card."
+
+    result = FakeModelBackend().analyze(make_event(text))
+
+    assert result.verdict is Verdict.SUSPICIOUS
+    assert 0 < len(result.red_flags) <= 3
+    assert all(flag.quote in text for flag in result.red_flags)
+    assert set(result.gate_categories) >= {"money", "urgency", "authority"}
+
+
+def test_fake_backend_is_deterministic() -> None:
+    event = make_event("Your appointment is tomorrow at 10.")
+    backend = FakeModelBackend()
+
+    first = backend.analyze(event)
+    second = backend.analyze(event)
+
+    assert first == second
+    assert first.verdict is Verdict.SAFE
+    assert "not guaranteed" not in first.scam_type.lower()
+    assert first.next_step
+
+
+def test_fake_backend_preserves_uncertainty_for_one_signal() -> None:
+    result = FakeModelBackend().analyze(make_event("Please act now."))
+
+    assert result.verdict is Verdict.UNCERTAIN
+    assert result.red_flags[0].quote == "act now"

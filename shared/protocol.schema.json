@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scamtriage.local/protocol.schema.json",
+  "title": "Scam Triage IPC Protocol",
+  "$defs": {
+    "inputSource": {
+      "type": "string",
+      "enum": ["screen", "safari", "chrome", "paste", "audio_file", "microphone"]
+    },
+    "inputMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ocr_confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "asr_confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "categories_from_gate": {"type": "array", "items": {"type": "string"}},
+        "audio_start_seconds": {"type": ["number", "null"], "minimum": 0},
+        "audio_end_seconds": {"type": ["number", "null"], "minimum": 0}
+      }
+    },
+    "inputEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "request_id", "source", "captured_at", "text", "language", "metadata"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "request_id": {"type": "string", "format": "uuid"},
+        "source": {"$ref": "#/$defs/inputSource"},
+        "captured_at": {"type": "string", "format": "date-time"},
+        "application_bundle_id": {"type": ["string", "null"]},
+        "window_title": {"type": ["string", "null"]},
+        "browser_tab_id": {"type": ["string", "null"]},
+        "url": {"type": ["string", "null"]},
+        "text": {"type": "string", "minLength": 1},
+        "language": {"type": "string", "minLength": 1},
+        "metadata": {"$ref": "#/$defs/inputMetadata"}
+      }
+    },
+    "redFlag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quote", "reason"],
+      "properties": {
+        "quote": {"type": "string", "minLength": 1},
+        "reason": {"type": "string", "minLength": 1},
+        "start_seconds": {"type": ["number", "null"], "minimum": 0},
+        "end_seconds": {"type": ["number", "null"], "minimum": 0}
+      }
+    },
+    "scamAnalysisResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "scam_type", "red_flags", "next_step", "language", "confidence", "source", "gate_categories"],
+      "properties": {
+        "verdict": {"type": "string", "enum": ["SCAM", "SUSPICIOUS", "SAFE", "UNCERTAIN"]},
+        "scam_type": {"type": "string", "minLength": 1},
+        "red_flags": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/redFlag"}},
+        "next_step": {"type": "string", "minLength": 1},
+        "language": {"type": "string", "minLength": 1},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "source": {"$ref": "#/$defs/inputSource"},
+        "gate_categories": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/inputEvent"},
+    {"$ref": "#/$defs/scamAnalysisResult"}
+  ]
+}

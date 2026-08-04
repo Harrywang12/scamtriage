@@ -23,21 +23,12 @@ final class ScamTriageUITests: XCTestCase {
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testMainWindowContainsPhaseOneControls() throws {
         let app = XCUIApplication()
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-    }
-
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+        XCTAssertTrue(app.buttons["startWatchingButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["pasteTextButton"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["statusIndicator"].exists)
     }
 }

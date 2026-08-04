@@ -1,59 +1,183 @@
-//
-//  ContentView.swift
-//  ScamTriage
-//
-//  Created by Harrison Wang on 2026-08-04.
-//
-
+import AppKit
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @ObservedObject var model: AppModel
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
+        VStack(spacing: 0) {
+            header
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    controls
+
+                    if model.showsPermissionScreen {
+                        PermissionView(model: model)
+                    }
+
+                    pasteSection
+
+                    if let result = model.result {
+                        ResultCardView(result: result, onDismiss: model.dismissResult)
+                    }
+
+                    if let errorMessage = model.errorMessage {
+                        errorView(errorMessage)
                     }
                 }
-                .onDelete(perform: deleteItems)
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(28)
+                .frame(maxWidth: .infinity)
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-            .toolbar {
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
+        }
+        .frame(minWidth: 680, minHeight: 560)
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "checkmark.shield.fill")
+                .font(.system(size: 30))
+                .foregroundStyle(.teal)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Scam Triage")
+                    .font(.title2.weight(.semibold))
+                Text("Private, offline message review")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            statusIndicator
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var statusIndicator: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(statusColor)
+                .frame(width: 9, height: 9)
+            Text(model.status.title)
+                .font(.callout.weight(.medium))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(statusColor.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("statusIndicator")
+    }
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            Button(action: model.startWatching) {
+                Label(
+                    model.status == .paused ? "Resume" : "Start Watching",
+                    systemImage: model.status == .paused ? "play.fill" : "eye.fill"
+                )
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.teal)
+            .disabled(!model.canStart)
+            .accessibilityIdentifier("startWatchingButton")
+
+            Button(action: model.pause) {
+                Label("Pause", systemImage: "pause.fill")
+            }
+            .disabled(!model.canPause)
+
+            Button(role: .destructive, action: model.stop) {
+                Label("Stop", systemImage: "stop.fill")
+            }
+            .disabled(!model.canStop)
+
+            Spacer()
+
+            SettingsLink {
+                Label("Settings", systemImage: "gearshape")
+            }
+        }
+        .controlSize(.large)
+    }
+
+    private var pasteSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Check pasted text")
+                        .font(.title3.weight(.semibold))
+                    Text("Text is sent only to the local inference process.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button(action: pasteFromClipboard) {
+                    Label("Paste Text", systemImage: "doc.on.clipboard")
+                }
+                .accessibilityIdentifier("pasteTextButton")
+            }
+
+            TextEditor(text: $model.pasteText)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(10)
+                .frame(minHeight: 140)
+                .background(Color(nsColor: .textBackgroundColor))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+                }
+                .accessibilityLabel("Text to analyze")
+
+            HStack {
+                Text("Content is kept in memory and is not written to logs.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    Task { await model.analyzePastedText() }
+                } label: {
+                    if model.status == .processing {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Label("Analyze", systemImage: "magnifyingglass")
                     }
                 }
-            }
-        } detail: {
-            Text("Select an item")
-        }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.canAnalyzePaste)
+                .accessibilityIdentifier("analyzePasteButton")
             }
         }
     }
-}
 
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+    private func errorView(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.red)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func pasteFromClipboard() {
+        model.useClipboardText(NSPasteboard.general.string(forType: .string))
+    }
+
+    private var statusColor: Color {
+        switch model.status {
+        case .watching: .green
+        case .paused, .requestingPermission: .orange
+        case .processing: .blue
+        case .warning, .error: .red
+        case .stopped: .secondary
+        }
+    }
 }
