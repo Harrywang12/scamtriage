@@ -1,40 +1,68 @@
 import Combine
+import CoreGraphics
 import Foundation
 
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var status: AppStatus = .stopped
     @Published private(set) var monitoringSessionActive = false
+    @Published private(set) var capturePaused = false
     @Published private(set) var result: ScamAnalysisResult?
     @Published private(set) var errorMessage: String?
+    @Published private(set) var availableDisplays: [CaptureDisplayOption] = []
+    @Published private(set) var latestChangeReport: ChangedRegionReport?
     @Published var pasteText = ""
     @Published var showsPermissionScreen = false
+    @Published var showsCaptureSelection = false
+    @Published var captureMode: CaptureMode = .applications
+    @Published var selectedDisplayIDs: Set<CGDirectDisplayID> = []
 
     private let client: any AnalysisClient
     private let permission: any ScreenRecordingPermissionProviding
+    private let captureCoordinator: any ScreenCaptureCoordinating
 
     convenience init() {
-        self.init(client: UnixSocketClient(), permission: ScreenRecordingPermission())
+        self.init(
+            client: UnixSocketClient(),
+            permission: ScreenRecordingPermission(),
+            captureCoordinator: ScreenCaptureCoordinator()
+        )
+    }
+
+    convenience init(
+        client: any AnalysisClient,
+        permission: any ScreenRecordingPermissionProviding
+    ) {
+        self.init(
+            client: client,
+            permission: permission,
+            captureCoordinator: ScreenCaptureCoordinator()
+        )
     }
 
     init(
         client: any AnalysisClient,
-        permission: any ScreenRecordingPermissionProviding
+        permission: any ScreenRecordingPermissionProviding,
+        captureCoordinator: any ScreenCaptureCoordinating
     ) {
         self.client = client
         self.permission = permission
+        self.captureCoordinator = captureCoordinator
+        captureCoordinator.eventHandler = { [weak self] event in
+            self?.handleCaptureEvent(event)
+        }
     }
 
     var isWatchingActive: Bool {
-        monitoringSessionActive && status != .paused && status != .error
+        monitoringSessionActive && !capturePaused
     }
 
     var canStart: Bool {
-        !monitoringSessionActive || status == .paused
+        !monitoringSessionActive || capturePaused
     }
 
     var canPause: Bool {
-        monitoringSessionActive && status != .paused
+        monitoringSessionActive && !capturePaused
     }
 
     var canStop: Bool {
@@ -46,10 +74,16 @@ final class AppModel: ObservableObject {
             && status != .processing
     }
 
-    func startWatching() {
+    func startWatching() async {
         errorMessage = nil
-        if monitoringSessionActive && status == .paused {
-            status = .watching
+        if monitoringSessionActive && capturePaused {
+            do {
+                try await captureCoordinator.resume()
+                capturePaused = false
+                status = .watching
+            } catch {
+                handleCaptureFailure(error)
+            }
             return
         }
 
@@ -59,17 +93,20 @@ final class AppModel: ObservableObject {
             return
         }
 
-        monitoringSessionActive = true
-        status = .watching
+        status = .stopped
         showsPermissionScreen = false
+        showsCaptureSelection = true
     }
 
-    func requestScreenRecordingAccess() {
+    func requestScreenRecordingAccess() async {
         status = .requestingPermission
         if permission.requestAccess() {
-            monitoringSessionActive = true
-            status = .watching
+            status = .stopped
             showsPermissionScreen = false
+            showsCaptureSelection = true
+            errorMessage = nil
+        } else {
+            errorMessage = "Screen Recording permission was denied. Allow Scam Triage in System Settings, then try again."
         }
     }
 
@@ -77,16 +114,52 @@ final class AppModel: ObservableObject {
         permission.openSettings()
     }
 
-    func pause() {
+    func pause() async {
         guard monitoringSessionActive else { return }
-        status = .paused
+        do {
+            try await captureCoordinator.pause()
+            capturePaused = true
+            status = .paused
+        } catch {
+            handleCaptureFailure(error)
+        }
     }
 
-    func stop() {
+    func stop() async {
         monitoringSessionActive = false
+        capturePaused = false
         status = .stopped
         errorMessage = nil
         showsPermissionScreen = false
+        showsCaptureSelection = false
+        latestChangeReport = nil
+        await captureCoordinator.stop()
+    }
+
+    func loadAvailableDisplays() async {
+        do {
+            availableDisplays = try await captureCoordinator.availableDisplays()
+            selectedDisplayIDs.formIntersection(Set(availableDisplays.map(\.id)))
+            if selectedDisplayIDs.isEmpty, let first = availableDisplays.first {
+                selectedDisplayIDs.insert(first.id)
+            }
+        } catch {
+            handleCaptureFailure(error)
+        }
+    }
+
+    func confirmCaptureSelection() async {
+        errorMessage = nil
+        showsCaptureSelection = false
+        if captureMode == .multipleDisplays {
+            do {
+                try await captureCoordinator.startDisplays(ids: selectedDisplayIDs)
+            } catch {
+                handleCaptureFailure(error)
+            }
+        } else {
+            captureCoordinator.presentSystemPicker(for: captureMode)
+        }
     }
 
     func useClipboardText(_ text: String?) {
@@ -97,7 +170,6 @@ final class AppModel: ObservableObject {
         let text = pasteText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, status != .processing else { return }
 
-        let statusBeforeAnalysis = status
         status = .processing
         errorMessage = nil
         result = nil
@@ -114,7 +186,7 @@ final class AppModel: ObservableObject {
             if analysis.verdict == .scam || analysis.verdict == .suspicious {
                 status = .warning
             } else if monitoringSessionActive {
-                status = statusBeforeAnalysis == .paused ? .paused : .watching
+                status = capturePaused ? .paused : .watching
             } else {
                 status = .stopped
             }
@@ -127,8 +199,45 @@ final class AppModel: ObservableObject {
     func dismissResult() {
         result = nil
         if status == .warning {
-            status = monitoringSessionActive ? .watching : .stopped
+            status = monitoringSessionActive ? (capturePaused ? .paused : .watching) : .stopped
         }
+    }
+
+    private func handleCaptureEvent(_ event: CaptureCoordinatorEvent) {
+        switch event {
+        case .started:
+            monitoringSessionActive = true
+            capturePaused = false
+            status = .watching
+            errorMessage = nil
+            showsCaptureSelection = false
+        case .pausedForLock:
+            if monitoringSessionActive {
+                capturePaused = true
+                status = .paused
+            }
+        case .resumedAfterUnlock:
+            if monitoringSessionActive {
+                capturePaused = false
+                status = .watching
+            }
+        case let .regionsChanged(report):
+            latestChangeReport = report
+        case let .failed(message):
+            monitoringSessionActive = false
+            capturePaused = false
+            status = .error
+            errorMessage = message
+            Task { await captureCoordinator.stop() }
+        }
+    }
+
+    private func handleCaptureFailure(_ error: any Error) {
+        monitoringSessionActive = false
+        capturePaused = false
+        status = .error
+        errorMessage = error.localizedDescription
+        Task { await captureCoordinator.stop() }
     }
 }
 

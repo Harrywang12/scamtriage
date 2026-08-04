@@ -26,6 +26,13 @@ struct ContentView: View {
                     if let errorMessage = model.errorMessage {
                         errorView(errorMessage)
                     }
+
+                    #if DEBUG
+                    if UserDefaults.standard.bool(forKey: "showChangedRegions"),
+                       let report = model.latestChangeReport {
+                        ChangedRegionOverlay(report: report)
+                    }
+                    #endif
                 }
                 .frame(maxWidth: 760, alignment: .leading)
                 .padding(28)
@@ -33,6 +40,9 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 680, minHeight: 560)
+        .sheet(isPresented: $model.showsCaptureSelection) {
+            CaptureSelectionView(model: model)
+        }
     }
 
     private var header: some View {
@@ -76,10 +86,12 @@ struct ContentView: View {
 
     private var controls: some View {
         HStack(spacing: 10) {
-            Button(action: model.startWatching) {
+            Button {
+                Task { await model.startWatching() }
+            } label: {
                 Label(
-                    model.status == .paused ? "Resume" : "Start Watching",
-                    systemImage: model.status == .paused ? "play.fill" : "eye.fill"
+                    model.capturePaused ? "Resume" : "Start Watching",
+                    systemImage: model.capturePaused ? "play.fill" : "eye.fill"
                 )
             }
             .buttonStyle(.borderedProminent)
@@ -87,12 +99,16 @@ struct ContentView: View {
             .disabled(!model.canStart)
             .accessibilityIdentifier("startWatchingButton")
 
-            Button(action: model.pause) {
+            Button {
+                Task { await model.pause() }
+            } label: {
                 Label("Pause", systemImage: "pause.fill")
             }
             .disabled(!model.canPause)
 
-            Button(role: .destructive, action: model.stop) {
+            Button(role: .destructive) {
+                Task { await model.stop() }
+            } label: {
                 Label("Stop", systemImage: "stop.fill")
             }
             .disabled(!model.canStop)

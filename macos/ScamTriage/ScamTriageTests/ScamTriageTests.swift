@@ -59,30 +59,77 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(result.source, .paste)
     }
 
-    func testWatchingRequiresPermissionAndCanPauseAndStop() {
+    func testWatchingRequiresPermissionAndCanPauseAndStop() async {
         let permission = StubPermission(hasAccess: false)
-        let model = AppModel(client: StubClient(result: .safeFixture), permission: permission)
+        let coordinator = StubCaptureCoordinator()
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: permission,
+            captureCoordinator: coordinator
+        )
 
-        model.startWatching()
+        await model.startWatching()
         XCTAssertEqual(model.status, .requestingPermission)
         XCTAssertTrue(model.showsPermissionScreen)
         XCTAssertFalse(model.monitoringSessionActive)
 
         permission.accessGranted = true
-        model.startWatching()
+        await model.startWatching()
+        XCTAssertTrue(model.showsCaptureSelection)
+        XCTAssertEqual(model.status, .stopped)
+
+        await model.confirmCaptureSelection()
         XCTAssertEqual(model.status, .watching)
         XCTAssertTrue(model.isWatchingActive)
+        XCTAssertEqual(coordinator.presentedMode, .applications)
 
-        model.pause()
+        await model.pause()
+        XCTAssertEqual(model.status, .paused)
+        XCTAssertFalse(model.isWatchingActive)
+        XCTAssertEqual(coordinator.pauseCount, 1)
+
+        await model.startWatching()
+        XCTAssertEqual(model.status, .watching)
+        XCTAssertEqual(coordinator.resumeCount, 1)
+
+        await model.stop()
+        XCTAssertEqual(model.status, .stopped)
+        XCTAssertFalse(model.monitoringSessionActive)
+        XCTAssertEqual(coordinator.stopCount, 1)
+    }
+
+    func testPermissionDeniedRemainsActionable() async {
+        let permission = StubPermission(hasAccess: false)
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: permission,
+            captureCoordinator: StubCaptureCoordinator()
+        )
+
+        await model.requestScreenRecordingAccess()
+
+        XCTAssertEqual(model.status, .requestingPermission)
+        XCTAssertTrue(model.errorMessage?.contains("denied") == true)
+        XCTAssertFalse(model.monitoringSessionActive)
+    }
+
+    func testScreenLockPausesAndUnlockResumesIndicator() async {
+        let coordinator = StubCaptureCoordinator()
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: coordinator
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+
+        coordinator.send(.pausedForLock)
         XCTAssertEqual(model.status, .paused)
         XCTAssertFalse(model.isWatchingActive)
 
-        model.startWatching()
+        coordinator.send(.resumedAfterUnlock)
         XCTAssertEqual(model.status, .watching)
-
-        model.stop()
-        XCTAssertEqual(model.status, .stopped)
-        XCTAssertFalse(model.monitoringSessionActive)
+        XCTAssertTrue(model.isWatchingActive)
     }
 
     func testPasteAnalysisDisplaysWarningResult() async {
@@ -199,6 +246,44 @@ private final class StubPermission: ScreenRecordingPermissionProviding {
     func hasAccess() -> Bool { accessGranted }
     func requestAccess() -> Bool { accessGranted }
     func openSettings() {}
+}
+
+@MainActor
+private final class StubCaptureCoordinator: ScreenCaptureCoordinating {
+    var eventHandler: ((CaptureCoordinatorEvent) -> Void)?
+    var presentedMode: CaptureMode?
+    var pauseCount = 0
+    var resumeCount = 0
+    var stopCount = 0
+
+    func presentSystemPicker(for mode: CaptureMode) {
+        presentedMode = mode
+        eventHandler?(.started)
+    }
+
+    func availableDisplays() async throws -> [CaptureDisplayOption] {
+        [CaptureDisplayOption(id: 1, name: "Test Display", width: 1600, height: 900)]
+    }
+
+    func startDisplays(ids: Set<CGDirectDisplayID>) async throws {
+        eventHandler?(.started)
+    }
+
+    func pause() async throws {
+        pauseCount += 1
+    }
+
+    func resume() async throws {
+        resumeCount += 1
+    }
+
+    func stop() async {
+        stopCount += 1
+    }
+
+    func send(_ event: CaptureCoordinatorEvent) {
+        eventHandler?(event)
+    }
 }
 
 private extension ScamAnalysisResult {

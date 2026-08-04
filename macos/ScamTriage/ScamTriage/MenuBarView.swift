@@ -12,20 +12,27 @@ struct MenuBarView: View {
 
             Divider()
 
-            Button(action: model.startWatching) {
+            Button {
+                Task { await model.startWatching() }
+                showMainWindow()
+            } label: {
                 Label(
-                    model.status == .paused ? "Resume" : "Start Watching",
-                    systemImage: model.status == .paused ? "play.fill" : "eye.fill"
+                    model.capturePaused ? "Resume" : "Start Watching",
+                    systemImage: model.capturePaused ? "play.fill" : "eye.fill"
                 )
             }
             .disabled(!model.canStart)
 
-            Button(action: model.pause) {
+            Button {
+                Task { await model.pause() }
+            } label: {
                 Label("Pause", systemImage: "pause.fill")
             }
             .disabled(!model.canPause)
 
-            Button(role: .destructive, action: model.stop) {
+            Button(role: .destructive) {
+                Task { await model.stop() }
+            } label: {
                 Label("Stop", systemImage: "stop.fill")
             }
             .disabled(!model.canStop)

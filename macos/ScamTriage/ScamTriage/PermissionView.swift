@@ -20,7 +20,9 @@ struct PermissionView: View {
                 .foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {
-                    Button("Request Access", action: model.requestScreenRecordingAccess)
+                    Button("Request Access") {
+                        Task { await model.requestScreenRecordingAccess() }
+                    }
                         .buttonStyle(.borderedProminent)
                         .tint(.orange)
                     Button("Open System Settings", action: model.openScreenRecordingSettings)

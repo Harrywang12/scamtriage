@@ -25,7 +25,7 @@ struct ScamTriageApp: App {
         if model.isWatchingActive {
             return "eye.circle.fill"
         }
-        if model.status == .paused {
+        if model.capturePaused {
             return "pause.circle.fill"
         }
         return "checkmark.shield"

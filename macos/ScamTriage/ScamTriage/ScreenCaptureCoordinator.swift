@@ -1,0 +1,435 @@
+import AppKit
+import CoreMedia
+import CoreVideo
+import ScreenCaptureKit
+
+@MainActor
+final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
+    var eventHandler: ((CaptureCoordinatorEvent) -> Void)?
+
+    private let picker = SCContentSharingPicker.shared
+    private var sessions: [CaptureStreamSession] = []
+    private var notificationTokens: [NSObjectProtocol] = []
+    private var paused = false
+    private var pausedForLock = false
+    private var stopping = false
+
+    override init() {
+        super.init()
+        picker.add(self)
+        picker.isActive = true
+        picker.maximumStreamCount = 8
+        observeSessionActivity()
+    }
+
+    deinit {
+        picker.remove(self)
+        for token in notificationTokens {
+            NSWorkspace.shared.notificationCenter.removeObserver(token)
+        }
+    }
+
+    func presentSystemPicker(for mode: CaptureMode) {
+        guard mode != .multipleDisplays else {
+            eventHandler?(.failed(CaptureCoordinatorError.unsupportedPickerMode.localizedDescription))
+            return
+        }
+
+        var configuration = SCContentSharingPickerConfiguration()
+        configuration.allowedPickerModes = pickerModes(for: mode)
+        configuration.excludedBundleIDs = Bundle.main.bundleIdentifier.map { [$0] } ?? []
+        configuration.excludedWindowIDs = NSApp.windows.map(\.windowNumber)
+        configuration.allowsChangingSelectedContent = false
+        picker.defaultConfiguration = configuration
+        picker.present(using: contentStyle(for: mode))
+    }
+
+    func availableDisplays() async throws -> [CaptureDisplayOption] {
+        let content = try await SCShareableContent.current
+        return content.displays.map { display in
+            CaptureDisplayOption(
+                id: display.displayID,
+                name: screenName(for: display.displayID),
+                width: display.width,
+                height: display.height
+            )
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func startDisplays(ids: Set<CGDirectDisplayID>) async throws {
+        guard !ids.isEmpty else { throw CaptureCoordinatorError.noDisplaysSelected }
+        let content = try await SCShareableContent.current
+        let selectedDisplays = content.displays.filter { ids.contains($0.displayID) }
+        guard selectedDisplays.count == ids.count else {
+            throw CaptureCoordinatorError.selectedContentUnavailable
+        }
+
+        let ownApplication = content.applications.first { $0.processID == getpid() }
+        let ownWindows = content.windows.filter { $0.owningApplication?.processID == getpid() }
+        let selections = selectedDisplays.map { display in
+            let filter = self.filter(
+                for: display,
+                excluding: ownApplication,
+                ownWindows: ownWindows
+            )
+            return CaptureStreamSelection(
+                filter: filter,
+                sourceName: self.screenName(for: display.displayID)
+            )
+        }
+        try await replaceSessions(with: selections)
+    }
+
+    func pause() async throws {
+        guard !sessions.isEmpty, !paused else { return }
+        paused = true
+        sessions.forEach { $0.clearFrameData() }
+        for session in sessions {
+            try await session.stop()
+        }
+    }
+
+    func resume() async throws {
+        guard !sessions.isEmpty, paused else { return }
+        for session in sessions {
+            try await session.start()
+        }
+        paused = false
+    }
+
+    func stop() async {
+        stopping = true
+        paused = false
+        pausedForLock = false
+        let oldSessions = sessions
+        sessions = []
+        oldSessions.forEach { $0.clearFrameData() }
+        for session in oldSessions {
+            try? await session.stop()
+        }
+        stopping = false
+    }
+
+    private func startPickerSelection(_ filter: SCContentFilter) async {
+        do {
+            guard !containsOwnContent(filter) else {
+                throw CaptureCoordinatorError.selectedContentUnavailable
+            }
+
+            let selectedFilter: SCContentFilter
+            if filter.style == .display, let display = filter.includedDisplays.first {
+                let content = try await SCShareableContent.current
+                let ownApplication = content.applications.first { $0.processID == getpid() }
+                let ownWindows = content.windows.filter {
+                    $0.owningApplication?.processID == getpid()
+                }
+                selectedFilter = self.filter(
+                    for: display,
+                    excluding: ownApplication,
+                    ownWindows: ownWindows
+                )
+            } else {
+                selectedFilter = filter
+            }
+
+            let name = sourceName(for: selectedFilter)
+            try await replaceSessions(
+                with: [CaptureStreamSelection(filter: selectedFilter, sourceName: name)]
+            )
+        } catch {
+            eventHandler?(.failed(error.localizedDescription))
+        }
+    }
+
+    private func replaceSessions(with selections: [CaptureStreamSelection]) async throws {
+        await stop()
+        var newSessions: [CaptureStreamSession] = []
+
+        do {
+            for selection in selections {
+                let session = try CaptureStreamSession(
+                    selection: selection,
+                    delegate: self,
+                    onReport: { [weak self] report in
+                        self?.eventHandler?(.regionsChanged(report))
+                    }
+                )
+                newSessions.append(session)
+                try await session.start()
+            }
+        } catch {
+            newSessions.forEach { $0.clearFrameData() }
+            for session in newSessions {
+                try? await session.stop()
+            }
+            throw error
+        }
+
+        sessions = newSessions
+        paused = false
+        eventHandler?(.started)
+    }
+
+    private func filter(
+        for display: SCDisplay,
+        excluding ownApplication: SCRunningApplication?,
+        ownWindows: [SCWindow]
+    ) -> SCContentFilter {
+        if let ownApplication {
+            return SCContentFilter(
+                display: display,
+                excludingApplications: [ownApplication],
+                exceptingWindows: []
+            )
+        }
+        return SCContentFilter(display: display, excludingWindows: ownWindows)
+    }
+
+    private func containsOwnContent(_ filter: SCContentFilter) -> Bool {
+        filter.includedApplications.contains { $0.processID == getpid() }
+            || filter.includedWindows.contains { $0.owningApplication?.processID == getpid() }
+    }
+
+    private func pickerModes(for mode: CaptureMode) -> SCContentSharingPickerMode {
+        switch mode {
+        case .applications: [.singleApplication, .multipleApplications]
+        case .windows: [.singleWindow, .multipleWindows]
+        case .display: .singleDisplay
+        case .multipleDisplays: []
+        }
+    }
+
+    private func contentStyle(for mode: CaptureMode) -> SCShareableContentStyle {
+        switch mode {
+        case .applications: .application
+        case .windows: .window
+        case .display, .multipleDisplays: .display
+        }
+    }
+
+    private func sourceName(for filter: SCContentFilter) -> String {
+        switch filter.style {
+        case .application: "Selected applications"
+        case .window: "Selected windows"
+        case .display:
+            filter.includedDisplays.first.map { screenName(for: $0.displayID) } ?? "Display"
+        default: "Selected content"
+        }
+    }
+
+    private func screenName(for displayID: CGDirectDisplayID) -> String {
+        let matchingScreen = NSScreen.screens.first { screen in
+            (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?
+                .uint32Value == displayID
+        }
+        return matchingScreen?.localizedName ?? "Display \(displayID)"
+    }
+
+    private func observeSessionActivity() {
+        let center = NSWorkspace.shared.notificationCenter
+        notificationTokens.append(
+            center.addObserver(
+                forName: NSWorkspace.sessionDidResignActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.handleSessionLocked()
+                }
+            }
+        )
+        notificationTokens.append(
+            center.addObserver(
+                forName: NSWorkspace.sessionDidBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.handleSessionUnlocked()
+                }
+            }
+        )
+    }
+
+    private func handleSessionLocked() async {
+        guard !sessions.isEmpty, !paused else { return }
+        pausedForLock = true
+        do {
+            try await pause()
+            eventHandler?(.pausedForLock)
+        } catch {
+            eventHandler?(.failed(error.localizedDescription))
+        }
+    }
+
+    private func handleSessionUnlocked() async {
+        guard pausedForLock, !sessions.isEmpty else { return }
+        pausedForLock = false
+        do {
+            try await resume()
+            eventHandler?(.resumedAfterUnlock)
+        } catch {
+            eventHandler?(.failed(error.localizedDescription))
+        }
+    }
+}
+
+extension ScreenCaptureCoordinator: SCContentSharingPickerObserver {
+    nonisolated func contentSharingPicker(
+        _ picker: SCContentSharingPicker,
+        didCancelFor stream: SCStream?
+    ) {}
+
+    nonisolated func contentSharingPicker(
+        _ picker: SCContentSharingPicker,
+        didUpdateWith filter: SCContentFilter,
+        for stream: SCStream?
+    ) {
+        Task { @MainActor [weak self] in
+            await self?.startPickerSelection(filter)
+        }
+    }
+
+    nonisolated func contentSharingPickerStartDidFailWithError(_ error: any Error) {
+        Task { @MainActor [weak self] in
+            self?.eventHandler?(.failed(error.localizedDescription))
+        }
+    }
+}
+
+extension ScreenCaptureCoordinator: SCStreamDelegate {
+    nonisolated func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        Task { @MainActor [weak self] in
+            guard let self, !self.stopping, !self.paused else { return }
+            self.eventHandler?(.failed(error.localizedDescription))
+        }
+    }
+}
+
+private struct CaptureStreamSelection {
+    let filter: SCContentFilter
+    let sourceName: String
+}
+
+@MainActor
+private final class CaptureStreamSession {
+    private let stream: SCStream
+    private let processor: CaptureFrameProcessor
+    private var running = false
+
+    init(
+        selection: CaptureStreamSelection,
+        delegate: SCStreamDelegate,
+        onReport: @escaping @MainActor (ChangedRegionReport) -> Void
+    ) throws {
+        let configuration = Self.configuration(for: selection.filter)
+        processor = CaptureFrameProcessor(sourceName: selection.sourceName, onReport: onReport)
+        stream = SCStream(
+            filter: selection.filter,
+            configuration: configuration,
+            delegate: delegate
+        )
+        try stream.addStreamOutput(
+            processor,
+            type: .screen,
+            sampleHandlerQueue: processor.queue
+        )
+    }
+
+    func start() async throws {
+        guard !running else { return }
+        try await stream.startCapture()
+        running = true
+    }
+
+    func stop() async throws {
+        guard running else { return }
+        running = false
+        try await stream.stopCapture()
+    }
+
+    func clearFrameData() {
+        processor.clearFrameData()
+    }
+
+    private static func configuration(for filter: SCContentFilter) -> SCStreamConfiguration {
+        let configuration = SCStreamConfiguration()
+        let scale = max(1, Double(filter.pointPixelScale))
+        configuration.width = max(1, Int((filter.contentRect.width * scale).rounded()))
+        configuration.height = max(1, Int((filter.contentRect.height * scale).rounded()))
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: 2)
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
+        configuration.queueDepth = 2
+        configuration.showsCursor = false
+        configuration.showMouseClicks = false
+        configuration.capturesAudio = false
+        configuration.captureMicrophone = false
+        configuration.scalesToFit = true
+        configuration.preservesAspectRatio = true
+        return configuration
+    }
+}
+
+private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked Sendable {
+    let queue: DispatchQueue
+
+    private let detector = ChangedRegionDetector()
+    private let sourceName: String
+    private let onReport: @MainActor (ChangedRegionReport) -> Void
+    private var lastComparisonTime: TimeInterval = -.infinity
+
+    init(
+        sourceName: String,
+        onReport: @escaping @MainActor (ChangedRegionReport) -> Void
+    ) {
+        self.sourceName = sourceName
+        self.onReport = onReport
+        queue = DispatchQueue(label: "ca.scamtriage.capture.\(UUID().uuidString)")
+    }
+
+    func stream(
+        _ stream: SCStream,
+        didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
+        of outputType: SCStreamOutputType
+    ) {
+        guard outputType == .screen, sampleBuffer.isValid else { return }
+        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(
+            sampleBuffer,
+            createIfNecessary: false
+        ) as? [[SCStreamFrameInfo: Any]],
+            let statusValue = attachments.first?[.status] as? Int,
+            SCFrameStatus(rawValue: statusValue) == .complete else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastComparisonTime >= 0.5 else { return }
+        lastComparisonTime = now
+
+        guard let pixelBuffer = sampleBuffer.imageBuffer,
+              let frame = LuminanceFrame(pixelBuffer: pixelBuffer) else { return }
+        let result = detector.analyze(frame)
+        let normalizedRectangles = result.rectangles.map { rectangle in
+            CGRect(
+                x: rectangle.minX / Double(frame.width),
+                y: rectangle.minY / Double(frame.height),
+                width: rectangle.width / Double(frame.width),
+                height: rectangle.height / Double(frame.height)
+            )
+        }
+        let report = ChangedRegionReport(
+            sourceName: sourceName,
+            kind: result.kind,
+            normalizedRectangles: normalizedRectangles,
+            changedFraction: result.changedFraction
+        )
+        Task { @MainActor in
+            onReport(report)
+        }
+    }
+
+    func clearFrameData() {
+        queue.sync {
+            detector.clear()
+            lastComparisonTime = -.infinity
+        }
+    }
+}
