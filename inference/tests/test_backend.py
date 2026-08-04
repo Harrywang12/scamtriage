@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from scam_triage_inference.backend import FakeModelBackend
-from scam_triage_inference.models import InputEvent, InputSource, Verdict
+from scam_triage_inference.models import InputEvent, InputMetadata, InputSource, Verdict
 
 
 def make_event(text: str) -> InputEvent:
@@ -43,3 +43,19 @@ def test_fake_backend_preserves_uncertainty_for_one_signal() -> None:
 
     assert result.verdict is Verdict.UNCERTAIN
     assert result.red_flags[0].quote == "act now"
+
+
+def test_fake_backend_marks_very_low_confidence_screen_ocr_uncertain() -> None:
+    event = InputEvent(
+        request_id=uuid4(),
+        source=InputSource.SCREEN,
+        captured_at=datetime.now(UTC),
+        text="CRA final notice: pay a fee immediately.",
+        metadata=InputMetadata(ocr_confidence=0.20),
+    )
+
+    result = FakeModelBackend().analyze(event)
+
+    assert result.verdict is Verdict.UNCERTAIN
+    assert result.scam_type == "Low-confidence OCR"
+    assert result.confidence == 0.20

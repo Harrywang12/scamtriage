@@ -20,12 +20,16 @@ final class AppModel: ObservableObject {
     private let client: any AnalysisClient
     private let permission: any ScreenRecordingPermissionProviding
     private let captureCoordinator: any ScreenCaptureCoordinating
+    private let ocrService: any OCRServicing
+    private var ocrTask: Task<Void, Never>?
+    private var ocrTaskID: UUID?
 
     convenience init() {
         self.init(
             client: UnixSocketClient(),
             permission: ScreenRecordingPermission(),
-            captureCoordinator: ScreenCaptureCoordinator()
+            captureCoordinator: ScreenCaptureCoordinator(),
+            ocrService: VisionOCRService()
         )
     }
 
@@ -36,18 +40,21 @@ final class AppModel: ObservableObject {
         self.init(
             client: client,
             permission: permission,
-            captureCoordinator: ScreenCaptureCoordinator()
+            captureCoordinator: ScreenCaptureCoordinator(),
+            ocrService: VisionOCRService()
         )
     }
 
     init(
         client: any AnalysisClient,
         permission: any ScreenRecordingPermissionProviding,
-        captureCoordinator: any ScreenCaptureCoordinating
+        captureCoordinator: any ScreenCaptureCoordinating,
+        ocrService: any OCRServicing = VisionOCRService()
     ) {
         self.client = client
         self.permission = permission
         self.captureCoordinator = captureCoordinator
+        self.ocrService = ocrService
         captureCoordinator.eventHandler = { [weak self] event in
             self?.handleCaptureEvent(event)
         }
@@ -117,6 +124,7 @@ final class AppModel: ObservableObject {
     func pause() async {
         guard monitoringSessionActive else { return }
         do {
+            cancelOCR()
             try await captureCoordinator.pause()
             capturePaused = true
             status = .paused
@@ -126,6 +134,7 @@ final class AppModel: ObservableObject {
     }
 
     func stop() async {
+        cancelOCR()
         monitoringSessionActive = false
         capturePaused = false
         status = .stopped
@@ -183,13 +192,7 @@ final class AppModel: ObservableObject {
                 throw IPCError.invalidResponse(ValidationError.invalidResult)
             }
             result = analysis
-            if analysis.verdict == .scam || analysis.verdict == .suspicious {
-                status = .warning
-            } else if monitoringSessionActive {
-                status = capturePaused ? .paused : .watching
-            } else {
-                status = .stopped
-            }
+            updateStatus(for: analysis)
         } catch {
             status = .error
             errorMessage = error.localizedDescription
@@ -223,7 +226,10 @@ final class AppModel: ObservableObject {
             }
         case let .regionsChanged(report):
             latestChangeReport = report
+        case let .ocrRequested(frame):
+            analyzeOCRFrameWhenReady(frame)
         case let .failed(message):
+            cancelOCR()
             monitoringSessionActive = false
             capturePaused = false
             status = .error
@@ -233,11 +239,79 @@ final class AppModel: ObservableObject {
     }
 
     private func handleCaptureFailure(_ error: any Error) {
+        cancelOCR()
         monitoringSessionActive = false
         capturePaused = false
         status = .error
         errorMessage = error.localizedDescription
         Task { await captureCoordinator.stop() }
+    }
+
+    private func analyzeOCRFrameWhenReady(_ frame: OCRFrame) {
+        // Keep at most one in-memory frame in the OCR/inference path. A later comparison frame
+        // will be considered after this task releases its image and text.
+        guard ocrTask == nil, monitoringSessionActive, !capturePaused else { return }
+        let taskID = UUID()
+        ocrTaskID = taskID
+        ocrTask = Task { [weak self] in
+            guard let self else { return }
+            await self.analyzeOCRFrame(frame)
+            if self.ocrTaskID == taskID {
+                self.ocrTask = nil
+                self.ocrTaskID = nil
+            }
+        }
+    }
+
+    private func analyzeOCRFrame(_ frame: OCRFrame) async {
+        do {
+            let ocr = try await ocrService.recognizeText(
+                in: frame.image,
+                changedRectangles: frame.changedRectangles,
+                recognitionLanguages: []
+            )
+            guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
+            guard !ocr.recognizedText.isEmpty else { return }
+
+            let outputLanguage = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
+            let event = InputEvent(
+                source: .screen,
+                windowTitle: frame.sourceName,
+                text: ocr.recognizedText,
+                language: outputLanguage,
+                metadata: InputMetadata(ocrConfidence: ocr.confidence)
+            )
+            let analysis = try await client.analyze(event)
+            guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
+            guard analysis.isValid(for: event) else {
+                throw IPCError.invalidResponse(ValidationError.invalidResult)
+            }
+            result = analysis
+            errorMessage = nil
+            updateStatus(for: analysis)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, monitoringSessionActive else { return }
+            status = .error
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func updateStatus(for analysis: ScamAnalysisResult) {
+        if analysis.verdict == .scam || analysis.verdict == .suspicious {
+            status = .warning
+        } else if monitoringSessionActive {
+            status = capturePaused ? .paused : .watching
+        } else {
+            status = .stopped
+        }
+    }
+
+    private func cancelOCR() {
+        ocrTask?.cancel()
+        ocrTask = nil
+        ocrTaskID = nil
     }
 }
 

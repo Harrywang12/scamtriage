@@ -54,11 +54,19 @@ nonisolated struct ChangedRegionReport: Equatable, Sendable {
     let changedFraction: Double
 }
 
+nonisolated struct OCRFrame: @unchecked Sendable {
+    let sourceName: String
+    let image: CGImage
+    /// Source-image pixels with a top-left origin.
+    let changedRectangles: [CGRect]
+}
+
 enum CaptureCoordinatorEvent: Sendable {
     case started
     case pausedForLock
     case resumedAfterUnlock
     case regionsChanged(ChangedRegionReport)
+    case ocrRequested(OCRFrame)
     case failed(String)
 }
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from .models import InputEvent, RedFlag, ScamAnalysisResult, Verdict
+from .models import InputEvent, InputSource, RedFlag, ScamAnalysisResult, Verdict
 
 
 class ModelBackend(Protocol):
@@ -66,7 +66,16 @@ class FakeModelBackend:
             RedFlag(quote=quote, reason=signal.reason) for signal, quote in matches[:3]
         ]
 
-        if len(categories) >= 2:
+        if (
+            event.source == InputSource.SCREEN
+            and event.metadata.ocr_confidence is not None
+            and event.metadata.ocr_confidence < 0.35
+        ):
+            verdict = Verdict.UNCERTAIN
+            scam_type = "Low-confidence OCR"
+            confidence = event.metadata.ocr_confidence
+            next_step = "Check the original message or paste its text before taking action."
+        elif len(categories) >= 2:
             verdict = Verdict.SUSPICIOUS
             scam_type = self._scam_type(categories)
             confidence = min(0.55 + 0.08 * len(categories), 0.87)

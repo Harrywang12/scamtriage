@@ -171,6 +171,53 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
     }
 
+    func testChangedRegionOCRIsSentToFakeInferenceAsScreenText() async throws {
+        let coordinator = StubCaptureCoordinator()
+        let client = RecordingClient()
+        let ocrResult = VisionOCRResult(
+            recognizedText: "CRA final notice: pay $500 immediately.",
+            lines: [
+                OCRLine(
+                    text: "CRA final notice: pay $500 immediately.",
+                    boundingBox: CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.1),
+                    confidence: 0.91
+                ),
+            ],
+            confidence: 0.91,
+            language: "en",
+            isUncertain: false
+        )
+        let model = AppModel(
+            client: client,
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: coordinator,
+            ocrService: StubOCRService(result: ocrResult)
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+
+        coordinator.send(
+            .ocrRequested(
+                OCRFrame(
+                    sourceName: "Mail",
+                    image: try makeOnePixelImage(),
+                    changedRectangles: [CGRect(x: 0, y: 0, width: 1, height: 1)]
+                )
+            )
+        )
+
+        for _ in 0..<100 where await client.events().isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let events = await client.events()
+        let event = try XCTUnwrap(events.first)
+        XCTAssertEqual(event.source, .screen)
+        XCTAssertEqual(event.text, ocrResult.recognizedText)
+        XCTAssertEqual(event.windowTitle, "Mail")
+        XCTAssertEqual(event.metadata.ocrConfidence, 0.91)
+        XCTAssertEqual(model.status, .warning)
+    }
+
     func testUnixSocketClientInteroperatesWithPythonServer() async throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -226,6 +273,54 @@ final class ScamTriageTests: XCTestCase {
             "CRA final notice: pay a fee immediately.".contains($0.quote)
         })
     }
+}
+
+private actor RecordingClient: AnalysisClient {
+    private var receivedEvents: [InputEvent] = []
+
+    func analyze(_ event: InputEvent) async throws -> ScamAnalysisResult {
+        receivedEvents.append(event)
+        return ScamAnalysisResult(
+            verdict: .suspicious,
+            scamType: "Authority impersonation",
+            redFlags: [RedFlag(quote: "CRA", reason: "Authority claim")],
+            nextStep: "Call an official number.",
+            language: "en",
+            confidence: 0.79,
+            source: event.source,
+            gateCategories: ["authority", "urgency"]
+        )
+    }
+
+    func events() -> [InputEvent] {
+        receivedEvents
+    }
+}
+
+private struct StubOCRService: OCRServicing {
+    let result: VisionOCRResult
+
+    func recognizeText(
+        in image: CGImage,
+        changedRectangles: [CGRect],
+        recognitionLanguages: [String]
+    ) async throws -> VisionOCRResult {
+        result
+    }
+}
+
+private func makeOnePixelImage() throws -> CGImage {
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    let context = CGContext(
+        data: nil,
+        width: 1,
+        height: 1,
+        bitsPerComponent: 8,
+        bytesPerRow: 4,
+        space: colorSpace,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )
+    return try XCTUnwrap(context?.makeImage())
 }
 
 private struct StubClient: AnalysisClient {

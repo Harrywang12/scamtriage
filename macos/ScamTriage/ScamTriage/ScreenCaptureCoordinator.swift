@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import CoreMedia
 import CoreVideo
 import ScreenCaptureKit
@@ -153,6 +154,9 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
                     delegate: self,
                     onReport: { [weak self] report in
                         self?.eventHandler?(.regionsChanged(report))
+                    },
+                    onOCR: { [weak self] frame in
+                        self?.eventHandler?(.ocrRequested(frame))
                     }
                 )
                 newSessions.append(session)
@@ -321,10 +325,15 @@ private final class CaptureStreamSession {
     init(
         selection: CaptureStreamSelection,
         delegate: SCStreamDelegate,
-        onReport: @escaping @MainActor (ChangedRegionReport) -> Void
+        onReport: @escaping @MainActor (ChangedRegionReport) -> Void,
+        onOCR: @escaping @MainActor (OCRFrame) -> Void
     ) throws {
         let configuration = Self.configuration(for: selection.filter)
-        processor = CaptureFrameProcessor(sourceName: selection.sourceName, onReport: onReport)
+        processor = CaptureFrameProcessor(
+            sourceName: selection.sourceName,
+            onReport: onReport,
+            onOCR: onOCR
+        )
         stream = SCStream(
             filter: selection.filter,
             configuration: configuration,
@@ -375,16 +384,20 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
     let queue: DispatchQueue
 
     private let detector = ChangedRegionDetector()
+    private let imageContext = CIContext(options: [.cacheIntermediates: false])
     private let sourceName: String
     private let onReport: @MainActor (ChangedRegionReport) -> Void
+    private let onOCR: @MainActor (OCRFrame) -> Void
     private var lastComparisonTime: TimeInterval = -.infinity
 
     init(
         sourceName: String,
-        onReport: @escaping @MainActor (ChangedRegionReport) -> Void
+        onReport: @escaping @MainActor (ChangedRegionReport) -> Void,
+        onOCR: @escaping @MainActor (OCRFrame) -> Void
     ) {
         self.sourceName = sourceName
         self.onReport = onReport
+        self.onOCR = onOCR
         queue = DispatchQueue(label: "ca.scamtriage.capture.\(UUID().uuidString)")
     }
 
@@ -423,6 +436,26 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
         )
         Task { @MainActor in
             onReport(report)
+        }
+
+        guard !normalizedRectangles.isEmpty else { return }
+        let image = CIImage(cvPixelBuffer: pixelBuffer)
+        guard let cgImage = imageContext.createCGImage(image, from: image.extent) else { return }
+        let changedRectangles = normalizedRectangles.map { rectangle in
+            CGRect(
+                x: rectangle.minX * Double(cgImage.width),
+                y: rectangle.minY * Double(cgImage.height),
+                width: rectangle.width * Double(cgImage.width),
+                height: rectangle.height * Double(cgImage.height)
+            )
+        }
+        let ocrFrame = OCRFrame(
+            sourceName: sourceName,
+            image: cgImage,
+            changedRectangles: changedRectangles
+        )
+        Task { @MainActor in
+            onOCR(ocrFrame)
         }
     }
 
