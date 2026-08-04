@@ -1,0 +1,27 @@
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Xcode user-specific files
+**/xcuserdata/
+*.xcuserstate
+
+# Build output
+DerivedData/
+build/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Local AI models
+models/*
+!models/.gitkeep
