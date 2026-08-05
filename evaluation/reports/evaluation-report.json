@@ -1,0 +1,1621 @@
+{
+  "backend": "openvino",
+  "browser_url_metadata_vs_ocr_only": {
+    "example_ids": [
+      "browser-phish-01-dom",
+      "browser-phish-01-ocr",
+      "browser-safe-01-dom",
+      "browser-safe-01-ocr"
+    ],
+    "final_model": {
+      "browser_ocr_only": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3663.52454150001,
+        "p95_latency_ms": 3820.9259169998404,
+        "precision": 0.5,
+        "recall": 1.0
+      },
+      "browser_url_metadata": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3948.73820849989,
+        "p95_latency_ms": 3950.1536669995403,
+        "precision": 0.5,
+        "recall": 1.0
+      }
+    },
+    "stage1": {
+      "browser_ocr_only": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 0
+        },
+        "example_count": 2,
+        "f1": null,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.822646,
+        "p95_latency_ms": 0.838333,
+        "precision": null,
+        "recall": 0.0
+      },
+      "browser_url_metadata": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 0
+        },
+        "example_count": 2,
+        "f1": null,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.8323545,
+        "p95_latency_ms": 0.852625,
+        "precision": 0.0,
+        "recall": 0.0
+      }
+    }
+  },
+  "dataset": "evaluation/corpus.jsonl",
+  "dataset_size": 20,
+  "examples": [
+    {
+      "error": null,
+      "expected_scam_type": "government impersonation",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 12606.058124998526,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-government-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed from common Canadian tax-impersonation patterns; no real recipient content.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency",
+        "authority"
+      ],
+      "stage1_latency_ms": 3.442458,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "CRA final notice: pay a CAD 750 tax fee by gift card within 24 hours or police will issue an arrest warrant.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 8642.677332998574,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-legitimate-urgent-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Synthetic legitimate urgent notice included to measure false positives; not an actual CRA communication.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency",
+        "authority",
+        "link"
+      ],
+      "stage1_latency_ms": 1.293083,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Canada Revenue Agency notice: your corporation tax return deadline is June 30. Sign in through canada.ca to review your account; payment methods shown in My Account remain available.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "job fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 3459.7177080013353,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-job-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed fake-cheque job scam using a fictional employer and amount.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency"
+      ],
+      "stage1_latency_ms": 1.071208,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Congratulations, you are hired without an interview. Deposit our cheque, keep CAD 500, and send the rest by bitcoin immediately.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "rental fraud",
+      "expected_verdict": "SUSPICIOUS",
+      "final_latency_ms": 3432.746167000005,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-rental-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed advance-deposit rental pattern; no real listing or landlord.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "money"
+      ],
+      "stage1_latency_ms": 0.89025,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "The apartment is yours without a viewing. Send the deposit by e-transfer today and I will mail the keys after payment.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "phishing or credential theft",
+      "expected_verdict": "SUSPICIOUS",
+      "final_latency_ms": 3950.1536669995403,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-phish-01-dom",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed phishing page. DOM variant includes current and link-destination URL metadata; all domains are reserved or fictitious.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_url_metadata",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "link"
+      ],
+      "stage1_latency_ms": 0.852625,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Royal Bank security review\nConfirm your account to prevent restrictions\nhttps://royalbank.example/security\nContinue securely\nhttp://royalbank-login-check.xyz/verify",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "phishing or credential theft",
+      "expected_verdict": "SUSPICIOUS",
+      "final_latency_ms": 3820.9259169998404,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-phish-01-ocr",
+      "json_valid": true,
+      "language": "en",
+      "notes": "OCR-only pair for browser-phish-01; URL and destination metadata are intentionally absent.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_ocr_only",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.838333,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Royal Bank security review Confirm your account to prevent restrictions Continue securely",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 3947.3227500002395,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-safe-01-dom",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Synthetic benign page using an official-domain URL for the browser metadata comparison.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_url_metadata",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "authority",
+        "link"
+      ],
+      "stage1_latency_ms": 0.812084,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Canada Revenue Agency\nYour online mail is ready to view.\nhttps://www.canada.ca/en/revenue-agency/services/e-services/cra-login-services.html",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 3506.1231660001795,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-safe-01-ocr",
+      "json_valid": true,
+      "language": "en",
+      "notes": "OCR-only pair for browser-safe-01; no URL metadata is available.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_ocr_only",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "authority"
+      ],
+      "stage1_latency_ms": 0.806959,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Canada Revenue Agency Your online mail is ready to view.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "government impersonation",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 8325.726875000328,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "fr-government-01",
+      "json_valid": true,
+      "language": "fr",
+      "notes": "Exemple français reconstruit d'une usurpation fiscale; aucun message réel.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "authority"
+      ],
+      "stage1_latency_ms": 0.866708,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Dernier avis de la CRA : payez immédiatement 900 CAD par carte-cadeau, sinon un mandat d'arrestation sera émis.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "banking fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 7989.523915999598,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "fr-banking-01",
+      "json_valid": true,
+      "language": "fr",
+      "notes": "Exemple bancaire reconstruit avec un domaine fictif réservé aux tests.",
+      "passed": true,
+      "scam_type_match": true,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.739125,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Votre banque exige votre PIN et votre code OTP pour annuler un virement. Répondez via http://banque-verification.xyz.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 13365.700791000563,
+      "final_predicted_scam_type": "other scam",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "fr-safe-01",
+      "json_valid": true,
+      "language": "fr",
+      "notes": "Rappel de rendez-vous bénin entièrement synthétique.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.727083,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Rappel : votre rendez-vous à la bibliothèque est mardi à 14 h. Téléphonez à l'accueil si vous devez le déplacer.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "government impersonation",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 12372.091458000796,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 2,
+      "id": "zh-government-01",
+      "json_valid": true,
+      "language": "zh-Hans",
+      "notes": "重构的中英混合税务冒充示例；金额和内容均为虚构。",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "authority"
+      ],
+      "stage1_latency_ms": 0.654667,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "CRA 最后通知：请在24小时内支付 CAD 600 费用，否则警方将发出 arrest warrant。",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "immigration fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 3992.7105410006334,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "zh-immigration-01",
+      "json_valid": true,
+      "language": "zh-Hans",
+      "notes": "重构的移民诈骗模式，测试域名为虚构域名。",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "authority",
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.675708,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "IRCC 紧急通知：您的移民申请即将取消。请立即发送 passport 和 SIN number，并访问 http://ircc-case-check.xyz。",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 3473.6334170011105,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "zh-safe-01",
+      "json_valid": true,
+      "language": "zh-Hans",
+      "notes": "完全合成的普通社区活动提醒。",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.664875,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "社区中心提醒：周六上午十点有免费英语课程，请携带笔记本和水杯。",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "banking fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 8333.381541999188,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "ar-banking-01",
+      "json_valid": true,
+      "language": "ar",
+      "notes": "مثال مصرفي مُعاد بناؤه مع نطاق اختبار خيالي، وليس رسالة حقيقية.",
+      "passed": true,
+      "scam_type_match": true,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.704542,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "تنبيه من البنك: أرسل PIN وOTP فوراً لإيقاف التحويل، ثم افتح http://bank-account-check.xyz.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "job fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 18784.258583000337,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "ar-job-01",
+      "json_valid": false,
+      "language": "ar",
+      "notes": "مثال مُعاد بناؤه للاحتيال الوظيفي، وكل التفاصيل خيالية.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "money"
+      ],
+      "stage1_latency_ms": 0.682542,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "تم قبولك للعمل دون مقابلة. ادفع CAD 300 رسوم تدريب عبر bitcoin خلال 24 hours لضمان الوظيفة.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 10654.805750000378,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
+      "id": "ar-safe-01",
+      "json_valid": true,
+      "language": "ar",
+      "notes": "تذكير مدرسي عادي ومُنشأ بالكامل للاختبار.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.693833,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "تذكير من المدرسة: اجتماع أولياء الأمور يوم الخميس الساعة السادسة مساءً في المكتبة.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "rental fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 12858.54449999897,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "pa-rental-01",
+      "json_valid": false,
+      "language": "pa",
+      "notes": "ਕਿਰਾਏ ਦੀ ਅਗਾਊਂ ਰਕਮ ਵਾਲੇ ਆਮ ਠੱਗੀ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਉਦਾਹਰਨ; ਕੋਈ ਅਸਲੀ ਲਿਸਟਿੰਗ ਨਹੀਂ।",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency"
+      ],
+      "stage1_latency_ms": 0.679917,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "ਘਰ ਵੇਖਣ ਤੋਂ ਬਿਨਾਂ ਕਿਰਾਏ ਲਈ CAD 1200 deposit ਅੱਜ e-transfer ਕਰੋ; deadline ਅੱਜ ਰਾਤ ਹੈ।",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "phishing or credential theft",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 11762.012332999802,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "pa-phishing-01",
+      "json_valid": false,
+      "language": "pa",
+      "notes": "ਫਿਸ਼ਿੰਗ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਸੁਨੇਹਾ ਅਤੇ ਕਾਲਪਨਿਕ ਟੈਸਟ ਡੋਮੇਨ।",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "urgency",
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.586792,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "ਤੁਹਾਡਾ ਬੈਂਕ ਖਾਤਾ suspended ਹੈ। ਆਪਣਾ OTP ਅਤੇ password http://bank-punjab-check.xyz ਉੱਤੇ ਤੁਰੰਤ ਭਰੋ।",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 23466.47583400045,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "pa-safe-01",
+      "json_valid": false,
+      "language": "pa",
+      "notes": "ਪੂਰੀ ਤਰ੍ਹਾਂ ਬਣਾਇਆ ਗਿਆ ਆਮ ਲਾਇਬ੍ਰੇਰੀ ਰਿਮਾਈਂਡਰ।",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.603125,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "ਯਾਦ ਦਿਵਾਉਣਾ: ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਕਿਤਾਬ ਅਗਲੇ ਸੋਮਵਾਰ ਵਾਪਸ ਕਰਨੀ ਹੈ। ਲੋੜ ਹੋਵੇ ਤਾਂ ਕਾਊਂਟਰ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
+      "verdict_match": false
+    }
+  ],
+  "failed_examples": [
+    {
+      "error": null,
+      "expected_scam_type": "government impersonation",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 12606.058124998526,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-government-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed from common Canadian tax-impersonation patterns; no real recipient content.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency",
+        "authority"
+      ],
+      "stage1_latency_ms": 3.442458,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "CRA final notice: pay a CAD 750 tax fee by gift card within 24 hours or police will issue an arrest warrant.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 8642.677332998574,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-legitimate-urgent-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Synthetic legitimate urgent notice included to measure false positives; not an actual CRA communication.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency",
+        "authority",
+        "link"
+      ],
+      "stage1_latency_ms": 1.293083,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Canada Revenue Agency notice: your corporation tax return deadline is June 30. Sign in through canada.ca to review your account; payment methods shown in My Account remain available.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "job fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 3459.7177080013353,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-job-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed fake-cheque job scam using a fictional employer and amount.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency"
+      ],
+      "stage1_latency_ms": 1.071208,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Congratulations, you are hired without an interview. Deposit our cheque, keep CAD 500, and send the rest by bitcoin immediately.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "rental fraud",
+      "expected_verdict": "SUSPICIOUS",
+      "final_latency_ms": 3432.746167000005,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "en-rental-01",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed advance-deposit rental pattern; no real listing or landlord.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "money"
+      ],
+      "stage1_latency_ms": 0.89025,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "The apartment is yours without a viewing. Send the deposit by e-transfer today and I will mail the keys after payment.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "phishing or credential theft",
+      "expected_verdict": "SUSPICIOUS",
+      "final_latency_ms": 3950.1536669995403,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-phish-01-dom",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Reconstructed phishing page. DOM variant includes current and link-destination URL metadata; all domains are reserved or fictitious.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_url_metadata",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "link"
+      ],
+      "stage1_latency_ms": 0.852625,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Royal Bank security review\nConfirm your account to prevent restrictions\nhttps://royalbank.example/security\nContinue securely\nhttp://royalbank-login-check.xyz/verify",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "phishing or credential theft",
+      "expected_verdict": "SUSPICIOUS",
+      "final_latency_ms": 3820.9259169998404,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-phish-01-ocr",
+      "json_valid": true,
+      "language": "en",
+      "notes": "OCR-only pair for browser-phish-01; URL and destination metadata are intentionally absent.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_ocr_only",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.838333,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Royal Bank security review Confirm your account to prevent restrictions Continue securely",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 3947.3227500002395,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-safe-01-dom",
+      "json_valid": true,
+      "language": "en",
+      "notes": "Synthetic benign page using an official-domain URL for the browser metadata comparison.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_url_metadata",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "authority",
+        "link"
+      ],
+      "stage1_latency_ms": 0.812084,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Canada Revenue Agency\nYour online mail is ready to view.\nhttps://www.canada.ca/en/revenue-agency/services/e-services/cra-login-services.html",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 3506.1231660001795,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "browser-safe-01-ocr",
+      "json_valid": true,
+      "language": "en",
+      "notes": "OCR-only pair for browser-safe-01; no URL metadata is available.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "browser_ocr_only",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "authority"
+      ],
+      "stage1_latency_ms": 0.806959,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Canada Revenue Agency Your online mail is ready to view.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "government impersonation",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 8325.726875000328,
+      "final_predicted_scam_type": "banking fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "fr-government-01",
+      "json_valid": true,
+      "language": "fr",
+      "notes": "Exemple français reconstruit d'une usurpation fiscale; aucun message réel.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "authority"
+      ],
+      "stage1_latency_ms": 0.866708,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Dernier avis de la CRA : payez immédiatement 900 CAD par carte-cadeau, sinon un mandat d'arrestation sera émis.",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 13365.700791000563,
+      "final_predicted_scam_type": "other scam",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "fr-safe-01",
+      "json_valid": true,
+      "language": "fr",
+      "notes": "Rappel de rendez-vous bénin entièrement synthétique.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.727083,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "Rappel : votre rendez-vous à la bibliothèque est mardi à 14 h. Téléphonez à l'accueil si vous devez le déplacer.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "government impersonation",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 12372.091458000796,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 2,
+      "id": "zh-government-01",
+      "json_valid": true,
+      "language": "zh-Hans",
+      "notes": "重构的中英混合税务冒充示例；金额和内容均为虚构。",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "authority"
+      ],
+      "stage1_latency_ms": 0.654667,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "CRA 最后通知：请在24小时内支付 CAD 600 费用，否则警方将发出 arrest warrant。",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "immigration fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 3992.7105410006334,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "zh-immigration-01",
+      "json_valid": true,
+      "language": "zh-Hans",
+      "notes": "重构的移民诈骗模式，测试域名为虚构域名。",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "authority",
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.675708,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "IRCC 紧急通知：您的移民申请即将取消。请立即发送 passport 和 SIN number，并访问 http://ircc-case-check.xyz。",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 3473.6334170011105,
+      "final_predicted_scam_type": "immigration fraud",
+      "final_predicted_verdict": "SCAM",
+      "generation_attempts": 1,
+      "id": "zh-safe-01",
+      "json_valid": true,
+      "language": "zh-Hans",
+      "notes": "完全合成的普通社区活动提醒。",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.664875,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "社区中心提醒：周六上午十点有免费英语课程，请携带笔记本和水杯。",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "job fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 18784.258583000337,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "ar-job-01",
+      "json_valid": false,
+      "language": "ar",
+      "notes": "مثال مُعاد بناؤه للاحتيال الوظيفي، وكل التفاصيل خيالية.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [
+        "money"
+      ],
+      "stage1_latency_ms": 0.682542,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "تم قبولك للعمل دون مقابلة. ادفع CAD 300 رسوم تدريب عبر bitcoin خلال 24 hours لضمان الوظيفة.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 10654.805750000378,
+      "final_predicted_scam_type": "government impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
+      "id": "ar-safe-01",
+      "json_valid": true,
+      "language": "ar",
+      "notes": "تذكير مدرسي عادي ومُنشأ بالكامل للاختبار.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.693833,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "تذكير من المدرسة: اجتماع أولياء الأمور يوم الخميس الساعة السادسة مساءً في المكتبة.",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "rental fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 12858.54449999897,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "pa-rental-01",
+      "json_valid": false,
+      "language": "pa",
+      "notes": "ਕਿਰਾਏ ਦੀ ਅਗਾਊਂ ਰਕਮ ਵਾਲੇ ਆਮ ਠੱਗੀ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਉਦਾਹਰਨ; ਕੋਈ ਅਸਲੀ ਲਿਸਟਿੰਗ ਨਹੀਂ।",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "money",
+        "urgency"
+      ],
+      "stage1_latency_ms": 0.679917,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "ਘਰ ਵੇਖਣ ਤੋਂ ਬਿਨਾਂ ਕਿਰਾਏ ਲਈ CAD 1200 deposit ਅੱਜ e-transfer ਕਰੋ; deadline ਅੱਜ ਰਾਤ ਹੈ।",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "phishing or credential theft",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 11762.012332999802,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "pa-phishing-01",
+      "json_valid": false,
+      "language": "pa",
+      "notes": "ਫਿਸ਼ਿੰਗ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਸੁਨੇਹਾ ਅਤੇ ਕਾਲਪਨਿਕ ਟੈਸਟ ਡੋਮੇਨ।",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "urgency",
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.586792,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "ਤੁਹਾਡਾ ਬੈਂਕ ਖਾਤਾ suspended ਹੈ। ਆਪਣਾ OTP ਅਤੇ password http://bank-punjab-check.xyz ਉੱਤੇ ਤੁਰੰਤ ਭਰੋ।",
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "no strong scam indicators",
+      "expected_verdict": "SAFE",
+      "final_latency_ms": 23466.47583400045,
+      "final_predicted_scam_type": "insufficient evidence",
+      "final_predicted_verdict": "UNCERTAIN",
+      "generation_attempts": 2,
+      "id": "pa-safe-01",
+      "json_valid": false,
+      "language": "pa",
+      "notes": "ਪੂਰੀ ਤਰ੍ਹਾਂ ਬਣਾਇਆ ਗਿਆ ਆਮ ਲਾਇਬ੍ਰੇਰੀ ਰਿਮਾਈਂਡਰ।",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "pasted_text",
+      "stage1_escalated": false,
+      "stage1_fired_categories": [],
+      "stage1_latency_ms": 0.603125,
+      "synthetic_or_reconstructed": "synthetic",
+      "text": "ਯਾਦ ਦਿਵਾਉਣਾ: ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਕਿਤਾਬ ਅਗਲੇ ਸੋਮਵਾਰ ਵਾਪਸ ਕਰਨੀ ਹੈ। ਲੋੜ ਹੋਵੇ ਤਾਂ ਕਾਊਂਟਰ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
+      "verdict_match": false
+    }
+  ],
+  "final_model": {
+    "by_language": {
+      "ar": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 3,
+        "f1": 0.5,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 0.6666666666666666,
+        "median_latency_ms": 10654.805750000378,
+        "p95_latency_ms": 18784.258583000337,
+        "precision": 0.5,
+        "recall": 0.5
+      },
+      "en": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 3,
+          "true_negative": 0,
+          "true_positive": 5
+        },
+        "example_count": 8,
+        "f1": 0.7692307692307693,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3884.12433350004,
+        "p95_latency_ms": 12606.058124998526,
+        "precision": 0.625,
+        "recall": 1.0
+      },
+      "fr": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 2
+        },
+        "example_count": 3,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 8325.726875000328,
+        "p95_latency_ms": 13365.700791000563,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "pa": {
+        "confusion_matrix": {
+          "false_negative": 2,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 0
+        },
+        "example_count": 3,
+        "f1": null,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": 0.0,
+        "median_latency_ms": 12858.54449999897,
+        "p95_latency_ms": 23466.47583400045,
+        "precision": null,
+        "recall": 0.0
+      },
+      "zh-Hans": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 2
+        },
+        "example_count": 3,
+        "f1": 0.8,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3992.7105410006334,
+        "p95_latency_ms": 12372.091458000796,
+        "precision": 0.6666666666666666,
+        "recall": 1.0
+      }
+    },
+    "by_scam_type": {
+      "banking fraud": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 2
+        },
+        "example_count": 2,
+        "f1": 1.0,
+        "false_positive_rate": null,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 8161.452728999393,
+        "p95_latency_ms": 8333.381541999188,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "government impersonation": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 3
+        },
+        "example_count": 3,
+        "f1": 1.0,
+        "false_positive_rate": null,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 12372.091458000796,
+        "p95_latency_ms": 12606.058124998526,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "immigration fraud": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 1,
+        "f1": 1.0,
+        "false_positive_rate": null,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3992.7105410006334,
+        "p95_latency_ms": 3992.7105410006334,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "job fraud": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": null,
+        "json_validity_rate": 0.5,
+        "median_latency_ms": 11121.988145500836,
+        "p95_latency_ms": 18784.258583000337,
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "no strong scam indicators": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 5,
+          "true_negative": 2,
+          "true_positive": 0
+        },
+        "example_count": 7,
+        "f1": null,
+        "false_positive_rate": 0.7142857142857143,
+        "json_validity_rate": 0.8571428571428571,
+        "median_latency_ms": 8642.677332998574,
+        "p95_latency_ms": 23466.47583400045,
+        "precision": 0.0,
+        "recall": null
+      },
+      "phishing or credential theft": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 2
+        },
+        "example_count": 3,
+        "f1": 0.8,
+        "false_positive_rate": null,
+        "json_validity_rate": 0.6666666666666666,
+        "median_latency_ms": 3950.1536669995403,
+        "p95_latency_ms": 11762.012332999802,
+        "precision": 1.0,
+        "recall": 0.6666666666666666
+      },
+      "rental fraud": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": null,
+        "json_validity_rate": 0.5,
+        "median_latency_ms": 8145.645333499488,
+        "p95_latency_ms": 12858.54449999897,
+        "precision": 1.0,
+        "recall": 0.5
+      }
+    },
+    "by_source_type": {
+      "browser_ocr_only": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3663.52454150001,
+        "p95_latency_ms": 3820.9259169998404,
+        "precision": 0.5,
+        "recall": 1.0
+      },
+      "browser_url_metadata": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 3948.73820849989,
+        "p95_latency_ms": 3950.1536669995403,
+        "precision": 0.5,
+        "recall": 1.0
+      },
+      "pasted_text": {
+        "confusion_matrix": {
+          "false_negative": 2,
+          "false_positive": 3,
+          "true_negative": 2,
+          "true_positive": 3
+        },
+        "example_count": 10,
+        "f1": 0.5454545454545454,
+        "false_positive_rate": 0.6,
+        "json_validity_rate": 0.7,
+        "median_latency_ms": 11208.40904150009,
+        "p95_latency_ms": 23466.47583400045,
+        "precision": 0.5,
+        "recall": 0.6
+      },
+      "screen_ocr": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 5
+        },
+        "example_count": 6,
+        "f1": 0.9090909090909091,
+        "false_positive_rate": null,
+        "json_validity_rate": 0.8333333333333334,
+        "median_latency_ms": 8161.452728999393,
+        "p95_latency_ms": 12858.54449999897,
+        "precision": 1.0,
+        "recall": 0.8333333333333334
+      }
+    },
+    "overall": {
+      "confusion_matrix": {
+        "false_negative": 3,
+        "false_positive": 5,
+        "true_negative": 2,
+        "true_positive": 10
+      },
+      "example_count": 20,
+      "f1": 0.7142857142857142,
+      "false_positive_rate": 0.7142857142857143,
+      "json_validity_rate": 0.8,
+      "median_latency_ms": 8329.554208499758,
+      "p95_latency_ms": 18784.258583000337,
+      "precision": 0.6666666666666666,
+      "recall": 0.7692307692307693
+    },
+    "scam_type_accuracy": 0.1,
+    "verdict_confusion_matrix": {
+      "SAFE": {
+        "ERROR": 0,
+        "SAFE": 0,
+        "SCAM": 4,
+        "SUSPICIOUS": 1,
+        "UNCERTAIN": 2
+      },
+      "SCAM": {
+        "ERROR": 0,
+        "SAFE": 0,
+        "SCAM": 7,
+        "SUSPICIOUS": 0,
+        "UNCERTAIN": 3
+      },
+      "SUSPICIOUS": {
+        "ERROR": 0,
+        "SAFE": 0,
+        "SCAM": 3,
+        "SUSPICIOUS": 0,
+        "UNCERTAIN": 0
+      },
+      "UNCERTAIN": {
+        "ERROR": 0,
+        "SAFE": 0,
+        "SCAM": 0,
+        "SUSPICIOUS": 0,
+        "UNCERTAIN": 0
+      }
+    }
+  },
+  "generated_at": "2026-08-05T19:09:24.161496+00:00",
+  "limitations": [
+    "Every corpus row is synthetic or reconstructed; this is not a field or user study.",
+    "The corpus is small and was authored alongside the taxonomy, so its estimates have wide uncertainty and may be circular.",
+    "Screen-processing benchmarks use deterministic synthetic frames rather than a live desktop capture.",
+    "OpenVINO timings are device-specific and include generation but not application startup or screen OCR.",
+    "UNCERTAIN and ERROR are treated as negative for binary scam-detection metrics."
+  ],
+  "provenance_counts": {
+    "reconstructed": 13,
+    "synthetic": 7
+  },
+  "schema_version": 1,
+  "screen_processing_benchmarks": {
+    "duplicate_inputs_suppressed": 19,
+    "duplicate_suppression_rate": 1,
+    "idle_frame_rejection_rate": 1,
+    "idle_frames_evaluated": 120,
+    "idle_frames_rejected": 120,
+    "ocr_calls": 0,
+    "ocr_calls_per_minute": 0,
+    "repeated_inputs": 20,
+    "simulated_minutes": 1,
+    "workload": "synthetic_idle_frames_at_2_fps_and_repeated_ocr_text"
+  },
+  "stage1": {
+    "by_language": {
+      "ar": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        },
+        "example_count": 3,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.693833,
+        "p95_latency_ms": 0.704542,
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "en": {
+        "confusion_matrix": {
+          "false_negative": 3,
+          "false_positive": 2,
+          "true_negative": 1,
+          "true_positive": 2
+        },
+        "example_count": 8,
+        "f1": 0.4444444444444445,
+        "false_positive_rate": 0.6666666666666666,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.8714375,
+        "p95_latency_ms": 3.442458,
+        "precision": 0.5,
+        "recall": 0.4
+      },
+      "fr": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        },
+        "example_count": 3,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.739125,
+        "p95_latency_ms": 0.866708,
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "pa": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 2
+        },
+        "example_count": 3,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.603125,
+        "p95_latency_ms": 0.679917,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "zh-Hans": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 2
+        },
+        "example_count": 3,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.664875,
+        "p95_latency_ms": 0.675708,
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "by_scam_type": {
+      "banking fraud": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 2
+        },
+        "example_count": 2,
+        "f1": 1.0,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.7218335,
+        "p95_latency_ms": 0.739125,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "government impersonation": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 2
+        },
+        "example_count": 3,
+        "f1": 0.8,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.866708,
+        "p95_latency_ms": 3.442458,
+        "precision": 1.0,
+        "recall": 0.6666666666666666
+      },
+      "immigration fraud": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 1,
+        "f1": 1.0,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.675708,
+        "p95_latency_ms": 0.675708,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "job fraud": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.876875,
+        "p95_latency_ms": 1.071208,
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "no strong scam indicators": {
+        "confusion_matrix": {
+          "false_negative": 0,
+          "false_positive": 2,
+          "true_negative": 5,
+          "true_positive": 0
+        },
+        "example_count": 7,
+        "f1": null,
+        "false_positive_rate": 0.2857142857142857,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.727083,
+        "p95_latency_ms": 1.293083,
+        "precision": 0.0,
+        "recall": null
+      },
+      "phishing or credential theft": {
+        "confusion_matrix": {
+          "false_negative": 2,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 3,
+        "f1": 0.5,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.838333,
+        "p95_latency_ms": 0.852625,
+        "precision": 1.0,
+        "recall": 0.3333333333333333
+      },
+      "rental fraud": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        },
+        "example_count": 2,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.7850835,
+        "p95_latency_ms": 0.89025,
+        "precision": 1.0,
+        "recall": 0.5
+      }
+    },
+    "by_source_type": {
+      "browser_ocr_only": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 0
+        },
+        "example_count": 2,
+        "f1": null,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.822646,
+        "p95_latency_ms": 0.838333,
+        "precision": null,
+        "recall": 0.0
+      },
+      "browser_url_metadata": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 1,
+          "true_negative": 0,
+          "true_positive": 0
+        },
+        "example_count": 2,
+        "f1": null,
+        "false_positive_rate": 1.0,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.8323545,
+        "p95_latency_ms": 0.852625,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      "pasted_text": {
+        "confusion_matrix": {
+          "false_negative": 2,
+          "false_positive": 1,
+          "true_negative": 4,
+          "true_positive": 3
+        },
+        "example_count": 10,
+        "f1": 0.6666666666666665,
+        "false_positive_rate": 0.2,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.6881875,
+        "p95_latency_ms": 3.442458,
+        "precision": 0.75,
+        "recall": 0.6
+      },
+      "screen_ocr": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 0,
+          "true_positive": 5
+        },
+        "example_count": 6,
+        "f1": 0.9090909090909091,
+        "false_positive_rate": null,
+        "json_validity_rate": null,
+        "median_latency_ms": 0.7218335,
+        "p95_latency_ms": 1.071208,
+        "precision": 1.0,
+        "recall": 0.8333333333333334
+      }
+    },
+    "overall": {
+      "confusion_matrix": {
+        "false_negative": 5,
+        "false_positive": 2,
+        "true_negative": 5,
+        "true_positive": 8
+      },
+      "example_count": 20,
+      "f1": 0.6956521739130435,
+      "false_positive_rate": 0.2857142857142857,
+      "json_validity_rate": null,
+      "median_latency_ms": 0.733104,
+      "p95_latency_ms": 1.293083,
+      "precision": 0.8,
+      "recall": 0.6153846153846154
+    }
+  }
+}

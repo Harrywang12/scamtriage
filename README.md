@@ -27,7 +27,10 @@ indicator. Timed, application, website, and stop controls are available; applica
 policies include mandatory exclusions for Scam Triage, Keychain Access, and common password
 managers. Locking the Mac pauses capture, and stopping clears capture frames, OCR work, and broker
 hashes. Privacy diagnostics expose capture and retention metadata without displaying captured
-content. Analysis history remains off. Audio is not implemented.
+content. Analysis history remains off. Phase 12 adds a strict synthetic/reconstructed JSONL corpus,
+separate production Stage 1 and final-model metrics, browser URL-metadata versus OCR comparisons,
+and synthetic screen-processing benchmarks with Markdown and JSON exports. Audio is not
+implemented.
 
 The inference socket is created at:
 
@@ -91,6 +94,15 @@ Benchmark the real backend with a fixed, non-user fixture:
 ```bash
 PYTHONPATH=inference/src inference/.venv/bin/python scripts/benchmark_model.py --iterations 3
 ```
+
+Run the complete FP16 OpenVINO quantitative evaluation with:
+
+```bash
+scripts/run_evaluation.sh
+```
+
+Evaluation failures remain in both reports and do not make the harness exit unsuccessfully. Invalid
+corpus rows, runner failures, or report-generation failures do fail the command.
 
 Manual OCR checks are documented in [`docs/manual-ocr-testing.md`](docs/manual-ocr-testing.md).
 Chrome and Chromium Load Unpacked setup is documented in

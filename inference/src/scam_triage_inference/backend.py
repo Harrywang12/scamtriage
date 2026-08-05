@@ -200,6 +200,8 @@ class OpenVINOModelBackend:
         self.max_output_tokens = max_output_tokens
         self._engine = engine or _OpenVINOEngine(model_path)
         self.last_latency_ms: float | None = None
+        self.last_generation_valid: bool | None = None
+        self.last_generation_attempts = 0
 
     def analyze(self, event: InputEvent) -> ScamAnalysisResult:
         started = time.perf_counter()
@@ -220,6 +222,8 @@ class OpenVINOModelBackend:
             return self._uncertain_result(event)
         finally:
             self.last_latency_ms = (time.perf_counter() - started) * 1_000
+            self.last_generation_valid = succeeded
+            self.last_generation_attempts = attempts
             LOGGER.info(
                 "OpenVINO inference completed latency_ms=%.1f attempts=%d valid=%s",
                 self.last_latency_ms,

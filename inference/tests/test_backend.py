@@ -181,6 +181,8 @@ def test_openvino_backend_validates_and_maps_model_output() -> None:
     assert result.source is event.source
     assert result.gate_categories == ["money", "urgency", "authority"]
     assert len(engine.calls) == 1
+    assert backend.last_generation_valid is True
+    assert backend.last_generation_attempts == 1
 
 
 @pytest.mark.parametrize(
@@ -257,6 +259,8 @@ def test_openvino_backend_returns_uncertain_after_second_validation_failure() ->
     assert result.scam_type == "insufficient evidence"
     assert result.confidence == 0
     assert len(engine.calls) == 2
+    assert backend.last_generation_valid is False
+    assert backend.last_generation_attempts == 2
 
 
 def test_openvino_backend_rejects_invented_quotes_and_retries() -> None:

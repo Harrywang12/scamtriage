@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scamtriage.local/evaluation-example.schema.json",
+  "title": "Scam Triage evaluation JSONL record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "text",
+    "language",
+    "expected_verdict",
+    "expected_scam_type",
+    "source_type",
+    "synthetic_or_reconstructed",
+    "notes"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "text": { "type": "string", "minLength": 1, "maxLength": 50000 },
+    "language": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "expected_verdict": {
+      "enum": ["SCAM", "SUSPICIOUS", "SAFE", "UNCERTAIN"]
+    },
+    "expected_scam_type": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "source_type": {
+      "enum": ["pasted_text", "screen_ocr", "browser_url_metadata", "browser_ocr_only"]
+    },
+    "synthetic_or_reconstructed": {
+      "enum": ["synthetic", "reconstructed"]
+    },
+    "notes": { "type": "string", "minLength": 1, "maxLength": 1000 }
+  }
+}
