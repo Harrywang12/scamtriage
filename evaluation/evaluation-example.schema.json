@@ -23,11 +23,36 @@
     },
     "expected_scam_type": { "type": "string", "minLength": 1, "maxLength": 160 },
     "source_type": {
-      "enum": ["pasted_text", "screen_ocr", "browser_url_metadata", "browser_ocr_only"]
+      "enum": ["pasted_text", "screen_ocr", "browser_url_metadata", "browser_ocr_only", "audio_file"]
     },
     "synthetic_or_reconstructed": {
       "enum": ["synthetic", "reconstructed"]
     },
-    "notes": { "type": "string", "minLength": 1, "maxLength": 1000 }
-  }
+    "notes": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixture_path", "quality", "expected_vishing_categories"],
+      "properties": {
+        "fixture_path": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "quality": {
+          "enum": ["clear", "noisy", "overlapping_speech", "low_confidence"]
+        },
+        "expected_vishing_categories": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "enum": ["impersonation", "threat", "urgency", "payment", "secrecy", "credential", "remote_access", "callback_avoidance"]
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "source_type": { "const": "audio_file" } } },
+      "then": { "required": ["audio"] },
+      "else": { "not": { "required": ["audio"] } }
+    }
+  ]
 }

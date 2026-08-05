@@ -24,11 +24,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var pausedWebsiteOrigins: Set<String> = []
     @Published private(set) var connectedBrowserExtensions: Set<String> = []
     @Published private(set) var retentionState: PrivacyRetentionState = .cleared
+    @Published private(set) var audioLifecycleState: ASRLifecycleState = .unloaded
+    @Published private(set) var audioProgress = 0.0
+    @Published private(set) var importedAudioSession: ImportedAudioSession?
+    @Published private(set) var audioErrorMessage: String?
+    @Published private(set) var latestASRDiagnostics: ASRDiagnostics?
+    @Published private(set) var isAnalyzingTranscript = false
     @Published private(set) var applicationAllowlist: Set<String>
     @Published private(set) var applicationDenylist: Set<String>
     @Published var pasteText = ""
     @Published var showsPermissionScreen = false
     @Published var showsCaptureSelection = false
+    @Published var showsAudioImporter = false
     @Published var captureMode: CaptureMode = .applications
     @Published var selectedDisplayIDs: Set<CGDirectDisplayID> = []
     @Published var outputLanguage: AppLanguage {
@@ -44,6 +51,10 @@ final class AppModel: ObservableObject {
     private let languageDefaults: UserDefaults
     private var applicationPolicy: ApplicationPrivacyPolicy
     private let browserConnectionLifetime: TimeInterval
+    private let audioDecoder: any AudioFileDecoding
+    private let audioClient: (any AudioTranscriptionClient)?
+    private let vishingClient: (any AudioVishingClient)?
+    private let prepareLocalInference: () async throws -> Void
     private(set) var inferenceBackend: InferenceBackendKind
     private var browserBridgeServices: [SafariAppBridgeService] = []
     private var ocrTask: Task<Void, Never>?
@@ -51,6 +62,9 @@ final class AppModel: ObservableObject {
     private var timedPauseTask: Task<Void, Never>?
     private var browserConnectionExpiryTasks: [String: Task<Void, Never>] = [:]
     private var activationObserver: NSObjectProtocol?
+    private var terminationObserver: NSObjectProtocol?
+    private var audioTask: Task<Void, Never>?
+    private var vishingTask: Task<Void, Never>?
 
     convenience init() {
 #if DEBUG
@@ -60,6 +74,8 @@ final class AppModel: ObservableObject {
 #endif
         self.init(
             client: UnixSocketClient(),
+            audioClient: UnixSocketClient(),
+            vishingClient: UnixSocketClient(),
             permission: ScreenRecordingPermission(),
             captureCoordinator: ScreenCaptureCoordinator(),
             ocrService: VisionOCRService(),
@@ -74,6 +90,8 @@ final class AppModel: ObservableObject {
     ) {
         self.init(
             client: client,
+            audioClient: nil,
+            vishingClient: nil,
             permission: permission,
             captureCoordinator: ScreenCaptureCoordinator(),
             ocrService: VisionOCRService()
@@ -82,6 +100,9 @@ final class AppModel: ObservableObject {
 
     init(
         client: any AnalysisClient,
+        audioClient: (any AudioTranscriptionClient)? = nil,
+        vishingClient: (any AudioVishingClient)? = nil,
+        audioDecoder: any AudioFileDecoding = AVAudioFileDecoder(),
         permission: any ScreenRecordingPermissionProviding,
         captureCoordinator: any ScreenCaptureCoordinating,
         ocrService: any OCRServicing = VisionOCRService(),
@@ -101,6 +122,14 @@ final class AppModel: ObservableObject {
         applicationAllowlist = policy.allowlist
         applicationDenylist = policy.denylist
         self.browserConnectionLifetime = browserConnectionLifetime
+        self.audioClient = audioClient
+        self.vishingClient = vishingClient
+        self.audioDecoder = audioDecoder
+        self.prepareLocalInference = {
+            if let inferenceSidecar {
+                try await inferenceSidecar.start()
+            }
+        }
         inferenceBackend = inferenceSidecar?.diagnosticsBackend ?? .externalLocal
         outputLanguage = AppLanguage.saved(in: languageDefaults)
         self.permission = permission
@@ -138,6 +167,15 @@ final class AppModel: ObservableObject {
                 await self?.revalidateScreenRecordingPermission()
             }
         }
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.closeAudioSession()
+            }
+        }
         if enableSafariBridge {
             let socketURLs = [
                 SafariBridgeSocketLocation.socketURL(),
@@ -157,10 +195,15 @@ final class AppModel: ObservableObject {
     }
 
     deinit {
+        audioTask?.cancel()
+        vishingTask?.cancel()
         timedPauseTask?.cancel()
         browserConnectionExpiryTasks.values.forEach { $0.cancel() }
         if let activationObserver {
             NotificationCenter.default.removeObserver(activationObserver)
+        }
+        if let terminationObserver {
+            NotificationCenter.default.removeObserver(terminationObserver)
         }
     }
 
@@ -194,6 +237,262 @@ final class AppModel: ObservableObject {
         !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && status != .processing
             && status != .loadingModel
+    }
+
+    var isAudioBusy: Bool {
+        [.decoding, .loading, .transferring, .transcribing].contains(audioLifecycleState)
+    }
+
+    var canAnalyzeTranscript: Bool {
+        audioLifecycleState == .completed
+            && importedAudioSession?.segments.contains {
+                !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            } == true
+            && !isAnalyzingTranscript
+    }
+
+    func selectAudioFile() {
+        showsAudioImporter = true
+    }
+
+    func importAudio(from url: URL) {
+        closeAudioSession()
+        let requestID = UUID()
+        let sessionID = UUID()
+        let fileName = url.lastPathComponent
+        importedAudioSession = ImportedAudioSession(
+            id: sessionID,
+            requestID: requestID,
+            sourceFileName: fileName,
+            durationSeconds: 0,
+            segments: [],
+            detectedLanguage: nil,
+            timestampAvailability: false,
+            uncertain: true,
+            uncertaintyReasons: ["processing_incomplete"],
+            vishingGateResult: nil,
+            analysisResult: nil,
+            analysisUncertaintyReasons: []
+        )
+        audioLifecycleState = .decoding
+        audioProgress = 0
+        audioErrorMessage = nil
+        latestASRDiagnostics = nil
+
+        audioTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let decoded = try await audioDecoder.decode(url: url) { progress in
+                    Task { @MainActor [weak self] in
+                        guard self?.importedAudioSession?.id == sessionID else { return }
+                        self?.audioProgress = min(0.35, max(0, progress) * 0.35)
+                    }
+                }
+                try Task.checkCancellation()
+                guard importedAudioSession?.id == sessionID else { return }
+                importedAudioSession = ImportedAudioSession(
+                    id: sessionID,
+                    requestID: requestID,
+                    sourceFileName: fileName,
+                    durationSeconds: decoded.durationSeconds,
+                    segments: [],
+                    detectedLanguage: nil,
+                    timestampAvailability: false,
+                    uncertain: true,
+                    uncertaintyReasons: ["processing_incomplete"],
+                    vishingGateResult: nil,
+                    analysisResult: nil,
+                    analysisUncertaintyReasons: []
+                )
+                audioLifecycleState = .loading
+                try await prepareLocalInference()
+                guard let audioClient else { throw AudioImportError.sidecarFailure }
+                audioLifecycleState = .transferring
+                let result = try await audioClient.transcribe(
+                    decoded,
+                    requestID: requestID,
+                    sessionID: sessionID
+                ) { progress in
+                    Task { @MainActor [weak self] in
+                        guard self?.importedAudioSession?.id == sessionID else { return }
+                        self?.audioProgress = 0.35 + min(0.30, max(0, progress) * 0.30)
+                        if progress >= 1, self?.audioLifecycleState == .transferring {
+                            self?.audioLifecycleState = .transcribing
+                        }
+                    }
+                }
+                try Task.checkCancellation()
+                guard importedAudioSession?.id == sessionID else { return }
+                importedAudioSession = ImportedAudioSession(
+                    id: sessionID,
+                    requestID: requestID,
+                    sourceFileName: fileName,
+                    durationSeconds: decoded.durationSeconds,
+                    segments: result.segments.map(EditableTranscriptSegment.init),
+                    detectedLanguage: result.detectedLanguage,
+                    timestampAvailability: result.timestampAvailability,
+                    uncertain: result.uncertain,
+                    uncertaintyReasons: result.uncertaintyReasons,
+                    vishingGateResult: nil,
+                    analysisResult: nil,
+                    analysisUncertaintyReasons: []
+                )
+                latestASRDiagnostics = result.diagnostics
+                audioLifecycleState = .completed
+                audioProgress = 1
+                audioTask = nil
+            } catch is CancellationError {
+                clearAudioSessionData(state: .cancelled)
+            } catch {
+                if case let AudioImportError.server(_, _, diagnostics) = error {
+                    latestASRDiagnostics = diagnostics
+                } else {
+                    latestASRDiagnostics = ASRDiagnostics(
+                        backend: "local_sidecar",
+                        lifecycleState: .failed,
+                        modelLoadSeconds: nil,
+                        transcriptionSeconds: nil,
+                        audioDurationSeconds: importedAudioSession?.durationSeconds ?? 0,
+                        chunkCount: 0,
+                        cancelled: false,
+                        timedOut: false
+                    )
+                }
+                clearAudioSessionData(state: .failed, errorMessage: error.localizedDescription)
+            }
+        }
+    }
+
+    func cancelAudioImport() {
+        guard let session = importedAudioSession else { return }
+        audioTask?.cancel()
+        audioTask = nil
+        vishingTask?.cancel()
+        vishingTask = nil
+        isAnalyzingTranscript = false
+        if let audioClient {
+            Task {
+                await audioClient.cancel(requestID: session.requestID, sessionID: session.id)
+            }
+        }
+        latestASRDiagnostics = ASRDiagnostics(
+            backend: "local_sidecar",
+            lifecycleState: .cancelled,
+            modelLoadSeconds: nil,
+            transcriptionSeconds: nil,
+            audioDurationSeconds: session.durationSeconds,
+            chunkCount: 0,
+            cancelled: true,
+            timedOut: false
+        )
+        clearAudioSessionData(state: .cancelled)
+    }
+
+    func closeAudioSession() {
+        if isAudioBusy, let session = importedAudioSession, let audioClient {
+            Task {
+                await audioClient.cancel(requestID: session.requestID, sessionID: session.id)
+            }
+        }
+        audioTask?.cancel()
+        audioTask = nil
+        vishingTask?.cancel()
+        vishingTask = nil
+        importedAudioSession = nil
+        isAnalyzingTranscript = false
+        audioLifecycleState = .unloaded
+        audioProgress = 0
+        audioErrorMessage = nil
+        latestASRDiagnostics = nil
+    }
+
+    func updateTranscriptSegment(id: UUID, text: String) {
+        guard var session = importedAudioSession,
+              let index = session.segments.firstIndex(where: { $0.id == id }) else { return }
+        session.segments[index].text = text
+        session.vishingGateResult = nil
+        session.analysisResult = nil
+        session.analysisUncertaintyReasons = []
+        importedAudioSession = session
+    }
+
+    func analyzeImportedTranscript() {
+        guard canAnalyzeTranscript,
+              let client = vishingClient,
+              var session = importedAudioSession else { return }
+        let sessionID = session.id
+        let segments = session.segments.map {
+            ASRTranscriptSegment(
+                text: $0.text,
+                startSeconds: $0.startSeconds,
+                endSeconds: $0.endSeconds,
+                confidence: $0.confidence,
+                detectedLanguage: $0.detectedLanguage
+            )
+        }
+        let confidences = segments.compactMap(\.confidence)
+        let quality = confidences.isEmpty
+            ? (session.uncertain ? 0 : 1)
+            : confidences.reduce(0, +) / Double(confidences.count)
+        let request = VishingAnalysisRequest(
+            requestID: session.requestID,
+            sessionID: sessionID,
+            segments: segments,
+            language: outputLanguage.rawValue,
+            timestampAvailability: session.timestampAvailability,
+            transcriptComplete: !session.uncertaintyReasons.contains {
+                $0.contains("incomplete") || $0 == "mostly_silence"
+            },
+            transcriptQuality: quality
+        )
+        session.vishingGateResult = nil
+        session.analysisResult = nil
+        session.analysisUncertaintyReasons = []
+        importedAudioSession = session
+        isAnalyzingTranscript = true
+        audioErrorMessage = nil
+
+        vishingTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let response = try await client.analyzeTranscript(request)
+                try Task.checkCancellation()
+                guard response.sessionID == sessionID,
+                      response.requestID == request.requestID,
+                      var current = importedAudioSession,
+                      current.id == sessionID else { return }
+                current.vishingGateResult = response.gateResult
+                current.analysisResult = response.analysisResult
+                current.analysisUncertaintyReasons = response.uncertaintyReasons
+                importedAudioSession = current
+            } catch is CancellationError {
+                // Closing the AudioSession deliberately discards analysis state.
+            } catch {
+                guard importedAudioSession?.id == sessionID else { return }
+                audioErrorMessage = error.localizedDescription
+            }
+            if importedAudioSession?.id == sessionID {
+                isAnalyzingTranscript = false
+                vishingTask = nil
+            }
+        }
+    }
+
+    func dismissImportedTranscriptResult() {
+        guard var session = importedAudioSession else { return }
+        session.analysisResult = nil
+        importedAudioSession = session
+    }
+
+    private func clearAudioSessionData(
+        state: ASRLifecycleState,
+        errorMessage: String? = nil
+    ) {
+        importedAudioSession = nil
+        isAnalyzingTranscript = false
+        audioProgress = 0
+        audioLifecycleState = state
+        audioErrorMessage = errorMessage
     }
 
     func startWatching() async {

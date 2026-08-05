@@ -27,30 +27,27 @@ final class ScamTriageUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += [
             "-ApplePersistenceIgnoreState", "YES",
+            "-NSQuitAlwaysKeepsWindows", "NO",
             "-outputLanguage", "en",
         ]
         app.launch()
 
+        // Always open a fresh WindowGroup scene. XCUI can briefly expose a
+        // restored window from another full-screen Space while replacing the
+        // prior app process, which makes a conditional existence check racy.
+        // Keyboard navigation avoids clicking an off-screen menu item's frame.
+        app.activate()
+        app.menuBars.menuBarItems["File"].click()
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+
         let startWatchingButton = app.buttons["startWatchingButton"]
-        if !startWatchingButton.waitForExistence(timeout: 3) {
-            // XCUI can launch into another full-screen Space while the app's
-            // restored window remains open elsewhere. Bring that window to the
-            // foreground before creating a replacement.
-            app.activate()
-            app.menuBars.menuBarItems["Window"].click()
-            let mainWindowItem = app.menuItems["Scam Triage"]
-            if mainWindowItem.exists {
-                mainWindowItem.click()
-            }
-        }
-
-        if !startWatchingButton.waitForExistence(timeout: 3) {
-            app.menuBars.menuBarItems["File"].click()
-            app.menuItems["New Scam Triage Window"].click()
-        }
-
         XCTAssertTrue(startWatchingButton.waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["pasteTextButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["importVoiceMessageButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["audioDropZone"].waitForExistence(timeout: 3)
+        )
         XCTAssertTrue(
             app.descendants(matching: .any)["statusIndicator"].waitForExistence(timeout: 3)
         )

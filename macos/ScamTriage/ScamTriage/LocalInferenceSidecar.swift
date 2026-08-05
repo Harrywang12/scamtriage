@@ -30,6 +30,8 @@ final class LocalInferenceSidecar {
     private let inferenceRoot: URL
     private let backend: Backend
     private let modelURL: URL
+    private let asrBackend: Backend
+    private let asrModelURL: URL
     private let startupTimeoutSeconds: Double
     private var process: Process?
     private var terminationObserver: NSObjectProtocol?
@@ -56,12 +58,22 @@ final class LocalInferenceSidecar {
         } ?? repositoryRoot
             .appending(path: "models", directoryHint: .isDirectory)
             .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
+        let asrBackend = Backend(
+            rawValue: environment["SCAM_TRIAGE_ASR_BACKEND"] ?? "openvino"
+        ) ?? .openvino
+        let asrModelURL = environment["SCAM_TRIAGE_ASR_MODEL_PATH"].map {
+            URL(fileURLWithPath: $0)
+        } ?? repositoryRoot
+            .appending(path: "models", directoryHint: .isDirectory)
+            .appending(path: "whisper-base-fp16-ov", directoryHint: .isDirectory)
         self.init(
             socketURL: UnixSocketClient.defaultSocketURL(),
             pythonURL: inferenceRoot.appending(path: ".venv/bin/python", directoryHint: .notDirectory),
             inferenceRoot: inferenceRoot,
             backend: backend,
-            modelURL: modelURL
+            modelURL: modelURL,
+            asrBackend: asrBackend,
+            asrModelURL: asrModelURL
         )
     }
 
@@ -71,16 +83,23 @@ final class LocalInferenceSidecar {
         inferenceRoot: URL,
         backend: Backend = .fake,
         modelURL: URL? = nil,
+        asrBackend: Backend = .fake,
+        asrModelURL: URL? = nil,
         startupTimeoutSeconds: Double = 120
     ) {
         self.socketURL = socketURL
         self.pythonURL = pythonURL
         self.inferenceRoot = inferenceRoot
         self.backend = backend
+        self.asrBackend = asrBackend
         self.modelURL = modelURL ?? inferenceRoot
             .deletingLastPathComponent()
             .appending(path: "models", directoryHint: .isDirectory)
             .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
+        self.asrModelURL = asrModelURL ?? inferenceRoot
+            .deletingLastPathComponent()
+            .appending(path: "models", directoryHint: .isDirectory)
+            .appending(path: "whisper-base-fp16-ov", directoryHint: .isDirectory)
         self.startupTimeoutSeconds = startupTimeoutSeconds
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
@@ -121,6 +140,8 @@ final class LocalInferenceSidecar {
             "--socket", socketURL.path,
             "--backend", backend.rawValue,
             "--model-path", modelURL.path,
+            "--asr-backend", asrBackend.rawValue,
+            "--asr-model-path", asrModelURL.path,
         ]
         process.currentDirectoryURL = inferenceRoot
         var environment = ProcessInfo.processInfo.environment

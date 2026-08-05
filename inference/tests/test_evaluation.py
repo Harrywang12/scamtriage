@@ -84,6 +84,25 @@ def test_jsonl_schema_is_strict_and_requires_explicit_provenance() -> None:
         EvaluationExample.model_validate(payload)
 
 
+def test_phase_12e_audio_schema_is_available_without_changing_text_rows() -> None:
+    payload = example("future-audio", Verdict.SUSPICIOUS, "banking fraud").model_dump(
+        mode="json"
+    )
+    payload["source_type"] = "audio_file"
+    payload["audio"] = {
+        "fixture_path": "evaluation/audio/future.wav",
+        "quality": "clear",
+        "expected_vishing_categories": ["impersonation", "credential"],
+    }
+
+    audio_example = EvaluationExample.model_validate_json(json.dumps(payload))
+    assert audio_example.audio is not None
+    assert audio_example.audio.fixture_path.endswith("future.wav")
+
+    payload.pop("audio")
+    with pytest.raises(ValidationError, match="audio metadata"):
+        EvaluationExample.model_validate_json(json.dumps(payload))
+
 def test_load_jsonl_rejects_duplicate_ids(tmp_path: Path) -> None:
     row = example("duplicate", Verdict.SAFE, "no strong scam indicators")
     dataset = tmp_path / "dataset.jsonl"

@@ -9,9 +9,13 @@ Each non-empty line in `corpus.jsonl` is one strict JSON object validated agains
 - `expected_verdict`: `SCAM`, `SUSPICIOUS`, `SAFE`, or `UNCERTAIN`
 - `expected_scam_type`: expected result taxonomy value
 - `source_type`: `pasted_text`, `screen_ocr`, `browser_url_metadata`, or
-  `browser_ocr_only`
+  `browser_ocr_only`; Phase 12E may add `audio_file`
 - `synthetic_or_reconstructed`: exactly `synthetic` or `reconstructed`
 - `notes`: provenance, pairing, and limitation notes
+
+Future `audio_file` rows must also contain an `audio` object with a repository-local
+`fixture_path`, an audio-quality bucket, and the expected deterministic vishing categories.
+No audio evaluation rows or fixtures are added in Phase 12B.
 
 No field may be omitted and unknown fields are rejected. The checked-in corpus contains no real
 user content. Every row explicitly identifies whether it is synthetic or reconstructed.

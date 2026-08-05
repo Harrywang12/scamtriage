@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import signal
@@ -8,15 +9,46 @@ import socket
 import stat
 import threading
 from pathlib import Path
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
+from .asr import (
+    MAX_ASR_MESSAGE_BYTES,
+    ASRBackend,
+    ASRSessionError,
+    ASRSessionManager,
+    FakeASRBackend,
+    OpenVINOWhisperBackend,
+)
 from .backend import FakeModelBackend, ModelBackend, OpenVINOModelBackend
-from .configuration import BackendKind, InferenceConfiguration
-from .models import InputEvent
+from .configuration import ASRBackendKind, BackendKind, InferenceConfiguration
+from .models import (
+    ASRDiagnostics,
+    ASRLifecycleState,
+    AudioChunk,
+    AudioSessionAck,
+    AudioSessionCancel,
+    AudioSessionFinish,
+    AudioSessionStart,
+    InputEvent,
+    ScamAnalysisResult,
+    TranscriptionError,
+    TranscriptionResult,
+    VishingAnalysisRequest,
+    VishingAnalysisResponse,
+)
+from .vishing import VishingAnalyzer
 
 MAX_MESSAGE_BYTES = 1_048_576
 MAX_SOCKET_PATH_BYTES = 103
+IPCResponse = (
+    ScamAnalysisResult
+    | AudioSessionAck
+    | TranscriptionResult
+    | TranscriptionError
+    | VishingAnalysisResponse
+)
 
 
 def default_socket_path() -> Path:
@@ -33,11 +65,39 @@ def create_backend(configuration: InferenceConfiguration) -> ModelBackend:
     )
 
 
+def create_asr_backend(configuration: InferenceConfiguration) -> ASRBackend:
+    if configuration.asr_backend is ASRBackendKind.FAKE:
+        return FakeASRBackend()
+    return OpenVINOWhisperBackend(configuration.asr_model_path)
+
+
 class InferenceServer:
-    def __init__(self, socket_path: Path, backend: ModelBackend | None = None) -> None:
+    def __init__(
+        self,
+        socket_path: Path,
+        backend: ModelBackend | None = None,
+        *,
+        asr_backend: ASRBackend | None = None,
+        asr_max_duration_seconds: float = 1_800,
+        asr_session_timeout_seconds: float = 120,
+        asr_transcription_timeout_seconds: float = 1_800,
+        vishing_model_timeout_seconds: float = 120,
+    ) -> None:
         self.socket_path = socket_path
         self.backend = backend or FakeModelBackend()
+        self.asr_manager = ASRSessionManager(
+            asr_backend or FakeASRBackend(),
+            max_duration_seconds=asr_max_duration_seconds,
+            session_timeout_seconds=asr_session_timeout_seconds,
+            transcription_timeout_seconds=asr_transcription_timeout_seconds,
+        )
+        self.vishing_analyzer = VishingAnalyzer(
+            self.backend,
+            model_timeout_seconds=vishing_model_timeout_seconds,
+        )
         self._socket: socket.socket | None = None
+        self._connection_threads: set[threading.Thread] = set()
+        self._connection_threads_lock = threading.Lock()
 
     def prepare(self) -> None:
         if len(os.fsencode(self.socket_path)) > MAX_SOCKET_PATH_BYTES:
@@ -76,28 +136,164 @@ class InferenceServer:
                     connection, _ = self._socket.accept()
                 except TimeoutError:
                     continue
-                with connection:
-                    connection.settimeout(10)
-                    try:
-                        self._handle_connection(connection)
-                    except TimeoutError:
-                        continue
+                connection.settimeout(10)
+                thread = threading.Thread(
+                    target=self._serve_connection,
+                    args=(connection,),
+                    name="ScamTriage-IPC",
+                    daemon=True,
+                )
+                with self._connection_threads_lock:
+                    self._connection_threads.add(thread)
+                thread.start()
         finally:
             self.close()
 
+    def _serve_connection(self, connection: socket.socket) -> None:
+        try:
+            with connection:
+                self._handle_connection(connection)
+        except (TimeoutError, ConnectionError, OSError):
+            pass
+        finally:
+            with self._connection_threads_lock:
+                self._connection_threads.discard(threading.current_thread())
+
     def _handle_connection(self, connection: socket.socket) -> None:
+        owner_id = uuid4()
         stream = connection.makefile("rwb")
-        with stream:
-            while line := stream.readline(MAX_MESSAGE_BYTES + 1):
-                if len(line) > MAX_MESSAGE_BYTES or not line.endswith(b"\n"):
-                    return
-                try:
-                    event = InputEvent.model_validate_json(line)
-                except ValidationError:
-                    return
-                result = self.backend.analyze(event)
-                stream.write(result.model_dump_json().encode("utf-8") + b"\n")
-                stream.flush()
+        try:
+            with stream:
+                while line := stream.readline(MAX_MESSAGE_BYTES + 1):
+                    if len(line) > MAX_MESSAGE_BYTES or not line.endswith(b"\n"):
+                        return
+                    response = self._dispatch(line, owner_id)
+                    if response is None:
+                        return
+                    encoded = response.model_dump_json().encode("utf-8") + b"\n"
+                    if len(encoded) > MAX_ASR_MESSAGE_BYTES and isinstance(
+                        response,
+                        TranscriptionResult,
+                    ):
+                        encoded = TranscriptionError(
+                            request_id=response.request_id,
+                            session_id=response.session_id,
+                            lifecycle_state=ASRLifecycleState.FAILED,
+                            error_code="response_too_large",
+                            message="transcription response exceeds the limit",
+                            diagnostics=response.diagnostics.model_copy(
+                                update={"lifecycle_state": ASRLifecycleState.FAILED}
+                            ),
+                        ).model_dump_json().encode("utf-8") + b"\n"
+                    stream.write(encoded)
+                    stream.flush()
+        finally:
+            self.asr_manager.disconnect(owner_id)
+
+    def _dispatch(self, line: bytes, owner_id: UUID) -> IPCResponse | None:
+        try:
+            envelope = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return None
+        if not isinstance(envelope, dict):
+            return None
+        message_type = envelope.get("type")
+        if message_type is None:
+            try:
+                event = InputEvent.model_validate(envelope)
+            except ValidationError:
+                return None
+            return self.backend.analyze(event)
+        if len(line) > MAX_ASR_MESSAGE_BYTES:
+            return self._asr_error(envelope, "message_too_large", "ASR message exceeds the limit")
+
+        message: (
+            AudioSessionStart
+            | AudioChunk
+            | AudioSessionFinish
+            | AudioSessionCancel
+            | VishingAnalysisRequest
+        )
+        try:
+            if message_type == "audio_session_start":
+                message = AudioSessionStart.model_validate(envelope)
+            elif message_type == "audio_chunk":
+                message = AudioChunk.model_validate(envelope)
+            elif message_type == "audio_session_finish":
+                message = AudioSessionFinish.model_validate(envelope)
+            elif message_type == "audio_session_cancel":
+                message = AudioSessionCancel.model_validate(envelope)
+            elif message_type == "vishing_analyze":
+                message = VishingAnalysisRequest.model_validate(envelope)
+            else:
+                return self._asr_error(
+                    envelope,
+                    "unknown_message_type",
+                    "unknown ASR message type",
+                )
+        except ValidationError:
+            return self._asr_error(envelope, "malformed_message", "ASR message is invalid")
+
+        try:
+            if isinstance(message, VishingAnalysisRequest):
+                return self.vishing_analyzer.analyze(message)
+            if isinstance(message, AudioSessionStart):
+                return self.asr_manager.start(message, owner_id)
+            if isinstance(message, AudioChunk):
+                return self.asr_manager.add_chunk(message, owner_id)
+            if isinstance(message, AudioSessionFinish):
+                return self.asr_manager.finish(message.session_id, message.request_id, owner_id)
+            diagnostics = self.asr_manager.cancel(message.session_id, message.request_id)
+            return TranscriptionError(
+                request_id=message.request_id,
+                session_id=message.session_id,
+                lifecycle_state=ASRLifecycleState.CANCELLED,
+                error_code="cancelled",
+                message="audio transcription was cancelled",
+                diagnostics=diagnostics,
+            )
+        except ASRSessionError as error:
+            diagnostics = error.diagnostics or self.asr_manager.diagnostics_for_error(
+                message.session_id,
+                lifecycle_state=error.lifecycle_state,
+                cancelled=error.lifecycle_state is ASRLifecycleState.CANCELLED,
+                timed_out="timeout" in error.code,
+            )
+            self.asr_manager.fail_and_remove(message.session_id)
+            return TranscriptionError(
+                request_id=message.request_id,
+                session_id=message.session_id,
+                lifecycle_state=error.lifecycle_state,
+                error_code=error.code,
+                message=error.safe_message,
+                diagnostics=diagnostics,
+            )
+
+    def _asr_error(
+        self,
+        envelope: dict[str, object],
+        code: str,
+        message: str,
+    ) -> TranscriptionError | None:
+        try:
+            request_id = UUID(str(envelope.get("request_id")))
+            session_id = UUID(str(envelope.get("session_id")))
+        except ValueError:
+            return None
+        return TranscriptionError(
+            request_id=request_id,
+            session_id=session_id,
+            lifecycle_state=ASRLifecycleState.FAILED,
+            error_code=code,
+            message=message,
+            diagnostics=ASRDiagnostics(
+                backend=self.asr_manager.backend.name,
+                lifecycle_state=ASRLifecycleState.FAILED,
+                model_load_seconds=self.asr_manager.backend.model_load_seconds,
+                audio_duration_seconds=0,
+                chunk_count=0,
+            ),
+        )
 
     def close(self) -> None:
         if self._socket is not None:
@@ -136,6 +332,13 @@ def main() -> None:
     parser.add_argument(
         "--max-output-tokens", type=int, default=environment.max_output_tokens
     )
+    parser.add_argument(
+        "--asr-backend",
+        type=ASRBackendKind,
+        choices=list(ASRBackendKind),
+        default=environment.asr_backend,
+    )
+    parser.add_argument("--asr-model-path", type=Path, default=environment.asr_model_path)
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -144,6 +347,11 @@ def main() -> None:
         model_path=args.model_path,
         max_input_tokens=args.max_input_tokens,
         max_output_tokens=args.max_output_tokens,
+        asr_backend=args.asr_backend,
+        asr_model_path=args.asr_model_path,
+        asr_max_duration_seconds=environment.asr_max_duration_seconds,
+        asr_session_timeout_seconds=environment.asr_session_timeout_seconds,
+        asr_transcription_timeout_seconds=environment.asr_transcription_timeout_seconds,
     )
 
     stop_event = threading.Event()
@@ -157,7 +365,15 @@ def main() -> None:
     if configuration.backend is BackendKind.OPENVINO:
         print("Scam Triage is loading the local OpenVINO model", flush=True)
     backend = create_backend(configuration)
-    server = InferenceServer(args.socket, backend=backend)
+    asr_backend = create_asr_backend(configuration)
+    server = InferenceServer(
+        args.socket,
+        backend=backend,
+        asr_backend=asr_backend,
+        asr_max_duration_seconds=configuration.asr_max_duration_seconds,
+        asr_session_timeout_seconds=configuration.asr_session_timeout_seconds,
+        asr_transcription_timeout_seconds=configuration.asr_transcription_timeout_seconds,
+    )
     server.prepare()
     print(f"Scam Triage inference ready at {args.socket}", flush=True)
     server.serve_forever(stop_event)

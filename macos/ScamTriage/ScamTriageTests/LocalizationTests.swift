@@ -54,6 +54,13 @@ final class LocalizationTests: XCTestCase {
             "Capture state", "Selected displays", "Selected applications",
             "Connected browser extensions", "Retention state", "Inference backend",
             "Screenshot retention", "OCR text retention", "Analysis history",
+            "Voice message", "Import Voice Message", "Close Session", "Analyze Transcript",
+            "Timestamped transcript", "Detected language", "Processing state",
+            "Audio is decoded and transcribed only on this Mac.",
+            "Imported audio transcript", "Fired vishing categories", "Impersonation",
+            "Threat", "Urgency", "Payment", "Secrecy", "Credential request",
+            "Remote access", "Callback avoidance",
+            "Transcript analysis finds conversational risk patterns; it does not verify a caller or a voice.",
         ]
 
         XCTAssertEqual(requiredKeys.subtracting(strings.keys), [])

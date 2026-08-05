@@ -1,6 +1,40 @@
 import SwiftUI
 
 #if DEBUG
+struct DeveloperASRDiagnosticsView: View {
+    let diagnostics: ASRDiagnostics
+
+    var body: some View {
+        DisclosureGroup("ASR diagnostics") {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                row("ASR backend", diagnostics.backend)
+                row("Lifecycle state", diagnostics.lifecycleState.rawValue)
+                row("Model load time", formatted(diagnostics.modelLoadSeconds))
+                row("Transcription time", formatted(diagnostics.transcriptionSeconds))
+                row("Audio duration", "\(diagnostics.audioDurationSeconds.formatted()) s")
+                row("Chunk count", String(diagnostics.chunkCount))
+                row("Cancelled", diagnostics.cancelled ? "yes" : "no")
+                row("Timed out", diagnostics.timedOut ? "yes" : "no")
+            }
+        }
+        .font(.callout)
+        .padding(14)
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func row(_ label: LocalizedStringResource, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(.secondary)
+            Text(value).font(.caption.monospaced()).textSelection(.enabled)
+        }
+    }
+
+    private func formatted(_ seconds: Double?) -> String {
+        guard let seconds else { return "not available" }
+        return "\(seconds.formatted(.number.precision(.fractionLength(3)))) s"
+    }
+}
+
 struct DeveloperDiagnosticsView: View {
     let diagnostics: BrokerDiagnostics
 

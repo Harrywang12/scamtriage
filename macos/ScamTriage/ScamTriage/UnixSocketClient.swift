@@ -130,7 +130,7 @@ struct UnixSocketClient: AnalysisClient {
         }
     }
 
-    nonisolated private static func connect(descriptor: Int32, path: String) throws {
+    nonisolated static func connect(descriptor: Int32, path: String) throws {
         let pathBytes = Array(path.utf8CString)
         var address = sockaddr_un()
         guard pathBytes.count <= MemoryLayout.size(ofValue: address.sun_path) else {
@@ -158,7 +158,7 @@ struct UnixSocketClient: AnalysisClient {
         }
     }
 
-    nonisolated private static func sendAll(_ data: Data, descriptor: Int32) throws {
+    nonisolated static func sendAll(_ data: Data, descriptor: Int32) throws {
         try data.withUnsafeBytes { bytes in
             var sent = 0
             while sent < bytes.count {
@@ -177,8 +177,11 @@ struct UnixSocketClient: AnalysisClient {
         }
     }
 
-    nonisolated private static func configureTimeouts(descriptor: Int32) throws {
-        var timeout = timeval(tv_sec: 10, tv_usec: 0)
+    nonisolated static func configureTimeouts(
+        descriptor: Int32,
+        seconds: Int = 10
+    ) throws {
+        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
         let size = socklen_t(MemoryLayout<timeval>.size)
         let receiveResult = withUnsafePointer(to: &timeout) {
             Darwin.setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, $0, size)
@@ -191,7 +194,7 @@ struct UnixSocketClient: AnalysisClient {
         }
     }
 
-    nonisolated private static func currentError() -> String {
+    nonisolated static func currentError() -> String {
         String(cString: strerror(errno))
     }
 }

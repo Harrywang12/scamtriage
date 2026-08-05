@@ -45,6 +45,11 @@ struct ResultCardView: View {
                         .font(.subheadline.weight(.semibold))
                     ForEach(result.redFlags) { flag in
                         VStack(alignment: .leading, spacing: 4) {
+                            if let start = flag.startSeconds, let end = flag.endSeconds {
+                                Text("\(formatTime(start))–\(formatTime(end))")
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(.orange)
+                            }
                             Text("\"\(flag.quote)\"")
                                 .font(.body.weight(.medium))
                                 .textSelection(.enabled)
@@ -118,5 +123,10 @@ struct ResultCardView: View {
         case .safe: "checkmark.shield.fill"
         case .uncertain: "questionmark.diamond.fill"
         }
+    }
+
+    private func formatTime(_ seconds: Double) -> String {
+        let totalSeconds = max(0, Int(seconds.rounded(.down)))
+        return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
     }
 }

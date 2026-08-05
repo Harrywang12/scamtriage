@@ -22,6 +22,8 @@ struct ContentView: View {
 
                     pasteSection
 
+                    ImportedAudioView(model: model)
+
                     if let result = model.result {
                         ResultCardView(result: result, onDismiss: model.dismissResult)
                     }
@@ -33,6 +35,10 @@ struct ContentView: View {
                     #if DEBUG
                     if let diagnostics = model.latestDiagnostics {
                         DeveloperDiagnosticsView(diagnostics: diagnostics)
+                    }
+
+                    if let diagnostics = model.latestASRDiagnostics {
+                        DeveloperASRDiagnosticsView(diagnostics: diagnostics)
                     }
 
                     if UserDefaults.standard.bool(forKey: "showChangedRegions"),

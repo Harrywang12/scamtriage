@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .backend import FakeModelBackend, ModelBackend, OpenVINOModelBackend
 from .models import InputEvent, InputMetadata, InputSource, ScamAnalysisResult, Verdict
@@ -24,11 +24,27 @@ class SourceType(StrEnum):
     SCREEN_OCR = "screen_ocr"
     BROWSER_URL_METADATA = "browser_url_metadata"
     BROWSER_OCR_ONLY = "browser_ocr_only"
+    AUDIO_FILE = "audio_file"
 
 
 class ExampleProvenance(StrEnum):
     SYNTHETIC = "synthetic"
     RECONSTRUCTED = "reconstructed"
+
+
+class AudioQuality(StrEnum):
+    CLEAR = "clear"
+    NOISY = "noisy"
+    OVERLAPPING_SPEECH = "overlapping_speech"
+    LOW_CONFIDENCE = "low_confidence"
+
+
+class AudioEvaluationMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    fixture_path: str = Field(min_length=1, max_length=1_000)
+    quality: AudioQuality
+    expected_vishing_categories: list[str] = Field(max_length=8)
 
 
 class EvaluationExample(BaseModel):
@@ -44,6 +60,13 @@ class EvaluationExample(BaseModel):
     source_type: SourceType
     synthetic_or_reconstructed: ExampleProvenance
     notes: str = Field(min_length=1, max_length=1_000)
+    audio: AudioEvaluationMetadata | None = None
+
+    @model_validator(mode="after")
+    def audio_metadata_matches_source(self) -> EvaluationExample:
+        if (self.source_type is SourceType.AUDIO_FILE) != (self.audio is not None):
+            raise ValueError("audio metadata is required only for audio_file examples")
+        return self
 
 
 class Stage1Prediction(BaseModel):

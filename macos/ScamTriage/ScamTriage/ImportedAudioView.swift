@@ -1,0 +1,250 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ImportedAudioView: View {
+    @ObservedObject var model: AppModel
+    @State private var dropIsTargeted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Voice message")
+                        .font(.title3.weight(.semibold))
+                    Text("Audio is decoded and transcribed only on this Mac.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    model.selectAudioFile()
+                } label: {
+                    Label("Import Voice Message", systemImage: "waveform.badge.plus")
+                }
+                .disabled(model.isAudioBusy)
+                .accessibilityIdentifier("importVoiceMessageButton")
+            }
+
+            dropZone
+
+            if let session = model.importedAudioSession {
+                sessionView(session)
+            } else if model.audioLifecycleState == .failed
+                        || model.audioLifecycleState == .cancelled {
+                Label(
+                    "No transcript was retained; the result is uncertain.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.callout)
+                .foregroundStyle(.orange)
+            }
+
+            if let error = model.audioErrorMessage {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("audioImportError")
+            }
+        }
+        .fileImporter(
+            isPresented: $model.showsAudioImporter,
+            allowedContentTypes: [.wav, .mpeg4Audio, .mp3],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, let url = urls.first else { return }
+            model.importAudio(from: url)
+        }
+    }
+
+    private var dropZone: some View {
+        VStack(spacing: 7) {
+            Image(systemName: "arrow.down.doc")
+                .font(.title2)
+            Text("Drop a WAV, M4A, or MP3 file here")
+                .font(.callout.weight(.medium))
+            Text("Maximum 100 MB and 30 minutes")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 84)
+        .background(
+            dropIsTargeted ? Color.teal.opacity(0.16) : Color.secondary.opacity(0.07),
+            in: RoundedRectangle(cornerRadius: 8)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(
+                    dropIsTargeted ? Color.teal : Color.secondary.opacity(0.35),
+                    style: StrokeStyle(lineWidth: 1, dash: [6])
+                )
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard !model.isAudioBusy, let url = urls.first, url.isFileURL else { return false }
+            model.importAudio(from: url)
+            return true
+        } isTargeted: { targeted in
+            dropIsTargeted = targeted
+        }
+        .accessibilityIdentifier("audioDropZone")
+    }
+
+    private func sessionView(_ session: ImportedAudioSession) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                GridRow {
+                    Text("Source file").foregroundStyle(.secondary)
+                    Text(session.sourceFileName).textSelection(.enabled)
+                }
+                if session.durationSeconds > 0 {
+                    GridRow {
+                        Text("Duration").foregroundStyle(.secondary)
+                        Text(formatTime(session.durationSeconds))
+                    }
+                }
+                GridRow {
+                    Text("Processing state").foregroundStyle(.secondary)
+                    Text(model.audioLifecycleState.displayName)
+                }
+                if let language = session.detectedLanguage {
+                    GridRow {
+                        Text("Detected language").foregroundStyle(.secondary)
+                        Text(language)
+                    }
+                }
+            }
+
+            if model.isAudioBusy {
+                ProgressView(value: model.audioProgress)
+                    .accessibilityIdentifier("audioImportProgress")
+            }
+
+            if session.uncertain, model.audioLifecycleState == .completed {
+                Label(
+                    "The transcription is uncertain. Review and correct it before relying on it.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.callout)
+                .foregroundStyle(.orange)
+            }
+
+            if !session.segments.isEmpty {
+                Text("Timestamped transcript")
+                    .font(.headline)
+                ForEach(Array(session.segments.enumerated()), id: \.element.id) { index, segment in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text("\(formatTime(segment.startSeconds))–\(formatTime(segment.endSeconds))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 90, alignment: .leading)
+                        TextEditor(text: Binding(
+                            get: {
+                                model.importedAudioSession?.segments.first {
+                                    $0.id == segment.id
+                                }?.text ?? ""
+                            },
+                            set: { model.updateTranscriptSegment(id: segment.id, text: $0) }
+                        ))
+                        .frame(minHeight: 52)
+                        .padding(5)
+                        .background(
+                            isSuspiciousSegment(index, in: session)
+                                ? Color.orange.opacity(0.18)
+                                : Color(nsColor: .textBackgroundColor)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .accessibilityIdentifier("transcriptSegment-\(index)")
+                    }
+                }
+            }
+
+            if let gate = session.vishingGateResult {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Fired vishing categories")
+                        .font(.headline)
+                    if gate.firedCategories.isEmpty {
+                        Text("No deterministic vishing categories fired.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 6) {
+                                ForEach(gate.firedCategories, id: \.self) { category in
+                                    Text(category.displayName)
+                                        .font(.caption.weight(.medium))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Color.orange.opacity(0.14), in: Capsule())
+                                }
+                            }
+                        }
+                    }
+                }
+                .accessibilityIdentifier("vishingCategories")
+
+                if !gate.escalated, session.analysisResult == nil {
+                    Label(
+                        "Stage 1 did not escalate this transcript, so it did not produce a final verdict.",
+                        systemImage: "info.circle"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            if !session.analysisUncertaintyReasons.isEmpty {
+                Label(
+                    "The transcript or local model was inadequate for a confident result.",
+                    systemImage: "questionmark.diamond.fill"
+                )
+                .font(.callout)
+                .foregroundStyle(.orange)
+            }
+
+            if let result = session.analysisResult {
+                ResultCardView(result: result) {
+                    model.dismissImportedTranscriptResult()
+                }
+            }
+
+            Text(
+                "Transcript analysis finds conversational risk patterns; it does not verify a caller or a voice."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            HStack {
+                Button("Analyze Transcript") {
+                    model.analyzeImportedTranscript()
+                }
+                    .disabled(!model.canAnalyzeTranscript)
+                    .accessibilityIdentifier("analyzeTranscriptButton")
+                if model.isAnalyzingTranscript {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityIdentifier("vishingAnalysisProgress")
+                }
+                Spacer()
+                if model.isAudioBusy {
+                    Button("Cancel", role: .destructive) {
+                        model.cancelAudioImport()
+                    }
+                    .accessibilityIdentifier("cancelAudioImportButton")
+                }
+                Button("Close Session") {
+                    model.closeAudioSession()
+                }
+                .accessibilityIdentifier("closeAudioSessionButton")
+            }
+        }
+        .padding(14)
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func formatTime(_ seconds: Double) -> String {
+        let totalSeconds = max(0, Int(seconds.rounded(.down)))
+        return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    private func isSuspiciousSegment(_ index: Int, in session: ImportedAudioSession) -> Bool {
+        session.isSuspiciousSegment(at: index)
+    }
+}

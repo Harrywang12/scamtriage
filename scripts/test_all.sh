@@ -12,8 +12,8 @@ fi
 echo "==> Python tests"
 (
     cd "$ROOT/inference"
-    .venv/bin/pytest -q
-    .venv/bin/ruff check src tests
+    SCAM_TRIAGE_ASR_BACKEND=fake .venv/bin/pytest -q
+    .venv/bin/ruff check src tests ../scripts/asr_audio.py ../scripts/smoke_asr.py ../scripts/benchmark_asr.py
     .venv/bin/mypy src
 )
 

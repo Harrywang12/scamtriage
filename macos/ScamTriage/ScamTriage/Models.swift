@@ -39,7 +39,7 @@ nonisolated enum InputSource: String, Codable, Sendable {
         case .screenOCR: "Screen OCR"
         case .manualScan: "Manual scan"
         case .browserDOMReservedForFutureUse: "Browser DOM"
-        case .audioTranscriptReservedForFutureUse: "Audio transcript (reserved)"
+        case .audioTranscriptReservedForFutureUse: "Imported audio transcript"
         }
     }
 }
