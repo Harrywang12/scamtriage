@@ -23,7 +23,7 @@ final class AppModel: ObservableObject {
     private let permission: any ScreenRecordingPermissionProviding
     private let captureCoordinator: any ScreenCaptureCoordinating
     private let ocrService: any OCRServicing
-    private var safariBridgeService: SafariAppBridgeService?
+    private var browserBridgeServices: [SafariAppBridgeService] = []
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
 
@@ -79,13 +79,20 @@ final class AppModel: ObservableObject {
             self?.handleCaptureEvent(event)
         }
         if enableSafariBridge {
-            safariBridgeService = SafariAppBridgeService { [weak self] request in
-                guard let self else {
-                    return .failure(.unavailable, errorCode: "app_model_unavailable")
+            let socketURLs = [
+                SafariBridgeSocketLocation.socketURL(),
+                ChromeBridgeSocketLocation.socketURL(),
+            ]
+            browserBridgeServices = socketURLs.compactMap { socketURL in
+                guard let socketURL else { return nil }
+                return SafariAppBridgeService(socketURL: socketURL) { [weak self] request in
+                    guard let self else {
+                        return .failure(.unavailable, errorCode: "app_model_unavailable")
+                    }
+                    return await self.handleSafariBridgeRequest(request)
                 }
-                return await self.handleSafariBridgeRequest(request)
             }
-            safariBridgeService?.start()
+            browserBridgeServices.forEach { $0.start() }
         }
     }
 
@@ -239,6 +246,7 @@ final class AppModel: ObservableObject {
             schemaVersion: request.schemaVersion,
             type: .analyzePage,
             requestId: request.requestId,
+            browser: request.browser,
             tabId: request.tabId,
             state: request.pageState
         )
@@ -275,7 +283,7 @@ final class AppModel: ObservableObject {
             requestID: requestID,
             source: .browserDOMReservedForFutureUse,
             capturedAt: capturedAt,
-            applicationBundleID: "com.apple.Safari",
+            applicationBundleID: request.browser.applicationBundleIdentifier,
             windowTitle: page.title,
             browserTabID: request.tabId,
             url: page.url,
@@ -283,7 +291,7 @@ final class AppModel: ObservableObject {
             language: outputLanguage,
             metadata: InputMetadata(
                 sourceSpecific: [
-                    "browser": "safari",
+                    "browser": request.browser.rawValue,
                     "dom_visible_text_hash": TextNormalizer.normalizedHash(page.visibleText),
                     "extension_content_hash": page.normalizedContentHash,
                     "trigger": page.trigger,

@@ -232,13 +232,19 @@ actor InputBroker: InputBrokering {
         for event: InputEvent,
         normalizedTextHash: String
     ) -> BrowserDOMIdentity? {
-        guard event.applicationBundleID == "com.apple.Safari",
+        let browserBundleIDs = Set([
+            "com.apple.Safari",
+            "com.google.Chrome",
+            "org.chromium.Chromium",
+        ])
+        guard let applicationBundleID = event.applicationBundleID,
+              browserBundleIDs.contains(applicationBundleID),
               let windowTitle = event.windowTitle,
               !TextNormalizer.normalize(windowTitle).isEmpty else {
             return nil
         }
         return BrowserDOMIdentity(
-            applicationIdentity: "com.apple.Safari",
+            applicationIdentity: applicationBundleID,
             normalizedWindowTitle: TextNormalizer.matchingText(windowTitle),
             normalizedTextHash: normalizedTextHash
         )

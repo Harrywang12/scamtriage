@@ -1,72 +1,172 @@
 import Foundation
 
-nonisolated let safariBridgeSchemaVersion = 1
-nonisolated let safariBrowserSource = "browser_dom_reserved_for_future_use"
+public nonisolated let safariBridgeSchemaVersion = 1
+public nonisolated let safariBrowserSource = "browser_dom_reserved_for_future_use"
+public nonisolated let chromeDevelopmentExtensionID = "odjlembgkkdahelpkifjkjejpnioicna"
+public nonisolated let chromeNativeHostName = "com.scamtriage.nativehost"
+public nonisolated let chromeDevelopmentOrigin =
+    "chrome-extension://\(chromeDevelopmentExtensionID)/"
 
-nonisolated enum SafariNativeMessageType: String, Codable, Sendable {
+public nonisolated enum SafariNativeMessageType: String, Codable, Sendable {
     case analyzePage = "analyze_page"
     case openApp = "open_app"
 }
 
-nonisolated enum SafariConnectionStatePayload: String, Codable, Sendable {
+public nonisolated enum SafariBrowserPayload: String, Codable, Sendable {
+    case safari
+    case chrome
+    case chromium
+
+    public var applicationBundleIdentifier: String {
+        switch self {
+        case .safari: "com.apple.Safari"
+        case .chrome: "com.google.Chrome"
+        case .chromium: "org.chromium.Chromium"
+        }
+    }
+}
+
+public nonisolated enum SafariConnectionStatePayload: String, Codable, Sendable {
     case connected
     case appNotRunning = "app_not_running"
     case invalidMessage = "invalid_message"
     case unavailable
 }
 
-nonisolated struct SafariPageLinkPayload: Codable, Equatable, Sendable {
-    let text: String
-    let destination: String
+public nonisolated struct SafariPageLinkPayload: Codable, Equatable, Sendable {
+    public let text: String
+    public let destination: String
+
+    public init(text: String, destination: String) {
+        self.text = text
+        self.destination = destination
+    }
 }
 
-nonisolated struct SafariFormFieldPayload: Codable, Equatable, Sendable {
-    let type: String
-    let present: Bool
+public nonisolated struct SafariFormFieldPayload: Codable, Equatable, Sendable {
+    public let type: String
+    public let present: Bool
+
+    public init(type: String, present: Bool) {
+        self.type = type
+        self.present = present
+    }
 }
 
-nonisolated struct SafariPageStatePayload: Codable, Equatable, Sendable {
-    let schemaVersion: Int
-    let source: String
-    let capturedAt: String
-    let trigger: String
-    let normalizedContentHash: String
-    let url: String
-    let title: String
-    let visibleText: String
-    let links: [SafariPageLinkPayload]
-    let formFields: [SafariFormFieldPayload]
-    let submitButtonLabels: [String]
-    let truncated: Bool
+public nonisolated struct SafariPageStatePayload: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let source: String
+    public let capturedAt: String
+    public let trigger: String
+    public let normalizedContentHash: String
+    public let url: String
+    public let title: String
+    public let visibleText: String
+    public let links: [SafariPageLinkPayload]
+    public let formFields: [SafariFormFieldPayload]
+    public let submitButtonLabels: [String]
+    public let truncated: Bool
 
-    var analysisText: String {
+    public var analysisText: String {
         var components = [title, visibleText, url]
         components.append(contentsOf: links.flatMap { [$0.text, $0.destination] })
         components.append(contentsOf: submitButtonLabels)
         return components.filter { !$0.isEmpty }.joined(separator: "\n")
     }
+
+    public init(
+        schemaVersion: Int,
+        source: String,
+        capturedAt: String,
+        trigger: String,
+        normalizedContentHash: String,
+        url: String,
+        title: String,
+        visibleText: String,
+        links: [SafariPageLinkPayload],
+        formFields: [SafariFormFieldPayload],
+        submitButtonLabels: [String],
+        truncated: Bool
+    ) {
+        self.schemaVersion = schemaVersion
+        self.source = source
+        self.capturedAt = capturedAt
+        self.trigger = trigger
+        self.normalizedContentHash = normalizedContentHash
+        self.url = url
+        self.title = title
+        self.visibleText = visibleText
+        self.links = links
+        self.formFields = formFields
+        self.submitButtonLabels = submitButtonLabels
+        self.truncated = truncated
+    }
 }
 
-nonisolated struct SafariNativeRequestEnvelope: Codable, Equatable, Sendable {
-    let schemaVersion: Int
-    let type: SafariNativeMessageType
-    let requestId: String
-    let tabId: String?
-    let state: SafariPageStatePayload?
+public nonisolated struct SafariNativeRequestEnvelope: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let type: SafariNativeMessageType
+    public let requestId: String
+    public let browser: SafariBrowserPayload
+    public let tabId: String?
+    public let state: SafariPageStatePayload?
+
+    public init(
+        schemaVersion: Int,
+        type: SafariNativeMessageType,
+        requestId: String,
+        browser: SafariBrowserPayload,
+        tabId: String?,
+        state: SafariPageStatePayload?
+    ) {
+        self.schemaVersion = schemaVersion
+        self.type = type
+        self.requestId = requestId
+        self.browser = browser
+        self.tabId = tabId
+        self.state = state
+    }
 }
 
-nonisolated struct SafariBridgeRequest: Codable, Equatable, Sendable {
-    let schemaVersion: Int
-    let requestId: String
-    let tabId: String
-    let pageState: SafariPageStatePayload
+public nonisolated struct SafariBridgeRequest: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let requestId: String
+    public let browser: SafariBrowserPayload
+    public let tabId: String
+    public let pageState: SafariPageStatePayload
+
+    public init(
+        schemaVersion: Int,
+        requestId: String,
+        browser: SafariBrowserPayload,
+        tabId: String,
+        pageState: SafariPageStatePayload
+    ) {
+        self.schemaVersion = schemaVersion
+        self.requestId = requestId
+        self.browser = browser
+        self.tabId = tabId
+        self.pageState = pageState
+    }
 }
 
-nonisolated struct SafariAnalysisRedFlagPayload: Codable, Equatable, Sendable {
-    let quote: String
-    let reason: String
-    let startSeconds: Double?
-    let endSeconds: Double?
+public nonisolated struct SafariAnalysisRedFlagPayload: Codable, Equatable, Sendable {
+    public let quote: String
+    public let reason: String
+    public let startSeconds: Double?
+    public let endSeconds: Double?
+
+    public init(
+        quote: String,
+        reason: String,
+        startSeconds: Double? = nil,
+        endSeconds: Double? = nil
+    ) {
+        self.quote = quote
+        self.reason = reason
+        self.startSeconds = startSeconds
+        self.endSeconds = endSeconds
+    }
 
     enum CodingKeys: String, CodingKey {
         case quote
@@ -76,15 +176,35 @@ nonisolated struct SafariAnalysisRedFlagPayload: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct SafariAnalysisResultPayload: Codable, Equatable, Sendable {
-    let verdict: String
-    let scamType: String
-    let redFlags: [SafariAnalysisRedFlagPayload]
-    let nextStep: String
-    let language: String
-    let confidence: Double
-    let source: String
-    let gateCategories: [String]
+public nonisolated struct SafariAnalysisResultPayload: Codable, Equatable, Sendable {
+    public let verdict: String
+    public let scamType: String
+    public let redFlags: [SafariAnalysisRedFlagPayload]
+    public let nextStep: String
+    public let language: String
+    public let confidence: Double
+    public let source: String
+    public let gateCategories: [String]
+
+    public init(
+        verdict: String,
+        scamType: String,
+        redFlags: [SafariAnalysisRedFlagPayload],
+        nextStep: String,
+        language: String,
+        confidence: Double,
+        source: String,
+        gateCategories: [String]
+    ) {
+        self.verdict = verdict
+        self.scamType = scamType
+        self.redFlags = redFlags
+        self.nextStep = nextStep
+        self.language = language
+        self.confidence = confidence
+        self.source = source
+        self.gateCategories = gateCategories
+    }
 
     enum CodingKeys: String, CodingKey {
         case verdict
@@ -98,17 +218,37 @@ nonisolated struct SafariAnalysisResultPayload: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated struct SafariBridgeResponse: Codable, Equatable, Sendable {
-    let schemaVersion: Int
-    let connectionState: SafariConnectionStatePayload
-    let accepted: Bool
-    let duplicate: Bool
-    let route: String?
-    let requestId: String?
-    let analysisResult: SafariAnalysisResultPayload?
-    let errorCode: String?
+public nonisolated struct SafariBridgeResponse: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let connectionState: SafariConnectionStatePayload
+    public let accepted: Bool
+    public let duplicate: Bool
+    public let route: String?
+    public let requestId: String?
+    public let analysisResult: SafariAnalysisResultPayload?
+    public let errorCode: String?
 
-    static func failure(
+    public init(
+        schemaVersion: Int,
+        connectionState: SafariConnectionStatePayload,
+        accepted: Bool,
+        duplicate: Bool,
+        route: String?,
+        requestId: String?,
+        analysisResult: SafariAnalysisResultPayload?,
+        errorCode: String?
+    ) {
+        self.schemaVersion = schemaVersion
+        self.connectionState = connectionState
+        self.accepted = accepted
+        self.duplicate = duplicate
+        self.route = route
+        self.requestId = requestId
+        self.analysisResult = analysisResult
+        self.errorCode = errorCode
+    }
+
+    public static func failure(
         _ state: SafariConnectionStatePayload,
         requestId: String? = nil,
         errorCode: String
@@ -126,7 +266,7 @@ nonisolated struct SafariBridgeResponse: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated enum SafariNativeValidationError: String, Error, Equatable, Sendable {
+public nonisolated enum SafariNativeValidationError: String, Error, Equatable, Sendable {
     case notJSONObject = "not_json_object"
     case payloadTooLarge = "payload_too_large"
     case invalidEncoding = "invalid_encoding"
@@ -144,8 +284,8 @@ nonisolated enum SafariNativeValidationError: String, Error, Equatable, Sendable
     case invalidMetadata = "invalid_metadata"
 }
 
-nonisolated enum SafariNativeMessageValidator {
-    private static let maximumPayloadBytes = 512 * 1024
+public nonisolated enum SafariNativeMessageValidator {
+    public static let maximumPayloadBytes = 512 * 1024
     private static let allowedTriggers = Set([
         "initial_load",
         "active_tab",
@@ -155,7 +295,7 @@ nonisolated enum SafariNativeMessageValidator {
         "manual_scan",
     ])
 
-    static func decodeAndValidate(_ message: Any) throws -> SafariNativeRequestEnvelope {
+    public static func decodeAndValidate(_ message: Any) throws -> SafariNativeRequestEnvelope {
         guard JSONSerialization.isValidJSONObject(message) else {
             throw SafariNativeValidationError.notJSONObject
         }
@@ -176,7 +316,7 @@ nonisolated enum SafariNativeMessageValidator {
         return request
     }
 
-    static func validate(_ request: SafariNativeRequestEnvelope) throws {
+    public static func validate(_ request: SafariNativeRequestEnvelope) throws {
         guard request.schemaVersion == safariBridgeSchemaVersion else {
             throw SafariNativeValidationError.unsupportedSchema
         }
@@ -248,7 +388,7 @@ nonisolated enum SafariNativeMessageValidator {
         }
     }
 
-    static func parseTimestamp(_ value: String) -> Date? {
+    public static func parseTimestamp(_ value: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = formatter.date(from: value) { return date }
@@ -275,7 +415,7 @@ nonisolated enum SafariNativeMessageValidator {
     private static func hasAllowedObjectShape(_ message: Any) -> Bool {
         guard let root = message as? [String: Any],
               Set(root.keys).isSubset(of: [
-                "schemaVersion", "type", "requestId", "tabId", "state",
+                "schemaVersion", "type", "requestId", "browser", "tabId", "state",
               ]) else {
             return false
         }
@@ -295,12 +435,22 @@ nonisolated enum SafariNativeMessageValidator {
     }
 }
 
-nonisolated enum SafariBridgeSocketLocation {
-    static let appGroupIdentifier = "group.harrisonwang.ScamTriage"
+public nonisolated enum SafariBridgeSocketLocation {
+    public static let appGroupIdentifier = "group.harrisonwang.ScamTriage"
 
-    static func socketURL() -> URL? {
+    public static func socketURL() -> URL? {
         FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)?
             .appendingPathComponent("safari-app-bridge.sock", isDirectory: false)
+    }
+}
+
+public nonisolated enum ChromeBridgeSocketLocation {
+    public static func socketURL(
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        homeDirectory
+            .appendingPathComponent("Library/Application Support/ScamTriage", isDirectory: true)
+            .appendingPathComponent("chrome-app-bridge.sock", isDirectory: false)
     }
 }

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   analyzeWithNativeApp,
   createNativeAnalyzeRequest,
+  detectNativeBrowser,
+  NATIVE_APPLICATION_ID,
   requestOpenApp,
   validateNativeResponse,
 } from "../src/native-messaging";
@@ -26,11 +28,12 @@ const pageState: BrowserPageState = {
   truncated: false,
 };
 
-describe("Safari native messaging", () => {
+describe("shared browser native messaging", () => {
   it("creates a versioned page request with tab identity", () => {
-    const request = createNativeAnalyzeRequest(pageState, "14:0");
+    const request = createNativeAnalyzeRequest(pageState, "14:0", "chromium");
 
     expect(request.type).toBe("analyze_page");
+    expect(request.browser).toBe("chromium");
     expect(request.tabId).toBe("14:0");
     expect(request.state).toBe(pageState);
     expect(request.requestId).toMatch(/^[0-9a-f-]{36}$/iu);
@@ -61,6 +64,7 @@ describe("Safari native messaging", () => {
     expect(response.connectionState).toBe("connected");
     expect(response.analysisResult?.verdict).toBe("SUSPICIOUS");
     expect(sendNativeMessage).toHaveBeenCalledOnce();
+    expect(sendNativeMessage.mock.calls[0]?.[0]).toBe(NATIVE_APPLICATION_ID);
   });
 
   it("reports the containing app as not running when native messaging fails", async () => {
@@ -94,5 +98,13 @@ describe("Safari native messaging", () => {
 
     expect(await requestOpenApp({ sendNativeMessage })).toBe(true);
     expect(sendNativeMessage.mock.calls[0]?.[1]).toMatchObject({ type: "open_app" });
+  });
+
+  it("identifies Safari, Chrome, and Chromium without page data", () => {
+    expect(detectNativeBrowser("Mozilla/5.0 Version/18.0 Safari/605.1.15")).toBe("safari");
+    expect(detectNativeBrowser("Mozilla/5.0 Chrome/126.0.0.0 Safari/537.36")).toBe("chrome");
+    expect(detectNativeBrowser("Mozilla/5.0 Chromium/126.0.0.0 Safari/537.36")).toBe(
+      "chromium",
+    );
   });
 });

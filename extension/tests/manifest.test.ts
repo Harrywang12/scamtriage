@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +11,7 @@ describe("extension privacy boundary", () => {
     const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
       manifest_version: number;
       permissions: string[];
+      key: string;
       background: { service_worker: string };
       content_scripts: Array<{ js: string[] }>;
     };
@@ -21,6 +23,33 @@ describe("extension privacy boundary", () => {
     );
     expect(manifest.background.service_worker).toBe("background.js");
     expect(manifest.content_scripts[0]?.js).toEqual(["content.js"]);
+
+    const digest = createHash("sha256")
+      .update(Buffer.from(manifest.key, "base64"))
+      .digest()
+      .subarray(0, 16);
+    const extensionID = Array.from(digest, (byte) =>
+      String.fromCharCode(97 + (byte >> 4), 97 + (byte & 15)),
+    ).join("");
+    expect(extensionID).toBe("odjlembgkkdahelpkifjkjejpnioicna");
+
+    const nativeHostManifest = JSON.parse(
+      await readFile(
+        fileURLToPath(
+          new URL("../chrome-host/manifests/com.scamtriage.nativehost.dev.json", extensionRoot),
+        ),
+        "utf8",
+      ),
+    ) as {
+      name: string;
+      path: string;
+      type: string;
+      allowed_origins: string[];
+    };
+    expect(nativeHostManifest.name).toBe("com.scamtriage.nativehost");
+    expect(nativeHostManifest.type).toBe("stdio");
+    expect(nativeHostManifest.path.startsWith("/")).toBe(true);
+    expect(nativeHostManifest.allowed_origins).toEqual([`chrome-extension://${extensionID}/`]);
   });
 
   it("packages the shared scripts for Safari with native messaging enabled", async () => {

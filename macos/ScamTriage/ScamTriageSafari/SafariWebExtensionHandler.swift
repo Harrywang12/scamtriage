@@ -63,6 +63,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             let bridgeRequest = SafariBridgeRequest(
                 schemaVersion: safariBridgeSchemaVersion,
                 requestId: request.requestId,
+                browser: request.browser,
                 tabId: tabID,
                 pageState: state
             )

@@ -37,6 +37,7 @@ final class SafariIntegrationTests: XCTestCase {
             schemaVersion: valid.schemaVersion,
             type: valid.type,
             requestId: valid.requestId,
+            browser: valid.browser,
             tabId: valid.tabId,
             state: pageState(source: "screen_ocr")
         )
@@ -48,6 +49,7 @@ final class SafariIntegrationTests: XCTestCase {
             schemaVersion: valid.schemaVersion,
             type: valid.type,
             requestId: valid.requestId,
+            browser: valid.browser,
             tabId: valid.tabId,
             state: pageState(visibleText: String(repeating: "x", count: 50_001))
         )
@@ -69,6 +71,7 @@ final class SafariIntegrationTests: XCTestCase {
         let request = SafariBridgeRequest(
             schemaVersion: envelope.schemaVersion,
             requestId: envelope.requestId,
+            browser: envelope.browser,
             tabId: envelope.tabId!,
             pageState: envelope.state!
         )
@@ -88,11 +91,40 @@ final class SafariIntegrationTests: XCTestCase {
         XCTAssertEqual(event.url, "https://fixture.example.test/message")
     }
 
-    private func validEnvelope() -> SafariNativeRequestEnvelope {
+    func testChromeEventPreservesChromeApplicationIdentity() async throws {
+        let client = SafariRecordingClient()
+        let model = AppModel(
+            client: client,
+            permission: SafariStubPermission(),
+            captureCoordinator: SafariStubCaptureCoordinator(),
+            inputBroker: InputBroker(stage2Client: client)
+        )
+        let envelope = validEnvelope(browser: .chrome)
+        let response = await model.handleSafariBridgeRequest(
+            SafariBridgeRequest(
+                schemaVersion: envelope.schemaVersion,
+                requestId: envelope.requestId,
+                browser: envelope.browser,
+                tabId: envelope.tabId!,
+                pageState: envelope.state!
+            )
+        )
+
+        XCTAssertTrue(response.accepted)
+        let recordedEvent = await client.lastEvent()
+        let event = try XCTUnwrap(recordedEvent)
+        XCTAssertEqual(event.applicationBundleID, "com.google.Chrome")
+        XCTAssertEqual(event.metadata.sourceSpecific["browser"], "chrome")
+    }
+
+    private func validEnvelope(
+        browser: SafariBrowserPayload = .safari
+    ) -> SafariNativeRequestEnvelope {
         SafariNativeRequestEnvelope(
             schemaVersion: safariBridgeSchemaVersion,
             type: .analyzePage,
             requestId: "00000000-0000-0000-0000-000000000006",
+            browser: browser,
             tabId: "42:0",
             state: pageState()
         )

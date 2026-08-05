@@ -3,6 +3,7 @@
   "name": "Scam Triage",
   "version": "0.1.0",
   "description": "Privately prepares visible page content for local scam analysis.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxoIx/WmmIEPuqXH88Mr9ReszfwtxJjzAFfTa5BF2Kueih6suj9JvW+vs67uSWVdVXNoKuzs3LsFTyl1uZvxu2IcEtG59uQ64KHf2UUDFfSI8MZbYoIb8U+9EviTaaS05KTVZZNZ//z8HToduO5E4Pxq9dyZmfc3rUl58Lg3FknNV4dZDT5jafKi62yDo+KX9IoRPtLvc/rBSLxJ2HAj7CCNxy7SQXVZyChj0SLmlq3pmbv7SKFeMgL7Npi12B0O/YR26kZTneqk8difUR9zXhHr2DL/cVjgxg6ITfWMBT+HwVji0AafjfVviIN9BS0ITJQsVhdcprI2Jf1kD488YQwIDAQAB",
   "permissions": ["activeTab", "storage", "nativeMessaging"],
   "action": {
     "default_title": "Scam Triage",

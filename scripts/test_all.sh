@@ -17,6 +17,17 @@ echo "==> Python tests"
     .venv/bin/mypy src
 )
 
+echo "==> Shared browser extension tests"
+(
+    cd "$ROOT/extension"
+    npm test
+    npm run typecheck
+    npm run build
+)
+
+echo "==> Chrome native messaging host tests"
+swift test --package-path "$ROOT"
+
 DERIVED_DATA="$(mktemp -d "${TMPDIR:-/private/tmp}/ScamTriageTests.XXXXXX")"
 trap 'rm -rf "$DERIVED_DATA"' EXIT
 

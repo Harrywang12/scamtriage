@@ -1,5 +1,5 @@
-const p = "browser_dom_reserved_for_future_use";
-class f {
+const f = "browser_dom_reserved_for_future_use";
+class h {
   hashes = /* @__PURE__ */ new Map();
   isDuplicate(n, t) {
     return this.hashes.get(n) === t ? !0 : (this.hashes.set(n, t), !1);
@@ -8,21 +8,31 @@ class f {
     n === void 0 ? this.hashes.clear() : this.hashes.delete(n);
   }
 }
-const c = "harrisonwang.ScamTriage";
+const c = "com.scamtriage.nativehost";
 function s() {
   return globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/gu, (e) => {
     const n = Math.floor(Math.random() * 16);
     return (e === "x" ? n : n & 3 | 8).toString(16);
   });
 }
-function h(e, n) {
+function v(e, n, t = u()) {
   return {
     schemaVersion: 1,
     type: "analyze_page",
     requestId: s(),
+    browser: t,
     tabId: n,
     state: e
   };
+}
+function u(e) {
+  const n = globalThis.navigator?.userAgentData?.brands?.map(({ brand: a }) => a.toLocaleLowerCase("en-US")) ?? [];
+  if (n.some((a) => a.includes("google chrome"))) return "chrome";
+  if (n.some((a) => a.includes("chromium"))) return "chromium";
+  const t = (globalThis.navigator?.userAgent ?? "").toLocaleLowerCase(
+    "en-US"
+  );
+  return t.includes("chromium") ? "chromium" : t.includes("safari") && !t.includes("chrome") ? "safari" : "chrome";
 }
 function y(e) {
   return ["connected", "app_not_running", "invalid_message", "unavailable"].includes(
@@ -40,11 +50,11 @@ function d(e) {
 }
 async function _(e, n, t = chrome.runtime) {
   try {
-    const r = await t.sendNativeMessage(
+    const a = await t.sendNativeMessage(
       c,
-      h(e, n)
+      v(e, n)
     );
-    return d(r) ?? {
+    return d(a) ?? {
       schemaVersion: 1,
       connectionState: "unavailable",
       accepted: !1,
@@ -61,11 +71,12 @@ async function _(e, n, t = chrome.runtime) {
     };
   }
 }
-async function v(e = chrome.runtime) {
+async function m(e = chrome.runtime) {
   const n = {
     schemaVersion: 1,
     type: "open_app",
-    requestId: s()
+    requestId: s(),
+    browser: u()
   };
   try {
     const t = d(
@@ -76,30 +87,30 @@ async function v(e = chrome.runtime) {
     return !1;
   }
 }
-const i = "pausedOrigins", o = new f();
+const i = "pausedOrigins", o = new h();
 function x(e) {
   if (e.tab?.id !== void 0)
     return `${e.tab.id}:${e.frameId ?? 0}`;
 }
-async function u() {
+async function l() {
   const n = (await chrome.storage.local.get(i))[i];
   return new Set(Array.isArray(n) ? n.filter((t) => typeof t == "string") : []);
 }
 async function S(e, n) {
-  const t = await u();
+  const t = await l();
   n ? t.add(e) : t.delete(e), await chrome.storage.local.set({ [i]: Array.from(t).sort() });
 }
-async function l(e, n) {
+async function p(e, n) {
   try {
     return await chrome.tabs.sendMessage(e, n);
   } catch {
     return;
   }
 }
-async function A(e, n) {
+async function g(e, n) {
   if (e.type === "PAGE_STATE") {
-    const t = x(n), r = e.state.source === p;
-    if (!t || !r || !e.state.normalizedContentHash)
+    const t = x(n), a = e.state.source === f;
+    if (!t || !a || !e.state.normalizedContentHash)
       return {
         accepted: !1,
         duplicate: !1,
@@ -111,26 +122,26 @@ async function A(e, n) {
         duplicate: !0,
         nativeConnection: "connected"
       };
-    const a = await _(e.state, t);
-    return (a.connectionState !== "connected" || !a.accepted) && o.clear(t), {
-      accepted: a.accepted,
-      duplicate: a.duplicate,
-      nativeConnection: a.connectionState,
-      requestId: a.requestId,
-      route: a.route,
-      analysisResult: a.analysisResult
+    const r = await _(e.state, t);
+    return (r.connectionState !== "connected" || !r.accepted) && o.clear(t), {
+      accepted: r.accepted,
+      duplicate: r.duplicate,
+      nativeConnection: r.connectionState,
+      requestId: r.requestId,
+      route: r.route,
+      analysisResult: r.analysisResult
     };
   }
   if (e.type === "GET_SITE_PAUSED")
-    return { paused: (await u()).has(e.origin) };
+    return { paused: (await l()).has(e.origin) };
   if (e.type === "SET_SITE_PAUSED")
-    return await S(e.origin, e.paused), e.tabId !== void 0 && await l(e.tabId, { type: "PAUSE_CHANGED", paused: e.paused }), { paused: e.paused };
+    return await S(e.origin, e.paused), e.tabId !== void 0 && await p(e.tabId, { type: "PAUSE_CHANGED", paused: e.paused }), { paused: e.paused };
   if (e.type === "OPEN_APP")
-    return { opened: await v() };
+    return { opened: await m() };
 }
-chrome.runtime.onMessage.addListener((e, n, t) => (A(e, n).then(t, () => t(void 0)), !0));
+chrome.runtime.onMessage.addListener((e, n, t) => (g(e, n).then(t, () => t(void 0)), !0));
 chrome.tabs.onActivated.addListener(({ tabId: e }) => {
-  l(e, { type: "SCAN_PAGE", trigger: "active_tab" });
+  p(e, { type: "SCAN_PAGE", trigger: "active_tab" });
 });
 chrome.tabs.onRemoved.addListener((e) => {
   o.clear(`${e}:0`);

@@ -5,6 +5,7 @@ final class SafariAppBridgeService: @unchecked Sendable {
     typealias Handler = @MainActor @Sendable (SafariBridgeRequest) async -> SafariBridgeResponse
 
     private static let maximumMessageBytes = 1_048_576
+    private let configuredSocketURL: URL?
     private let handler: Handler
     private let acceptQueue = DispatchQueue(label: "ScamTriage.SafariBridge.Accept")
     private let connectionQueue = DispatchQueue(
@@ -15,17 +16,22 @@ final class SafariAppBridgeService: @unchecked Sendable {
     private var listenerDescriptor: Int32 = -1
     private var socketURL: URL?
 
-    init(handler: @escaping Handler) {
+    init(socketURL: URL?, handler: @escaping Handler) {
+        configuredSocketURL = socketURL
         self.handler = handler
     }
 
     func start() {
-        guard let url = SafariBridgeSocketLocation.socketURL() else { return }
+        guard let url = configuredSocketURL else { return }
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return }
         do {
+            try prepareSocketDirectory(url.deletingLastPathComponent())
             try bind(descriptor: descriptor, path: url.path)
             guard Darwin.listen(descriptor, 8) == 0 else {
+                throw BridgeError.system
+            }
+            guard Darwin.chmod(url.path, S_IRUSR | S_IWUSR) == 0 else {
                 throw BridgeError.system
             }
             lock.lock()
@@ -159,6 +165,16 @@ final class SafariAppBridgeService: @unchecked Sendable {
             }
         }
         guard result == 0 else { throw BridgeError.system }
+    }
+
+    private func prepareSocketDirectory(_ directory: URL) throws {
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        guard Darwin.chmod(directory.path, S_IRWXU) == 0 else {
+            throw BridgeError.system
+        }
     }
 
     private enum BridgeError: Error {

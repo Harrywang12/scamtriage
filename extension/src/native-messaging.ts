@@ -4,7 +4,10 @@ import type {
   NativeConnectionState,
 } from "./protocol";
 
-export const NATIVE_APPLICATION_ID = "harrisonwang.ScamTriage";
+export const NATIVE_APPLICATION_ID = "com.scamtriage.nativehost";
+export const DEVELOPMENT_EXTENSION_ID = "odjlembgkkdahelpkifjkjejpnioicna";
+
+export type NativeBrowser = "safari" | "chrome" | "chromium";
 
 interface NativeRuntime {
   sendNativeMessage(application: string, message: unknown): Promise<unknown>;
@@ -14,6 +17,7 @@ export interface NativeAnalyzeRequest {
   schemaVersion: 1;
   type: "analyze_page";
   requestId: string;
+  browser: NativeBrowser;
   tabId: string;
   state: BrowserPageState;
 }
@@ -22,6 +26,7 @@ export interface NativeOpenAppRequest {
   schemaVersion: 1;
   type: "open_app";
   requestId: string;
+  browser: NativeBrowser;
 }
 
 function requestID(): string {
@@ -36,14 +41,36 @@ function requestID(): string {
 export function createNativeAnalyzeRequest(
   state: BrowserPageState,
   tabID: string,
+  browser: NativeBrowser = detectNativeBrowser(),
 ): NativeAnalyzeRequest {
   return {
     schemaVersion: 1,
     type: "analyze_page",
     requestId: requestID(),
+    browser,
     tabId: tabID,
     state,
   };
+}
+
+export function detectNativeBrowser(userAgent?: string): NativeBrowser {
+  const useRuntimeNavigator = userAgent === undefined;
+  const brands = useRuntimeNavigator
+    ? (
+        globalThis.navigator as Navigator & {
+          userAgentData?: { brands?: Array<{ brand: string }> };
+        }
+      )?.userAgentData?.brands?.map(({ brand }) => brand.toLocaleLowerCase("en-US")) ?? []
+    : [];
+  if (brands.some((brand) => brand.includes("google chrome"))) return "chrome";
+  if (brands.some((brand) => brand.includes("chromium"))) return "chromium";
+
+  const normalized = (userAgent ?? globalThis.navigator?.userAgent ?? "").toLocaleLowerCase(
+    "en-US",
+  );
+  if (normalized.includes("chromium")) return "chromium";
+  if (normalized.includes("safari") && !normalized.includes("chrome")) return "safari";
+  return "chrome";
 }
 
 function isConnectionState(value: unknown): value is NativeConnectionState {
@@ -119,6 +146,7 @@ export async function requestOpenApp(
     schemaVersion: 1,
     type: "open_app",
     requestId: requestID(),
+    browser: detectNativeBrowser(),
   };
   try {
     const response = validateNativeResponse(

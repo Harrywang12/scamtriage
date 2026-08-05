@@ -1,0 +1,9 @@
+{
+  "name": "com.scamtriage.nativehost",
+  "description": "Scam Triage development native messaging host",
+  "path": "/Users/harrisonwang/Developer/scam-triage/.build/release/scam-triage-chrome-host",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://odjlembgkkdahelpkifjkjejpnioicna/"
+  ]
+}
