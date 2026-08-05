@@ -16,4 +16,58 @@ final class ScreenCaptureCoordinatorTests: XCTestCase {
         XCTAssertTrue(configuration.allowedPickerModes.contains(.multipleWindows))
         XCTAssertFalse(configuration.allowsChangingSelectedContent)
     }
+
+    func testPickerActivatesOnlyWhenPresented() {
+        let picker = RecordingContentSharingPicker()
+        let coordinator = ScreenCaptureCoordinator(picker: picker)
+
+        XCTAssertFalse(picker.isActive)
+        XCTAssertEqual(picker.actions, [.observerAdded])
+
+        coordinator.presentSystemPicker(for: .windows)
+
+        XCTAssertEqual(
+            picker.actions,
+            [
+                .observerAdded,
+                .active(false),
+                .maximumStreamCount(8),
+                .configurationChanged,
+                .active(true),
+                .presented(.window),
+            ]
+        )
+    }
+}
+
+@MainActor
+private final class RecordingContentSharingPicker: ContentSharingPicking {
+    enum Action: Equatable {
+        case observerAdded
+        case active(Bool)
+        case maximumStreamCount(Int?)
+        case configurationChanged
+        case presented(SCShareableContentStyle)
+    }
+
+    var actions: [Action] = []
+    var defaultConfiguration = SCContentSharingPickerConfiguration() {
+        didSet { actions.append(.configurationChanged) }
+    }
+    var isActive = false {
+        didSet { actions.append(.active(isActive)) }
+    }
+    var maximumStreamCount: Int? {
+        didSet { actions.append(.maximumStreamCount(maximumStreamCount)) }
+    }
+
+    func add(_ observer: any SCContentSharingPickerObserver) {
+        actions.append(.observerAdded)
+    }
+
+    nonisolated func remove(_ observer: any SCContentSharingPickerObserver) {}
+
+    func present(using contentStyle: SCShareableContentStyle) {
+        actions.append(.presented(contentStyle))
+    }
 }

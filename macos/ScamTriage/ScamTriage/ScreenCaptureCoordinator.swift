@@ -8,18 +8,21 @@ import ScreenCaptureKit
 final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
     var eventHandler: ((CaptureCoordinatorEvent) -> Void)?
 
-    private let picker = SCContentSharingPicker.shared
+    private let picker: any ContentSharingPicking
     private var sessions: [CaptureStreamSession] = []
     private var notificationTokens: [NSObjectProtocol] = []
     private var paused = false
     private var pausedForLock = false
     private var stopping = false
 
-    override init() {
+    override convenience init() {
+        self.init(picker: SCContentSharingPicker.shared)
+    }
+
+    init(picker: any ContentSharingPicking) {
+        self.picker = picker
         super.init()
         picker.add(self)
-        picker.isActive = true
-        picker.maximumStreamCount = 8
         observeSessionActivity()
     }
 
@@ -40,7 +43,14 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             for: mode,
             bundleIdentifier: Bundle.main.bundleIdentifier
         )
+        // AppModel creates this coordinator before SwiftUI has installed the app's window.
+        // Activating the system picker that early can leave ReplayKit without a Control Center
+        // picker client, so later presentations never deliver an observer callback. Re-register
+        // immediately before presenting, when the app has a window and the user has initiated it.
+        picker.isActive = false
+        picker.maximumStreamCount = 8
         picker.defaultConfiguration = configuration
+        picker.isActive = true
         picker.present(using: contentStyle(for: mode))
     }
 
@@ -288,6 +298,19 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
         }
     }
 }
+
+@MainActor
+protocol ContentSharingPicking: AnyObject {
+    var defaultConfiguration: SCContentSharingPickerConfiguration { get set }
+    var isActive: Bool { get set }
+    var maximumStreamCount: Int? { get set }
+
+    func add(_ observer: any SCContentSharingPickerObserver)
+    nonisolated func remove(_ observer: any SCContentSharingPickerObserver)
+    func present(using contentStyle: SCShareableContentStyle)
+}
+
+extension SCContentSharingPicker: ContentSharingPicking {}
 
 extension ScreenCaptureCoordinator: SCContentSharingPickerObserver {
     nonisolated func contentSharingPicker(
