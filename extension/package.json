@@ -1,20 +1,19 @@
 {
   "name": "extension",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Offline Manifest V3 page extraction for Scam Triage",
   "directories": {
     "test": "tests"
   },
   "scripts": {
-      "build": "vite build",
-      "test": "vitest run",
-      "typecheck": "tsc --noEmit"
+    "build": "vite build --mode content && vite build --mode background && vite build --mode popup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "devDependencies": {
     "@types/chrome": "^0.2.5",
     "@types/node": "^26.1.2",

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scam Triage</title>
+    <link rel="stylesheet" href="/src/popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="masthead">
+        <div class="mark" aria-hidden="true">ST</div>
+        <div>
+          <p class="eyebrow">Private page scanner</p>
+          <h1>Scam Triage</h1>
+        </div>
+      </header>
+
+      <section class="status-card" aria-live="polite">
+        <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+        <div>
+          <p id="connection-status" class="status-title">Checking this page…</p>
+          <p id="page-detail" class="status-detail">No page content leaves your device.</p>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button id="scan-page" class="primary" type="button">Scan this page</button>
+        <button id="pause-site" class="secondary" type="button">Pause on this website</button>
+        <button id="open-app" class="text-button" type="button">Open Scam Triage <span aria-hidden="true">↗</span></button>
+      </div>
+
+      <footer>
+        <span class="privacy-pip" aria-hidden="true"></span>
+        Visible content only · processed locally
+      </footer>
+    </main>
+    <script type="module" src="/src/popup.ts"></script>
+  </body>
+</html>

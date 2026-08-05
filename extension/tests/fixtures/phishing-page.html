@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>CRA account alert</title>
+  </head>
+  <body>
+    <nav>Home Tax services Contact</nav>
+    <main class="message-content">
+      <h1>Canada Revenue Agency — urgent notice</h1>
+      <p>You must pay $1,250 today to prevent immediate account suspension.</p>
+      <p>Call 1-800-555-0199 or follow the secure payment link.</p>
+      <a href="https://payments.example.test/verify?password=hunter2&amp;card=4111111111111111">
+        Verify your account now
+      </a>
+      <a style="display: none" href="https://hidden.example.test/secret">Hidden destination</a>
+
+      <form>
+        <label>Email <input type="email" name="email" value="victim@example.test" /></label>
+        <label>Password <input type="password" name="password" value="never-extract-me" /></label>
+        <label>Card <input type="text" name="card-number" value="4111111111111111" /></label>
+        <input type="hidden" name="csrf" value="hidden-token-never-extract" />
+        <input type="file" name="identity-document" data-private-path="/private/passport.pdf" />
+        <button type="submit">Pay securely</button>
+      </form>
+    </main>
+    <aside hidden>This private hidden copy must not be extracted.</aside>
+    <script>window.privateToken = "script-secret-never-extract";</script>
+  </body>
+</html>

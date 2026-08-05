@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Scam Triage",
+  "version": "0.1.0",
+  "description": "Privately prepares visible page content for local scam analysis.",
+  "permissions": ["activeTab", "storage"],
+  "action": {
+    "default_title": "Scam Triage",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*", "file:///*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}
