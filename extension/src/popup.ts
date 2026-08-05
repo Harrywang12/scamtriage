@@ -33,19 +33,32 @@ async function sendToBackground<Response>(message: BackgroundMessage): Promise<R
 }
 
 function render(): void {
-  const connected = pageStatus?.connected === true;
-  statusDot?.classList.toggle("is-connected", connected);
-  if (statusText) statusText.textContent = connected ? "Page ready" : "Unavailable on this page";
+  const pageConnected = pageStatus?.connected === true;
+  const nativeConnected = pageConnected && pageStatus?.nativeConnection === "connected";
+  statusDot?.classList.toggle("is-connected", nativeConnected);
+  if (statusText) {
+    statusText.textContent = !pageConnected
+      ? "Unavailable on this page"
+      : nativeConnected
+        ? "Scam Triage connected"
+        : pageStatus?.nativeConnection === "app_not_running"
+          ? "Scam Triage is not running"
+          : "Local connection unavailable";
+  }
   if (pageDetail) {
-    pageDetail.textContent = connected
+    pageDetail.textContent = pageConnected
       ? pageStatus?.paused
         ? "Scanning is paused for this website."
-        : "Local app connection is reserved for a later phase."
+        : pageStatus?.nativeConnection === "connected"
+          ? "Connected to Scam Triage for private local analysis."
+          : pageStatus?.nativeConnection === "app_not_running"
+            ? "Open Scam Triage, then scan this page again."
+            : "The local app connection is currently unavailable."
       : "Open a regular webpage to scan visible content.";
   }
-  if (scanButton) scanButton.disabled = !connected || pageStatus?.paused === true;
+  if (scanButton) scanButton.disabled = !pageConnected || pageStatus?.paused === true;
   if (pauseButton) {
-    pauseButton.disabled = !connected;
+    pauseButton.disabled = !pageConnected;
     pauseButton.textContent = pageStatus?.paused ? "Resume on this website" : "Pause on this website";
   }
 }

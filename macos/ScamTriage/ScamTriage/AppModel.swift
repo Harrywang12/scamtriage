@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
     private let permission: any ScreenRecordingPermissionProviding
     private let captureCoordinator: any ScreenCaptureCoordinating
     private let ocrService: any OCRServicing
+    private var safariBridgeService: SafariAppBridgeService?
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
 
@@ -37,7 +38,8 @@ final class AppModel: ObservableObject {
             permission: ScreenRecordingPermission(),
             captureCoordinator: ScreenCaptureCoordinator(),
             ocrService: VisionOCRService(),
-            inferenceSidecar: inferenceSidecar
+            inferenceSidecar: inferenceSidecar,
+            enableSafariBridge: true
         )
     }
 
@@ -59,7 +61,8 @@ final class AppModel: ObservableObject {
         captureCoordinator: any ScreenCaptureCoordinating,
         ocrService: any OCRServicing = VisionOCRService(),
         inferenceSidecar: LocalInferenceSidecar? = nil,
-        inputBroker: (any InputBrokering)? = nil
+        inputBroker: (any InputBrokering)? = nil,
+        enableSafariBridge: Bool = false
     ) {
         self.permission = permission
         self.captureCoordinator = captureCoordinator
@@ -74,6 +77,15 @@ final class AppModel: ObservableObject {
         )
         captureCoordinator.eventHandler = { [weak self] event in
             self?.handleCaptureEvent(event)
+        }
+        if enableSafariBridge {
+            safariBridgeService = SafariAppBridgeService { [weak self] request in
+                guard let self else {
+                    return .failure(.unavailable, errorCode: "app_model_unavailable")
+                }
+                return await self.handleSafariBridgeRequest(request)
+            }
+            safariBridgeService?.start()
         }
     }
 
@@ -219,6 +231,89 @@ final class AppModel: ObservableObject {
         result = nil
         if status == .warning {
             status = monitoringSessionActive ? (capturePaused ? .paused : .watching) : .stopped
+        }
+    }
+
+    func handleSafariBridgeRequest(_ request: SafariBridgeRequest) async -> SafariBridgeResponse {
+        let envelope = SafariNativeRequestEnvelope(
+            schemaVersion: request.schemaVersion,
+            type: .analyzePage,
+            requestId: request.requestId,
+            tabId: request.tabId,
+            state: request.pageState
+        )
+        do {
+            try SafariNativeMessageValidator.validate(envelope)
+        } catch let error as SafariNativeValidationError {
+            return .failure(
+                .invalidMessage,
+                requestId: request.requestId,
+                errorCode: error.rawValue
+            )
+        } catch {
+            return .failure(
+                .invalidMessage,
+                requestId: request.requestId,
+                errorCode: "invalid_bridge_request"
+            )
+        }
+
+        guard let requestID = UUID(uuidString: request.requestId),
+              let capturedAt = SafariNativeMessageValidator.parseTimestamp(
+                request.pageState.capturedAt
+              ) else {
+            return .failure(
+                .invalidMessage,
+                requestId: request.requestId,
+                errorCode: "invalid_request_context"
+            )
+        }
+
+        let page = request.pageState
+        let outputLanguage = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
+        let event = InputEvent(
+            requestID: requestID,
+            source: .browserDOMReservedForFutureUse,
+            capturedAt: capturedAt,
+            applicationBundleID: "com.apple.Safari",
+            windowTitle: page.title,
+            browserTabID: request.tabId,
+            url: page.url,
+            text: page.analysisText,
+            language: outputLanguage,
+            metadata: InputMetadata(
+                sourceSpecific: [
+                    "browser": "safari",
+                    "dom_visible_text_hash": TextNormalizer.normalizedHash(page.visibleText),
+                    "extension_content_hash": page.normalizedContentHash,
+                    "trigger": page.trigger,
+                    "link_count": String(page.links.count),
+                    "form_field_types": page.formFields.map(\.type).joined(separator: ","),
+                    "truncated": String(page.truncated),
+                ]
+            )
+        )
+
+        do {
+            let outcome = try await inputBroker.submit(event)
+            try handleBrokerOutcome(outcome)
+            return SafariBridgeResponse(
+                schemaVersion: safariBridgeSchemaVersion,
+                connectionState: .connected,
+                accepted: true,
+                duplicate: outcome.route == .duplicateSuppressed
+                    || outcome.route == .lowerPrioritySuppressed,
+                route: outcome.route.rawValue,
+                requestId: request.requestId,
+                analysisResult: outcome.analysisResult.map(SafariAnalysisResultPayload.init),
+                errorCode: nil
+            )
+        } catch {
+            return .failure(
+                .connected,
+                requestId: request.requestId,
+                errorCode: "analysis_failed"
+            )
         }
     }
 
@@ -369,5 +464,27 @@ private extension ScamAnalysisResult {
                     && !flag.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     && event.text.contains(flag.quote)
             }
+    }
+}
+
+private extension SafariAnalysisResultPayload {
+    init(_ result: ScamAnalysisResult) {
+        self.init(
+            verdict: result.verdict.rawValue,
+            scamType: result.scamType,
+            redFlags: result.redFlags.map {
+                SafariAnalysisRedFlagPayload(
+                    quote: $0.quote,
+                    reason: $0.reason,
+                    startSeconds: $0.startSeconds,
+                    endSeconds: $0.endSeconds
+                )
+            },
+            nextStep: result.nextStep,
+            language: result.language,
+            confidence: result.confidence,
+            source: result.source.rawValue,
+            gateCategories: result.gateCategories
+        )
     }
 }

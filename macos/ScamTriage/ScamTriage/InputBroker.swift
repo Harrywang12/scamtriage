@@ -3,6 +3,7 @@ import Foundation
 nonisolated enum InputBrokerRoute: String, Codable, Sendable {
     case noAnalysis = "no_analysis"
     case duplicateSuppressed = "duplicate_suppressed"
+    case lowerPrioritySuppressed = "lower_priority_suppressed"
     case cooldownPreventedStage2 = "cooldown_prevented_stage_2"
     case lowConfidenceUncertain = "low_confidence_uncertain"
     case analyzed
@@ -73,12 +74,19 @@ actor InputBroker: InputBrokering {
         let context: SourceContext
     }
 
+    private struct BrowserDOMIdentity: Hashable {
+        let applicationIdentity: String
+        let normalizedWindowTitle: String
+        let normalizedTextHash: String
+    }
+
     private let stage2Client: any AnalysisClient
     private let configuration: Configuration
     private let gate: DeterministicHeuristicGate
     private let prepareStage2: Stage2Preparation
     private var duplicateTimestamps: [DuplicateIdentity: Date] = [:]
     private var stage2Timestamps: [SourceContext: Date] = [:]
+    private var browserDOMTimestamps: [BrowserDOMIdentity: Date] = [:]
 
     init(
         stage2Client: any AnalysisClient,
@@ -105,6 +113,28 @@ actor InputBroker: InputBrokering {
             context: context
         )
         pruneState(at: receivedAt)
+
+        if routedEvent.source == .screenOCR,
+           let browserIdentity = browserDOMIdentity(
+            for: routedEvent,
+            normalizedTextHash: gateResult.normalizedTextHash
+           ), browserDOMTimestamps[browserIdentity] != nil {
+            return outcome(
+                event: routedEvent,
+                gateResult: gateResult,
+                route: .lowerPrioritySuppressed,
+                analysisResult: nil
+            )
+        }
+
+        if routedEvent.source == .browserDOMReservedForFutureUse,
+           let browserIdentity = browserDOMIdentity(
+            for: routedEvent,
+            normalizedTextHash: routedEvent.metadata.sourceSpecific["dom_visible_text_hash"]
+                ?? gateResult.normalizedTextHash
+           ) {
+            browserDOMTimestamps[browserIdentity] = receivedAt
+        }
 
         if let previous = duplicateTimestamps[duplicateIdentity],
            receivedAt.timeIntervalSince(previous) < configuration.duplicateWindow {
@@ -162,6 +192,7 @@ actor InputBroker: InputBrokering {
     func clearTransientState() {
         duplicateTimestamps.removeAll(keepingCapacity: false)
         stage2Timestamps.removeAll(keepingCapacity: false)
+        browserDOMTimestamps.removeAll(keepingCapacity: false)
     }
 
     private func sourceContext(for event: InputEvent) -> SourceContext {
@@ -192,6 +223,25 @@ actor InputBroker: InputBrokering {
         stage2Timestamps = stage2Timestamps.filter {
             now.timeIntervalSince($0.value) < configuration.stage2Cooldown
         }
+        browserDOMTimestamps = browserDOMTimestamps.filter {
+            now.timeIntervalSince($0.value) < configuration.duplicateWindow
+        }
+    }
+
+    private func browserDOMIdentity(
+        for event: InputEvent,
+        normalizedTextHash: String
+    ) -> BrowserDOMIdentity? {
+        guard event.applicationBundleID == "com.apple.Safari",
+              let windowTitle = event.windowTitle,
+              !TextNormalizer.normalize(windowTitle).isEmpty else {
+            return nil
+        }
+        return BrowserDOMIdentity(
+            applicationIdentity: "com.apple.Safari",
+            normalizedWindowTitle: TextNormalizer.matchingText(windowTitle),
+            normalizedTextHash: normalizedTextHash
+        )
     }
 
     private func lowConfidenceResult(
@@ -223,7 +273,8 @@ actor InputBroker: InputBrokering {
             categoryEvidence: gateResult.categoryEvidence,
             gateScore: gateResult.score,
             escalated: gateResult.escalated,
-            suppressedAsDuplicate: route == .duplicateSuppressed,
+            suppressedAsDuplicate: route == .duplicateSuppressed
+                || route == .lowerPrioritySuppressed,
             cooldownPreventedStage2: route == .cooldownPreventedStage2,
             ocrConfidence: event.metadata.ocrConfidence,
             finalResult: analysisResult

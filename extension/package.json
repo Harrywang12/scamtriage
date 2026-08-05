@@ -6,7 +6,7 @@
     "test": "tests"
   },
   "scripts": {
-    "build": "vite build --mode content && vite build --mode background && vite build --mode popup",
+    "build": "vite build --mode content && vite build --mode background && vite build --mode popup && node scripts/sync-safari-resources.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

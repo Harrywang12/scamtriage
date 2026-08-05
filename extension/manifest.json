@@ -3,7 +3,7 @@
   "name": "Scam Triage",
   "version": "0.1.0",
   "description": "Privately prepares visible page content for local scam analysis.",
-  "permissions": ["activeTab", "storage"],
+  "permissions": ["activeTab", "storage", "nativeMessaging"],
   "action": {
     "default_title": "Scam Triage",
     "default_popup": "popup.html"

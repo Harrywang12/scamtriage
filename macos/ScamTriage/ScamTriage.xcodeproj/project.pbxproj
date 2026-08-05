@@ -6,6 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A5AD15763022D9A200F9FD74 /* ScamTriageSafari.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A5AD155E3022D9A200F9FD74 /* ScamTriageSafari.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A5F600013022F00100F60001 /* SafariMessageProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F600003022F00100F60001 /* SafariMessageProtocol.swift */; };
+		A5F600023022F00100F60001 /* SafariMessageProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F600003022F00100F60001 /* SafariMessageProtocol.swift */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A582736B3022935100602A31 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -21,13 +27,46 @@
 			remoteGlobalIDString = A582735A3022935000602A31;
 			remoteInfo = ScamTriage;
 		};
+		A5AD15743022D9A200F9FD74 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A58273533022935000602A31 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A5AD155D3022D9A200F9FD74;
+			remoteInfo = ScamTriageSafari;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A5AD15773022D9A200F9FD74 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A5AD15763022D9A200F9FD74 /* ScamTriageSafari.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A582735B3022935000602A31 /* ScamTriage.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ScamTriage.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A582736A3022935100602A31 /* ScamTriageTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScamTriageTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A58273743022935100602A31 /* ScamTriageUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScamTriageUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5AD155E3022D9A200F9FD74 /* ScamTriageSafari.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScamTriageSafari.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5F600003022F00100F60001 /* SafariMessageProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariMessageProtocol.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A5AD157A3022D9A200F9FD74 /* Exceptions for "ScamTriageSafari" folder in "ScamTriageSafari" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A5AD155D3022D9A200F9FD74 /* ScamTriageSafari */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A582735D3022935000602A31 /* ScamTriage */ = {
@@ -43,6 +82,18 @@
 		A58273773022935100602A31 /* ScamTriageUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ScamTriageUITests;
+			sourceTree = "<group>";
+		};
+		A5AD155F3022D9A200F9FD74 /* ScamTriageSafari */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A5AD157A3022D9A200F9FD74 /* Exceptions for "ScamTriageSafari" folder in "ScamTriageSafari" target */,
+			);
+			explicitFolders = (
+				Resources/_locales,
+				Resources/images,
+			);
+			path = ScamTriageSafari;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -69,6 +120,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A5AD155B3022D9A200F9FD74 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -78,6 +136,8 @@
 				A582735D3022935000602A31 /* ScamTriage */,
 				A582736D3022935100602A31 /* ScamTriageTests */,
 				A58273773022935100602A31 /* ScamTriageUITests */,
+				A5AD155F3022D9A200F9FD74 /* ScamTriageSafari */,
+				A5F600033022F00100F60001 /* Shared */,
 				A582735C3022935000602A31 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,8 +148,17 @@
 				A582735B3022935000602A31 /* ScamTriage.app */,
 				A582736A3022935100602A31 /* ScamTriageTests.xctest */,
 				A58273743022935100602A31 /* ScamTriageUITests.xctest */,
+				A5AD155E3022D9A200F9FD74 /* ScamTriageSafari.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A5F600033022F00100F60001 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A5F600003022F00100F60001 /* SafariMessageProtocol.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -102,10 +171,12 @@
 				A58273573022935000602A31 /* Sources */,
 				A58273583022935000602A31 /* Frameworks */,
 				A58273593022935000602A31 /* Resources */,
+				A5AD15773022D9A200F9FD74 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A5AD15753022D9A200F9FD74 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A582735D3022935000602A31 /* ScamTriage */,
@@ -163,6 +234,28 @@
 			productReference = A58273743022935100602A31 /* ScamTriageUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A5AD155D3022D9A200F9FD74 /* ScamTriageSafari */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A5AD157B3022D9A200F9FD74 /* Build configuration list for PBXNativeTarget "ScamTriageSafari" */;
+			buildPhases = (
+				A5AD155A3022D9A200F9FD74 /* Sources */,
+				A5AD155B3022D9A200F9FD74 /* Frameworks */,
+				A5AD155C3022D9A200F9FD74 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A5AD155F3022D9A200F9FD74 /* ScamTriageSafari */,
+			);
+			name = ScamTriageSafari;
+			packageProductDependencies = (
+			);
+			productName = ScamTriageSafari;
+			productReference = A5AD155E3022D9A200F9FD74 /* ScamTriageSafari.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -184,6 +277,9 @@
 						CreatedOnToolsVersion = 26.6;
 						TestTargetID = A582735A3022935000602A31;
 					};
+					A5AD155D3022D9A200F9FD74 = {
+						CreatedOnToolsVersion = 26.6;
+					};
 				};
 			};
 			buildConfigurationList = A58273563022935000602A31 /* Build configuration list for PBXProject "ScamTriage" */;
@@ -203,6 +299,7 @@
 				A582735A3022935000602A31 /* ScamTriage */,
 				A58273693022935100602A31 /* ScamTriageTests */,
 				A58273733022935100602A31 /* ScamTriageUITests */,
+				A5AD155D3022D9A200F9FD74 /* ScamTriageSafari */,
 			);
 		};
 /* End PBXProject section */
@@ -229,6 +326,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A5AD155C3022D9A200F9FD74 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -236,6 +340,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A5F600013022F00100F60001 /* SafariMessageProtocol.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -253,6 +358,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A5AD155A3022D9A200F9FD74 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5F600023022F00100F60001 /* SafariMessageProtocol.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -265,6 +378,11 @@
 			isa = PBXTargetDependency;
 			target = A582735A3022935000602A31 /* ScamTriage */;
 			targetProxy = A58273753022935100602A31 /* PBXContainerItemProxy */;
+		};
+		A5AD15753022D9A200F9FD74 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A5AD155D3022D9A200F9FD74 /* ScamTriageSafari */;
+			targetProxy = A5AD15743022D9A200F9FD74 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -394,6 +512,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ScamTriage.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -426,6 +545,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ScamTriage.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -533,6 +653,80 @@
 			};
 			name = Release;
 		};
+		A5AD15783022D9A200F9FD74 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ScamTriage.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WFZQ96WR55;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScamTriageSafari/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScamTriageSafari;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = harrisonwang.ScamTriage.ScamTriageSafari;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A5AD15793022D9A200F9FD74 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ScamTriage.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WFZQ96WR55;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ScamTriageSafari/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ScamTriageSafari;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = harrisonwang.ScamTriage.ScamTriageSafari;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -568,6 +762,15 @@
 			buildConfigurations = (
 				A58273853022935100602A31 /* Debug */,
 				A58273863022935100602A31 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A5AD157B3022D9A200F9FD74 /* Build configuration list for PBXNativeTarget "ScamTriageSafari" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5AD15783022D9A200F9FD74 /* Debug */,
+				A5AD15793022D9A200F9FD74 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

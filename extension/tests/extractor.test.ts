@@ -70,4 +70,16 @@ describe("extractPage", () => {
       },
     ]);
   });
+
+  it("extracts the local offline Safari fixture", async () => {
+    const page = extractPage(
+      await fixture("safari-offline.html", "file:///private/tmp/safari-offline.html"),
+    );
+
+    expect(page.url).toBe("file:///private/tmp/safari-offline.html");
+    expect(page.visibleText).toContain("IRCC final notice");
+    expect(page.visibleText).toContain("CA$975 processing fee within 24 hours");
+    expect(page.links[0]?.destination).toBe("https://ircc-payment.example.test/verify");
+    expect(page.submitButtonLabels).toContain("Submit payment");
+  });
 });

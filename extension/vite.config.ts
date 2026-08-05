@@ -47,6 +47,7 @@ export default defineConfig(({ mode }): UserConfig => {
     plugins: [copyManifest()],
     build: {
       emptyOutDir: false,
+      modulePreload: { polyfill: false },
       rollupOptions: {
         input: resolve(root, "popup.html"),
       },

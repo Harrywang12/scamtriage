@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const extensionRoot = new URL("../", import.meta.url);
 
 describe("extension privacy boundary", () => {
-  it("uses a minimal Manifest V3 permission set without native messaging", async () => {
+  it("uses the minimal Manifest V3 permissions needed for the native bridge", async () => {
     const manifestPath = fileURLToPath(new URL("manifest.json", extensionRoot));
     const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
       manifest_version: number;
@@ -15,11 +15,24 @@ describe("extension privacy boundary", () => {
     };
 
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.permissions).toEqual(["activeTab", "storage"]);
+    expect(manifest.permissions).toEqual(["activeTab", "storage", "nativeMessaging"]);
     expect(manifest.permissions).not.toEqual(
-      expect.arrayContaining(["cookies", "history", "nativeMessaging"]),
+      expect.arrayContaining(["cookies", "history"]),
     );
     expect(manifest.background.service_worker).toBe("background.js");
+    expect(manifest.content_scripts[0]?.js).toEqual(["content.js"]);
+  });
+
+  it("packages the shared scripts for Safari with native messaging enabled", async () => {
+    const manifestPath = fileURLToPath(new URL("safari-manifest.json", extensionRoot));
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
+      permissions: string[];
+      background: { scripts: string[] };
+      content_scripts: Array<{ js: string[] }>;
+    };
+
+    expect(manifest.permissions).toContain("nativeMessaging");
+    expect(manifest.background.scripts).toEqual(["background.js"]);
     expect(manifest.content_scripts[0]?.js).toEqual(["content.js"]);
   });
 
@@ -48,7 +61,6 @@ describe("extension privacy boundary", () => {
       ".innerHTML",
       ".outerHTML",
       "connectNative",
-      "sendNativeMessage",
     ]) {
       expect(source).not.toContain(forbidden);
     }

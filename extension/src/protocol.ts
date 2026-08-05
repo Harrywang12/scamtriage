@@ -37,8 +37,44 @@ export interface BrowserPageState extends ExtractedPageContent {
   normalizedContentHash: string;
 }
 
+export type NativeConnectionState =
+  | "connected"
+  | "app_not_running"
+  | "invalid_message"
+  | "unavailable";
+
+export interface AnalysisRedFlagPayload {
+  quote: string;
+  reason: string;
+  start_seconds?: number;
+  end_seconds?: number;
+}
+
+export interface ScamAnalysisResultPayload {
+  verdict: "SCAM" | "SUSPICIOUS" | "SAFE" | "UNCERTAIN";
+  scam_type: string;
+  red_flags: AnalysisRedFlagPayload[];
+  next_step: string;
+  language: string;
+  confidence: number;
+  source: typeof BROWSER_SOURCE;
+  gate_categories: string[];
+}
+
+export interface NativeBridgeResponse {
+  schemaVersion: 1;
+  connectionState: NativeConnectionState;
+  accepted: boolean;
+  duplicate: boolean;
+  route?: string;
+  requestId?: string;
+  analysisResult?: ScamAnalysisResultPayload;
+  errorCode?: string;
+}
+
 export interface PageStatus {
   connected: boolean;
+  nativeConnection: NativeConnectionState;
   origin: string;
   paused: boolean;
   lastHash?: string;
@@ -59,7 +95,10 @@ export type BackgroundMessage =
 export interface PageStateAcknowledgement {
   accepted: boolean;
   duplicate: boolean;
-  nativeConnection: "not_configured";
+  nativeConnection: NativeConnectionState;
+  requestId?: string;
+  route?: string;
+  analysisResult?: ScamAnalysisResultPayload;
 }
 
 export function normalizeText(value: string): string {

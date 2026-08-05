@@ -5,6 +5,7 @@ import {
   type ContentCommand,
   type PageStateAcknowledgement,
 } from "./protocol";
+import { analyzeWithNativeApp, requestOpenApp } from "./native-messaging";
 
 const PAUSED_ORIGINS_KEY = "pausedOrigins";
 const duplicateStates = new DuplicateStateTracker<string>();
@@ -46,16 +47,31 @@ async function handleMessage(
       return {
         accepted: false,
         duplicate: false,
-        nativeConnection: "not_configured",
+        nativeConnection: "invalid_message",
       } satisfies PageStateAcknowledgement;
     }
 
     // Only the hash is retained in memory. Captured page content is neither persisted nor logged.
     const duplicate = duplicateStates.isDuplicate(identity, message.state.normalizedContentHash);
+    if (duplicate) {
+      return {
+        accepted: false,
+        duplicate: true,
+        nativeConnection: "connected",
+      } satisfies PageStateAcknowledgement;
+    }
+
+    const native = await analyzeWithNativeApp(message.state, identity);
+    if (native.connectionState !== "connected" || !native.accepted) {
+      duplicateStates.clear(identity);
+    }
     return {
-      accepted: !duplicate,
-      duplicate,
-      nativeConnection: "not_configured",
+      accepted: native.accepted,
+      duplicate: native.duplicate,
+      nativeConnection: native.connectionState,
+      requestId: native.requestId,
+      route: native.route,
+      analysisResult: native.analysisResult,
     } satisfies PageStateAcknowledgement;
   }
 
@@ -72,12 +88,7 @@ async function handleMessage(
   }
 
   if (message.type === "OPEN_APP") {
-    try {
-      await chrome.tabs.create({ url: "scamtriage://open" });
-      return { opened: true };
-    } catch {
-      return { opened: false };
-    }
+    return { opened: await requestOpenApp() };
   }
 
   return undefined;

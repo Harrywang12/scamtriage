@@ -224,6 +224,87 @@ final class InputBrokerTests: XCTestCase {
         XCTAssertEqual(InputBroker.Configuration().stage2Cooldown, 8)
     }
 
+    func testSafariDOMSuppressesMatchingOCRFromSameSafariWindow() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(stage2Client: client)
+        let text = "IRCC final notice: pay CA$975 within 24 hours."
+        let now = Date(timeIntervalSince1970: 4_000)
+        let dom = InputEvent(
+            source: .browserDOMReservedForFutureUse,
+            applicationBundleID: "com.apple.Safari",
+            windowTitle: "Immigration notice",
+            browserTabID: "12:0",
+            url: "https://notice.example.test",
+            text: text,
+            metadata: InputMetadata(
+                sourceSpecific: ["dom_visible_text_hash": TextNormalizer.normalizedHash(text)]
+            )
+        )
+        let ocr = InputEvent(
+            source: .screenOCR,
+            applicationBundleID: "com.apple.Safari",
+            windowTitle: "Immigration notice",
+            text: text,
+            metadata: InputMetadata(ocrConfidence: 0.95)
+        )
+
+        let domOutcome = try await broker.submit(dom, receivedAt: now)
+        let ocrOutcome = try await broker.submit(ocr, receivedAt: now.addingTimeInterval(1))
+
+        XCTAssertEqual(domOutcome.route, .analyzed)
+        XCTAssertEqual(ocrOutcome.route, .lowerPrioritySuppressed)
+        XCTAssertTrue(ocrOutcome.diagnostics.suppressedAsDuplicate)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 1)
+    }
+
+    func testSafariOCRRemainsAvailableForDifferentWindowOrUnmatchedContent() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(
+            stage2Client: client,
+            configuration: InputBroker.Configuration(stage2Cooldown: 0)
+        )
+        let now = Date(timeIntervalSince1970: 5_000)
+        let domText = "IRCC final notice: pay CA$975 within 24 hours."
+        let dom = InputEvent(
+            source: .browserDOMReservedForFutureUse,
+            applicationBundleID: "com.apple.Safari",
+            windowTitle: "Web page",
+            browserTabID: "12:0",
+            text: domText,
+            metadata: InputMetadata(
+                sourceSpecific: ["dom_visible_text_hash": TextNormalizer.normalizedHash(domText)]
+            )
+        )
+        _ = try await broker.submit(dom, receivedAt: now)
+
+        let pdfOCR = InputEvent(
+            source: .screenOCR,
+            applicationBundleID: "com.apple.Safari",
+            windowTitle: "Document.pdf",
+            text: "CRA final notice: pay $500 immediately.",
+            metadata: InputMetadata(ocrConfidence: 0.95)
+        )
+        let dialogOCR = InputEvent(
+            source: .screenOCR,
+            applicationBundleID: "com.apple.Safari",
+            windowTitle: "Web page",
+            text: "Police warning: pay $300 immediately.",
+            metadata: InputMetadata(ocrConfidence: 0.95)
+        )
+
+        let pdfOutcome = try await broker.submit(pdfOCR, receivedAt: now.addingTimeInterval(1))
+        let dialogOutcome = try await broker.submit(
+            dialogOCR,
+            receivedAt: now.addingTimeInterval(2)
+        )
+
+        XCTAssertEqual(pdfOutcome.route, .analyzed)
+        XCTAssertEqual(dialogOutcome.route, .analyzed)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 3)
+    }
+
     func testLowConfidenceOCRReturnsUncertainWithoutCallingStage2() async throws {
         let client = RecordingStage2Client()
         let broker = InputBroker(stage2Client: client)

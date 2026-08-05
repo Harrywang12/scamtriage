@@ -1,5 +1,6 @@
 import { extractPage } from "./extractor";
 import { DebouncedMutationObserver } from "./mutation-observer";
+import { RiskBannerController } from "./risk-banner";
 import {
   BROWSER_SOURCE,
   DuplicateStateTracker,
@@ -10,6 +11,7 @@ import {
   type ContentCommand,
   type PageStateAcknowledgement,
   type PageStatus,
+  type NativeConnectionState,
   type ScanTrigger,
 } from "./protocol";
 
@@ -19,9 +21,11 @@ const duplicateStates = new DuplicateStateTracker<"page">();
 let paused = false;
 let lastHash: string | undefined;
 let lastScanAt: string | undefined;
+let nativeConnection: NativeConnectionState = "unavailable";
 let scanInProgress = false;
 let queuedTrigger: ScanTrigger | undefined;
 let lastObservedURL = location.href;
+const riskBanner = new RiskBannerController(document);
 
 function pageOrigin(): string {
   try {
@@ -67,7 +71,18 @@ async function performScan(trigger: ScanTrigger): Promise<void> {
       type: "PAGE_STATE",
       state,
     });
-    if (!acknowledgement) duplicateStates.clear("page");
+    nativeConnection = acknowledgement?.nativeConnection ?? "unavailable";
+    if (!acknowledgement || nativeConnection !== "connected") {
+      duplicateStates.clear("page");
+    }
+    if (
+      acknowledgement?.analysisResult &&
+      acknowledgement.analysisResult.verdict !== "SAFE"
+    ) {
+      riskBanner.show(acknowledgement.analysisResult, () => {
+        void sendToBackground({ type: "OPEN_APP" });
+      });
+    }
   } finally {
     scanInProgress = false;
     const pendingTrigger = queuedTrigger;
@@ -79,6 +94,7 @@ async function performScan(trigger: ScanTrigger): Promise<void> {
 function status(): PageStatus {
   return {
     connected: true,
+    nativeConnection,
     origin: pageOrigin(),
     paused,
     lastHash,
@@ -129,6 +145,7 @@ window.addEventListener(
   "pagehide",
   () => {
     mutationObserver.stop();
+    riskBanner.dismiss();
     window.clearInterval(historyTimer);
   },
   { once: true },
