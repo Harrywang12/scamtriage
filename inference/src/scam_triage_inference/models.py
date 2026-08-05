@@ -12,12 +12,11 @@ class ProtocolModel(BaseModel):
 
 
 class InputSource(StrEnum):
-    SCREEN = "screen"
-    SAFARI = "safari"
-    CHROME = "chrome"
-    PASTE = "paste"
-    AUDIO_FILE = "audio_file"
-    MICROPHONE = "microphone"
+    PASTED_TEXT = "pasted_text"
+    SCREEN_OCR = "screen_ocr"
+    MANUAL_SCAN = "manual_scan"
+    BROWSER_DOM_RESERVED_FOR_FUTURE_USE = "browser_dom_reserved_for_future_use"
+    AUDIO_TRANSCRIPT_RESERVED_FOR_FUTURE_USE = "audio_transcript_reserved_for_future_use"
 
 
 class InputMetadata(ProtocolModel):
@@ -26,6 +25,9 @@ class InputMetadata(ProtocolModel):
     categories_from_gate: list[str] = Field(default_factory=list)
     audio_start_seconds: float | None = Field(default=None, ge=0)
     audio_end_seconds: float | None = Field(default=None, ge=0)
+    is_low_confidence: bool = False
+    gate_evidence: dict[str, list[str]] = Field(default_factory=dict)
+    source_specific: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def timestamps_are_ordered(self) -> InputMetadata:
@@ -44,10 +46,13 @@ class InputEvent(ProtocolModel):
     source: InputSource
     captured_at: datetime
     application_bundle_id: str | None = None
+    window_id: str | None = None
     window_title: str | None = None
     browser_tab_id: str | None = None
+    display_id: str | None = None
     url: str | None = None
     text: str = Field(min_length=1)
+    normalized_text: str = Field(min_length=1)
     language: str = Field(default="auto", min_length=1)
     metadata: InputMetadata = Field(default_factory=InputMetadata)
 
@@ -57,6 +62,8 @@ class InputEvent(ProtocolModel):
             raise ValueError("unsupported schema_version")
         if not self.text.strip():
             raise ValueError("text must contain non-whitespace content")
+        if not self.normalized_text.strip():
+            raise ValueError("normalized_text must contain non-whitespace content")
         return self
 
 

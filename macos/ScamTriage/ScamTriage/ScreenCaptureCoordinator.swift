@@ -96,7 +96,8 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             )
             return CaptureStreamSelection(
                 filter: filter,
-                sourceName: self.screenName(for: display.displayID)
+                sourceName: self.screenName(for: display.displayID),
+                displayID: String(display.displayID)
             )
         }
         try await replaceSessions(with: selections)
@@ -155,8 +156,21 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             }
 
             let name = sourceName(for: selectedFilter)
+            let includedApplication = selectedFilter.includedApplications.only
+            let includedWindow = selectedFilter.includedWindows.only
+            let includedDisplay = selectedFilter.includedDisplays.only
             try await replaceSessions(
-                with: [CaptureStreamSelection(filter: selectedFilter, sourceName: name)]
+                with: [
+                    CaptureStreamSelection(
+                        filter: selectedFilter,
+                        sourceName: name,
+                        applicationBundleID: includedWindow?.owningApplication?.bundleIdentifier
+                            ?? includedApplication?.bundleIdentifier,
+                        windowID: includedWindow.map { String($0.windowID) },
+                        windowTitle: includedWindow?.title,
+                        displayID: includedDisplay.map { String($0.displayID) }
+                    ),
+                ]
             )
         } catch {
             eventHandler?(.failed(error.localizedDescription))
@@ -347,6 +361,26 @@ extension ScreenCaptureCoordinator: SCStreamDelegate {
 private struct CaptureStreamSelection {
     let filter: SCContentFilter
     let sourceName: String
+    let applicationBundleID: String?
+    let windowID: String?
+    let windowTitle: String?
+    let displayID: String?
+
+    init(
+        filter: SCContentFilter,
+        sourceName: String,
+        applicationBundleID: String? = nil,
+        windowID: String? = nil,
+        windowTitle: String? = nil,
+        displayID: String? = nil
+    ) {
+        self.filter = filter
+        self.sourceName = sourceName
+        self.applicationBundleID = applicationBundleID
+        self.windowID = windowID
+        self.windowTitle = windowTitle
+        self.displayID = displayID
+    }
 }
 
 @MainActor
@@ -364,6 +398,10 @@ private final class CaptureStreamSession {
         let configuration = Self.configuration(for: selection.filter)
         processor = CaptureFrameProcessor(
             sourceName: selection.sourceName,
+            applicationBundleID: selection.applicationBundleID,
+            windowID: selection.windowID,
+            windowTitle: selection.windowTitle,
+            displayID: selection.displayID,
             onReport: onReport,
             onOCR: onOCR
         )
@@ -419,16 +457,28 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
     private let detector = ChangedRegionDetector()
     private let imageContext = CIContext(options: [.cacheIntermediates: false])
     private let sourceName: String
+    private let applicationBundleID: String?
+    private let windowID: String?
+    private let windowTitle: String?
+    private let displayID: String?
     private let onReport: @MainActor (ChangedRegionReport) -> Void
     private let onOCR: @MainActor (OCRFrame) -> Void
     private var lastComparisonTime: TimeInterval = -.infinity
 
     init(
         sourceName: String,
+        applicationBundleID: String?,
+        windowID: String?,
+        windowTitle: String?,
+        displayID: String?,
         onReport: @escaping @MainActor (ChangedRegionReport) -> Void,
         onOCR: @escaping @MainActor (OCRFrame) -> Void
     ) {
         self.sourceName = sourceName
+        self.applicationBundleID = applicationBundleID
+        self.windowID = windowID
+        self.windowTitle = windowTitle
+        self.displayID = displayID
         self.onReport = onReport
         self.onOCR = onOCR
         queue = DispatchQueue(label: "ca.scamtriage.capture.\(UUID().uuidString)")
@@ -485,7 +535,11 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
         let ocrFrame = OCRFrame(
             sourceName: sourceName,
             image: cgImage,
-            changedRectangles: changedRectangles
+            changedRectangles: changedRectangles,
+            applicationBundleID: applicationBundleID,
+            windowID: windowID,
+            windowTitle: windowTitle,
+            displayID: displayID
         )
         Task { @MainActor in
             onOCR(ocrFrame)
@@ -497,5 +551,11 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
             detector.clear()
             lastComparisonTime = -.infinity
         }
+    }
+}
+
+private extension Collection {
+    var only: Element? {
+        count == 1 ? first : nil
     }
 }

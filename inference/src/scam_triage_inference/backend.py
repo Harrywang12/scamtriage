@@ -1,79 +1,46 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Protocol
 
-from .models import InputEvent, InputSource, RedFlag, ScamAnalysisResult, Verdict
+from .models import InputEvent, RedFlag, ScamAnalysisResult, Verdict
 
 
 class ModelBackend(Protocol):
     def analyze(self, event: InputEvent) -> ScamAnalysisResult: ...
 
 
-@dataclass(frozen=True)
-class Signal:
-    category: str
-    phrases: tuple[str, ...]
-    reason: str
-
-
-SIGNALS = (
-    Signal(
-        "money",
-        ("gift card", "e-transfer", "bitcoin", "pay a fee"),
-        "It requests an unusual payment.",
-    ),
-    Signal(
-        "urgency",
-        ("act now", "within 24 hours", "final notice", "immediately"),
-        "It pressures you to act quickly.",
-    ),
-    Signal(
-        "authority",
-        ("cra", "ircc", "service canada", "police", "arrest"),
-        "It invokes an authority or serious consequence.",
-    ),
-    Signal(
-        "credential",
-        ("password", "verification code", "passport", "sin number", "pin"),
-        "It asks for sensitive identity or account information.",
-    ),
-    Signal(
-        "link",
-        ("http://", "https://", "www."),
-        "It directs you to a link that should be independently verified.",
-    ),
-)
+CATEGORY_ORDER = ("money", "urgency", "authority", "credential", "link")
+CATEGORY_REASONS = {
+    "money": "It contains a payment or money-related request.",
+    "urgency": "It pressures you to act quickly.",
+    "authority": "It invokes an authority or serious consequence.",
+    "credential": "It asks for sensitive identity or account information.",
+    "link": "It includes a destination that should be independently verified.",
+}
 
 
 class FakeModelBackend:
-    """Deterministic Phase 1 backend; it is not a trained scam classifier."""
+    """Deterministic development Stage 2 backend; it is not a trained classifier."""
 
     def analyze(self, event: InputEvent) -> ScamAnalysisResult:
-        lowered = event.text.lower()
-        matches: list[tuple[Signal, str]] = []
-
-        for signal in SIGNALS:
-            for phrase in signal.phrases:
-                start = lowered.find(phrase)
-                if start >= 0:
-                    quote = event.text[start : start + len(phrase)]
-                    matches.append((signal, quote))
-                    break
-
-        categories = [signal.category for signal, _ in matches]
-        red_flags = [
-            RedFlag(quote=quote, reason=signal.reason) for signal, quote in matches[:3]
-        ]
+        supplied_categories = set(event.metadata.categories_from_gate)
+        categories = [category for category in CATEGORY_ORDER if category in supplied_categories]
+        red_flags: list[RedFlag] = []
+        for category in categories:
+            evidence = event.metadata.gate_evidence.get(category, [])
+            quote = next((item for item in evidence if item and item in event.text), None)
+            if quote is not None:
+                red_flags.append(RedFlag(quote=quote, reason=CATEGORY_REASONS[category]))
+            if len(red_flags) == 3:
+                break
 
         if (
-            event.source == InputSource.SCREEN
-            and event.metadata.ocr_confidence is not None
+            event.metadata.ocr_confidence is not None
             and event.metadata.ocr_confidence < 0.35
-        ):
+        ) or event.metadata.is_low_confidence:
             verdict = Verdict.UNCERTAIN
             scam_type = "Low-confidence OCR"
-            confidence = event.metadata.ocr_confidence
+            confidence = event.metadata.ocr_confidence or 0.0
             next_step = "Check the original message or paste its text before taking action."
         elif len(categories) >= 2:
             verdict = Verdict.SUSPICIOUS

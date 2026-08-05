@@ -5,7 +5,13 @@
   "$defs": {
     "inputSource": {
       "type": "string",
-      "enum": ["screen", "safari", "chrome", "paste", "audio_file", "microphone"]
+      "enum": [
+        "pasted_text",
+        "screen_ocr",
+        "manual_scan",
+        "browser_dom_reserved_for_future_use",
+        "audio_transcript_reserved_for_future_use"
+      ]
     },
     "inputMetadata": {
       "type": "object",
@@ -15,23 +21,38 @@
         "asr_confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
         "categories_from_gate": {"type": "array", "items": {"type": "string"}},
         "audio_start_seconds": {"type": ["number", "null"], "minimum": 0},
-        "audio_end_seconds": {"type": ["number", "null"], "minimum": 0}
+        "audio_end_seconds": {"type": ["number", "null"], "minimum": 0},
+        "is_low_confidence": {"type": "boolean"},
+        "gate_evidence": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        },
+        "source_specific": {
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        }
       }
     },
     "inputEvent": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "request_id", "source", "captured_at", "text", "language", "metadata"],
+      "required": ["schema_version", "request_id", "source", "captured_at", "text", "normalized_text", "language", "metadata"],
       "properties": {
         "schema_version": {"const": 1},
         "request_id": {"type": "string", "format": "uuid"},
         "source": {"$ref": "#/$defs/inputSource"},
         "captured_at": {"type": "string", "format": "date-time"},
         "application_bundle_id": {"type": ["string", "null"]},
+        "window_id": {"type": ["string", "null"]},
         "window_title": {"type": ["string", "null"]},
         "browser_tab_id": {"type": ["string", "null"]},
+        "display_id": {"type": ["string", "null"]},
         "url": {"type": ["string", "null"]},
         "text": {"type": "string", "minLength": 1},
+        "normalized_text": {"type": "string", "minLength": 1},
         "language": {"type": "string", "minLength": 1},
         "metadata": {"$ref": "#/$defs/inputMetadata"}
       }

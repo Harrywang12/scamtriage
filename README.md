@@ -7,8 +7,12 @@ Scam Triage is a privacy-first macOS application for reviewing suspicious text l
 The current implementation provides the native SwiftUI window and menu-bar interface, private
 Unix-socket IPC, deterministic fake inference, ScreenCaptureKit monitoring, changed-region
 detection, and local Apple Vision OCR. Only changed rectangles are cropped and recognized; OCR
-text and images remain in memory and OCR text is passed to the fake inference process as a screen
-event. Browser extensions and real model inference are not implemented yet.
+text and images remain in memory. Paste and OCR events pass through a unified Swift input broker
+that normalizes and hashes text, runs the auditable five-category heuristic gate, suppresses
+source-context duplicates, applies per-context Stage 2 cooldowns, and routes only escalated,
+adequate-confidence content to the deterministic fake inference process. Developer builds expose
+in-memory gate and routing diagnostics. Browser extensions, audio, localization, and real model
+inference are not implemented yet.
 
 The inference socket is created at:
 

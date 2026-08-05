@@ -15,11 +15,19 @@ def request_payload() -> dict[str, object]:
     return {
         "schema_version": 1,
         "request_id": str(uuid4()),
-        "source": "paste",
+        "source": "pasted_text",
         "captured_at": datetime.now(UTC).isoformat(),
         "text": "IRCC final notice: pay a fee within 24 hours.",
+        "normalized_text": "IRCC final notice: pay a fee within 24 hours.",
         "language": "auto",
-        "metadata": {},
+        "metadata": {
+            "categories_from_gate": ["money", "urgency", "authority"],
+            "gate_evidence": {
+                "money": ["pay"],
+                "urgency": ["final notice"],
+                "authority": ["IRCC"],
+            },
+        },
     }
 
 
@@ -42,7 +50,7 @@ def test_server_uses_ndjson_and_private_permissions() -> None:
                 response = json.loads(stream.readline())
 
         assert response["verdict"] == "SUSPICIOUS"
-        assert response["source"] == "paste"
+        assert response["source"] == "pasted_text"
         assert stat.S_IMODE(socket_path.parent.stat().st_mode) == 0o700
         assert stat.S_IMODE(socket_path.stat().st_mode) == 0o600
     finally:

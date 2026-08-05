@@ -23,21 +23,19 @@ enum AppStatus: String, CaseIterable, Sendable {
 }
 
 nonisolated enum InputSource: String, Codable, Sendable {
-    case screen
-    case safari
-    case chrome
-    case paste
-    case audioFile = "audio_file"
-    case microphone
+    case pastedText = "pasted_text"
+    case screenOCR = "screen_ocr"
+    case manualScan = "manual_scan"
+    case browserDOMReservedForFutureUse = "browser_dom_reserved_for_future_use"
+    case audioTranscriptReservedForFutureUse = "audio_transcript_reserved_for_future_use"
 
     var displayName: String {
         switch self {
-        case .screen: "Screen"
-        case .safari: "Safari"
-        case .chrome: "Chrome"
-        case .paste: "Pasted text"
-        case .audioFile: "Audio file"
-        case .microphone: "Microphone"
+        case .pastedText: "Pasted text"
+        case .screenOCR: "Screen OCR"
+        case .manualScan: "Manual scan"
+        case .browserDOMReservedForFutureUse: "Browser DOM (reserved)"
+        case .audioTranscriptReservedForFutureUse: "Audio transcript (reserved)"
         }
     }
 }
@@ -48,19 +46,28 @@ nonisolated struct InputMetadata: Codable, Equatable, Sendable {
     let categoriesFromGate: [String]
     let audioStartSeconds: Double?
     let audioEndSeconds: Double?
+    let isLowConfidence: Bool
+    let gateEvidence: [String: [String]]
+    let sourceSpecific: [String: String]
 
     init(
         ocrConfidence: Double? = nil,
         asrConfidence: Double? = nil,
         categoriesFromGate: [String] = [],
         audioStartSeconds: Double? = nil,
-        audioEndSeconds: Double? = nil
+        audioEndSeconds: Double? = nil,
+        isLowConfidence: Bool = false,
+        gateEvidence: [String: [String]] = [:],
+        sourceSpecific: [String: String] = [:]
     ) {
         self.ocrConfidence = ocrConfidence
         self.asrConfidence = asrConfidence
         self.categoriesFromGate = categoriesFromGate
         self.audioStartSeconds = audioStartSeconds
         self.audioEndSeconds = audioEndSeconds
+        self.isLowConfidence = isLowConfidence
+        self.gateEvidence = gateEvidence
+        self.sourceSpecific = sourceSpecific
     }
 
     enum CodingKeys: String, CodingKey {
@@ -69,6 +76,9 @@ nonisolated struct InputMetadata: Codable, Equatable, Sendable {
         case categoriesFromGate = "categories_from_gate"
         case audioStartSeconds = "audio_start_seconds"
         case audioEndSeconds = "audio_end_seconds"
+        case isLowConfidence = "is_low_confidence"
+        case gateEvidence = "gate_evidence"
+        case sourceSpecific = "source_specific"
     }
 }
 
@@ -78,10 +88,15 @@ nonisolated struct InputEvent: Codable, Equatable, Sendable {
     let source: InputSource
     let capturedAt: Date
     let applicationBundleID: String?
+    let windowID: String?
     let windowTitle: String?
     let browserTabID: String?
+    let displayID: String?
     let url: String?
+    /// Original in-memory content used for evidence and display.
     let text: String
+    /// Unicode-normalized, whitespace-collapsed content with original case preserved.
+    let normalizedText: String
     let language: String
     let metadata: InputMetadata
 
@@ -91,10 +106,13 @@ nonisolated struct InputEvent: Codable, Equatable, Sendable {
         source: InputSource,
         capturedAt: Date = Date(),
         applicationBundleID: String? = nil,
+        windowID: String? = nil,
         windowTitle: String? = nil,
         browserTabID: String? = nil,
+        displayID: String? = nil,
         url: String? = nil,
         text: String,
+        normalizedText: String? = nil,
         language: String = "auto",
         metadata: InputMetadata = InputMetadata()
     ) {
@@ -103,10 +121,13 @@ nonisolated struct InputEvent: Codable, Equatable, Sendable {
         self.source = source
         self.capturedAt = capturedAt
         self.applicationBundleID = applicationBundleID
+        self.windowID = windowID
         self.windowTitle = windowTitle
         self.browserTabID = browserTabID
+        self.displayID = displayID
         self.url = url
         self.text = text
+        self.normalizedText = normalizedText ?? TextNormalizer.normalize(text)
         self.language = language
         self.metadata = metadata
     }
@@ -117,12 +138,64 @@ nonisolated struct InputEvent: Codable, Equatable, Sendable {
         case source
         case capturedAt = "captured_at"
         case applicationBundleID = "application_bundle_id"
+        case windowID = "window_id"
         case windowTitle = "window_title"
         case browserTabID = "browser_tab_id"
+        case displayID = "display_id"
         case url
         case text
+        case normalizedText = "normalized_text"
         case language
         case metadata
+    }
+
+    func normalizedForBroker() -> InputEvent {
+        InputEvent(
+            schemaVersion: schemaVersion,
+            requestID: requestID,
+            source: source,
+            capturedAt: capturedAt,
+            applicationBundleID: applicationBundleID,
+            windowID: windowID,
+            windowTitle: windowTitle,
+            browserTabID: browserTabID,
+            displayID: displayID,
+            url: url,
+            text: text,
+            normalizedText: TextNormalizer.normalize(text),
+            language: language,
+            metadata: metadata
+        )
+    }
+
+    func withGateResult(_ gateResult: GateResult, lowConfidence: Bool) -> InputEvent {
+        InputEvent(
+            schemaVersion: schemaVersion,
+            requestID: requestID,
+            source: source,
+            capturedAt: capturedAt,
+            applicationBundleID: applicationBundleID,
+            windowID: windowID,
+            windowTitle: windowTitle,
+            browserTabID: browserTabID,
+            displayID: displayID,
+            url: url,
+            text: text,
+            normalizedText: normalizedText,
+            language: language,
+            metadata: InputMetadata(
+                ocrConfidence: metadata.ocrConfidence,
+                asrConfidence: metadata.asrConfidence,
+                categoriesFromGate: gateResult.firedCategories.map(\.rawValue),
+                audioStartSeconds: metadata.audioStartSeconds,
+                audioEndSeconds: metadata.audioEndSeconds,
+                isLowConfidence: lowConfidence,
+                gateEvidence: gateResult.categoryEvidence.reduce(into: [:]) { result, item in
+                    result[item.key.rawValue] = item.value.map(\.quote)
+                },
+                sourceSpecific: metadata.sourceSpecific
+            )
+        )
     }
 }
 

@@ -28,6 +28,10 @@ struct ContentView: View {
                     }
 
                     #if DEBUG
+                    if let diagnostics = model.latestDiagnostics {
+                        DeveloperDiagnosticsView(diagnostics: diagnostics)
+                    }
+
                     if UserDefaults.standard.bool(forKey: "showChangedRegions"),
                        let report = model.latestChangeReport {
                         ChangedRegionOverlay(report: report)
@@ -128,7 +132,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Check pasted text")
                         .font(.title3.weight(.semibold))
-                    Text("Text is sent only to the local inference process.")
+                    Text("Text is analyzed only on this Mac.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

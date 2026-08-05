@@ -21,7 +21,7 @@ final class ScamTriageTests: XCTestCase {
     func testInputEventUsesSnakeCaseProtocolKeys() throws {
         let event = InputEvent(
             requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-            source: .paste,
+            source: .pastedText,
             capturedAt: Date(timeIntervalSince1970: 0),
             text: "Test message"
         )
@@ -33,9 +33,40 @@ final class ScamTriageTests: XCTestCase {
 
         XCTAssertEqual(object["schema_version"] as? Int, 1)
         XCTAssertEqual(object["request_id"] as? String, event.requestID.uuidString)
-        XCTAssertEqual(object["source"] as? String, "paste")
+        XCTAssertEqual(object["source"] as? String, "pasted_text")
         XCTAssertEqual(object["text"] as? String, "Test message")
+        XCTAssertEqual(object["normalized_text"] as? String, "Test message")
         XCTAssertNotNil(object["captured_at"])
+    }
+
+    func testInputEventRoundTripPreservesUnifiedSourceContextAndMetadata() throws {
+        let event = InputEvent(
+            requestID: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+            source: .manualScan,
+            capturedAt: Date(timeIntervalSince1970: 123),
+            applicationBundleID: "com.apple.mail",
+            windowID: "42",
+            windowTitle: "Inbox",
+            browserTabID: "tab-7",
+            displayID: "1",
+            url: "https://example.ca/a?b=1",
+            text: "  Pay\tCA$25.00 now  ",
+            language: "en",
+            metadata: InputMetadata(
+                ocrConfidence: 0.91,
+                sourceSpecific: ["selection": "manual-region"]
+            )
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let decoded = try decoder.decode(InputEvent.self, from: encoder.encode(event))
+
+        XCTAssertEqual(decoded, event)
+        XCTAssertEqual(decoded.normalizedText, "Pay CA$25.00 now")
+        XCTAssertEqual(decoded.metadata.sourceSpecific["selection"], "manual-region")
     }
 
     func testResultDecodesPythonProtocolShape() throws {
@@ -47,7 +78,7 @@ final class ScamTriageTests: XCTestCase {
           "next_step": "Call an official number.",
           "language": "en",
           "confidence": 0.79,
-          "source": "paste",
+          "source": "pasted_text",
           "gate_categories": ["authority", "urgency"]
         }
         """
@@ -56,7 +87,7 @@ final class ScamTriageTests: XCTestCase {
 
         XCTAssertEqual(result.verdict, .suspicious)
         XCTAssertEqual(result.redFlags.first?.quote, "CRA")
-        XCTAssertEqual(result.source, .paste)
+        XCTAssertEqual(result.source, .pastedText)
     }
 
     func testWatchingRequiresPermissionAndCanPauseAndStop() async {
@@ -155,7 +186,7 @@ final class ScamTriageTests: XCTestCase {
             nextStep: "Call an official number.",
             language: "en",
             confidence: 0.79,
-            source: .paste,
+            source: .pastedText,
             gateCategories: ["authority", "urgency"]
         )
         let model = AppModel(
@@ -201,7 +232,10 @@ final class ScamTriageTests: XCTestCase {
                 OCRFrame(
                     sourceName: "Mail",
                     image: try makeOnePixelImage(),
-                    changedRectangles: [CGRect(x: 0, y: 0, width: 1, height: 1)]
+                    changedRectangles: [CGRect(x: 0, y: 0, width: 1, height: 1)],
+                    applicationBundleID: "com.apple.mail",
+                    windowID: "42",
+                    windowTitle: "Mail"
                 )
             )
         )
@@ -211,9 +245,11 @@ final class ScamTriageTests: XCTestCase {
         }
         let events = await client.events()
         let event = try XCTUnwrap(events.first)
-        XCTAssertEqual(event.source, .screen)
+        XCTAssertEqual(event.source, .screenOCR)
         XCTAssertEqual(event.text, ocrResult.recognizedText)
         XCTAssertEqual(event.windowTitle, "Mail")
+        XCTAssertEqual(event.applicationBundleID, "com.apple.mail")
+        XCTAssertEqual(event.windowID, "42")
         XCTAssertEqual(event.metadata.ocrConfidence, 0.91)
         XCTAssertEqual(model.status, .warning)
     }
@@ -262,10 +298,91 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertTrue(UnixSocketClient.isServerReachable(at: socketURL))
         let result = try XCTUnwrap(model.result)
         XCTAssertEqual(result.verdict, .suspicious)
-        XCTAssertEqual(result.source, .paste)
+        XCTAssertEqual(result.source, .pastedText)
         XCTAssertTrue(result.redFlags.allSatisfy {
             "CRA final notice: pay a fee immediately.".contains($0.quote)
         })
+    }
+
+    func testScreenOCRFlowsThroughBrokerGateAndFakeBackendToStructuredAppResult() async throws {
+        let repositoryRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let inferenceRoot = repositoryRoot.appending(path: "inference")
+        let pythonURL = inferenceRoot.appending(path: ".venv/bin/python")
+        guard FileManager.default.isExecutableFile(atPath: pythonURL.path) else {
+            throw XCTSkip("Python 3.11 virtual environment is not available")
+        }
+
+        let directory = URL(fileURLWithPath: "/private/tmp")
+            .appending(path: "scam-triage-ocr-integration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let socketURL = directory.appending(path: "inference.sock")
+        let sidecar = LocalInferenceSidecar(
+            socketURL: socketURL,
+            pythonURL: pythonURL,
+            inferenceRoot: inferenceRoot
+        )
+        defer {
+            sidecar.stop()
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let coordinator = StubCaptureCoordinator()
+        let text = "IRCC final notice: pay CA$700 within 24 hours."
+        let ocr = VisionOCRResult(
+            recognizedText: text,
+            lines: [
+                OCRLine(
+                    text: text,
+                    boundingBox: CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.1),
+                    confidence: 0.94
+                ),
+            ],
+            confidence: 0.94,
+            language: "en",
+            isUncertain: false
+        )
+        let model = AppModel(
+            client: UnixSocketClient(socketURL: socketURL),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: coordinator,
+            ocrService: StubOCRService(result: ocr),
+            inferenceSidecar: sidecar
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+
+        coordinator.send(
+            .ocrRequested(
+                OCRFrame(
+                    sourceName: "Mail",
+                    image: try makeOnePixelImage(),
+                    changedRectangles: [CGRect(x: 0, y: 0, width: 1, height: 1)],
+                    applicationBundleID: "com.apple.mail",
+                    windowID: "84",
+                    windowTitle: "Inbox"
+                )
+            )
+        )
+
+        for _ in 0..<500 where model.result == nil && model.errorMessage == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let result = try XCTUnwrap(model.result)
+        XCTAssertEqual(model.latestBrokerRoute, .analyzed)
+        XCTAssertEqual(result.verdict, .suspicious)
+        XCTAssertEqual(result.source, .screenOCR)
+        XCTAssertEqual(Set(result.gateCategories), ["money", "urgency", "authority"])
+        XCTAssertTrue(result.redFlags.allSatisfy { text.contains($0.quote) })
+        XCTAssertEqual(model.status, .warning)
     }
 }
 
@@ -383,7 +500,7 @@ private extension ScamAnalysisResult {
         nextStep: "Verify unexpected requests independently.",
         language: "en",
         confidence: 0.55,
-        source: .paste,
+        source: .pastedText,
         gateCategories: []
     )
 
@@ -394,7 +511,7 @@ private extension ScamAnalysisResult {
         nextStep: "Call an official number.",
         language: "en",
         confidence: 0.79,
-        source: .paste,
+        source: .pastedText,
         gateCategories: ["authority", "urgency"]
     )
 }

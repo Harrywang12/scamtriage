@@ -59,6 +59,28 @@ nonisolated struct OCRFrame: @unchecked Sendable {
     let image: CGImage
     /// Source-image pixels with a top-left origin.
     let changedRectangles: [CGRect]
+    let applicationBundleID: String?
+    let windowID: String?
+    let windowTitle: String?
+    let displayID: String?
+
+    init(
+        sourceName: String,
+        image: CGImage,
+        changedRectangles: [CGRect],
+        applicationBundleID: String? = nil,
+        windowID: String? = nil,
+        windowTitle: String? = nil,
+        displayID: String? = nil
+    ) {
+        self.sourceName = sourceName
+        self.image = image
+        self.changedRectangles = changedRectangles
+        self.applicationBundleID = applicationBundleID
+        self.windowID = windowID
+        self.windowTitle = windowTitle
+        self.displayID = displayID
+    }
 }
 
 enum CaptureCoordinatorEvent: Sendable {

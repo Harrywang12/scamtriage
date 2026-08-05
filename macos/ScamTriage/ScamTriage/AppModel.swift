@@ -11,18 +11,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var availableDisplays: [CaptureDisplayOption] = []
     @Published private(set) var latestChangeReport: ChangedRegionReport?
+    @Published private(set) var latestBrokerRoute: InputBrokerRoute?
+    @Published private(set) var latestDiagnostics: BrokerDiagnostics?
     @Published var pasteText = ""
     @Published var showsPermissionScreen = false
     @Published var showsCaptureSelection = false
     @Published var captureMode: CaptureMode = .applications
     @Published var selectedDisplayIDs: Set<CGDirectDisplayID> = []
 
-    private let client: any AnalysisClient
+    private let inputBroker: any InputBrokering
     private let permission: any ScreenRecordingPermissionProviding
     private let captureCoordinator: any ScreenCaptureCoordinating
     private let ocrService: any OCRServicing
-    private let inferenceSidecar: LocalInferenceSidecar?
-    private var inferenceStartupTask: Task<Void, Error>?
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
 
@@ -58,13 +58,20 @@ final class AppModel: ObservableObject {
         permission: any ScreenRecordingPermissionProviding,
         captureCoordinator: any ScreenCaptureCoordinating,
         ocrService: any OCRServicing = VisionOCRService(),
-        inferenceSidecar: LocalInferenceSidecar? = nil
+        inferenceSidecar: LocalInferenceSidecar? = nil,
+        inputBroker: (any InputBrokering)? = nil
     ) {
-        self.client = client
         self.permission = permission
         self.captureCoordinator = captureCoordinator
         self.ocrService = ocrService
-        self.inferenceSidecar = inferenceSidecar
+        self.inputBroker = inputBroker ?? InputBroker(
+            stage2Client: client,
+            prepareStage2: {
+                if let inferenceSidecar {
+                    try await inferenceSidecar.start()
+                }
+            }
+        )
         captureCoordinator.eventHandler = { [weak self] event in
             self?.handleCaptureEvent(event)
         }
@@ -152,7 +159,10 @@ final class AppModel: ObservableObject {
         showsPermissionScreen = false
         showsCaptureSelection = false
         latestChangeReport = nil
+        latestBrokerRoute = nil
+        latestDiagnostics = nil
         await captureCoordinator.stop()
+        await inputBroker.clearTransientState()
     }
 
     func loadAvailableDisplays() async {
@@ -194,16 +204,11 @@ final class AppModel: ObservableObject {
         result = nil
 
         let language = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
-        let event = InputEvent(source: .paste, text: text, language: language)
+        let event = InputEvent(source: .pastedText, text: text, language: language)
 
         do {
-            try await waitForInferenceStartup()
-            let analysis = try await client.analyze(event)
-            guard analysis.isValid(for: event) else {
-                throw IPCError.invalidResponse(ValidationError.invalidResult)
-            }
-            result = analysis
-            updateStatus(for: analysis)
+            let outcome = try await inputBroker.submit(event)
+            try handleBrokerOutcome(outcome)
         } catch {
             status = .error
             errorMessage = error.localizedDescription
@@ -286,21 +291,25 @@ final class AppModel: ObservableObject {
 
             let outputLanguage = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
             let event = InputEvent(
-                source: .screen,
-                windowTitle: frame.sourceName,
+                source: .screenOCR,
+                applicationBundleID: frame.applicationBundleID,
+                windowID: frame.windowID,
+                windowTitle: frame.windowTitle,
+                displayID: frame.displayID,
                 text: ocr.recognizedText,
                 language: outputLanguage,
-                metadata: InputMetadata(ocrConfidence: ocr.confidence)
+                metadata: InputMetadata(
+                    ocrConfidence: ocr.confidence,
+                    sourceSpecific: [
+                        "capture_source_name": frame.sourceName,
+                        "changed_rectangle_count": String(frame.changedRectangles.count),
+                        "ocr_language": ocr.language ?? "unknown",
+                    ]
+                )
             )
-            try await waitForInferenceStartup()
-            let analysis = try await client.analyze(event)
+            let outcome = try await inputBroker.submit(event)
             guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
-            guard analysis.isValid(for: event) else {
-                throw IPCError.invalidResponse(ValidationError.invalidResult)
-            }
-            result = analysis
-            errorMessage = nil
-            updateStatus(for: analysis)
+            try handleBrokerOutcome(outcome)
         } catch is CancellationError {
             return
         } catch {
@@ -320,14 +329,21 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func waitForInferenceStartup() async throws {
-        guard let inferenceSidecar else { return }
-        if inferenceStartupTask == nil {
-            inferenceStartupTask = Task {
-                try await inferenceSidecar.start()
+    private func handleBrokerOutcome(_ outcome: InputBrokerOutcome) throws {
+        latestBrokerRoute = outcome.route
+        latestDiagnostics = outcome.diagnostics
+        errorMessage = nil
+        if let analysis = outcome.analysisResult {
+            guard analysis.isValid(for: outcome.event) else {
+                throw IPCError.invalidResponse(ValidationError.invalidResult)
             }
+            result = analysis
+            updateStatus(for: analysis)
+        } else if monitoringSessionActive {
+            status = capturePaused ? .paused : .watching
+        } else {
+            status = .stopped
         }
-        try await inferenceStartupTask?.value
     }
 
     private func cancelOCR() {
