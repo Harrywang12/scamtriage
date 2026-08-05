@@ -36,13 +36,23 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             return
         }
 
-        var configuration = SCContentSharingPickerConfiguration()
-        configuration.allowedPickerModes = pickerModes(for: mode)
-        configuration.excludedBundleIDs = Bundle.main.bundleIdentifier.map { [$0] } ?? []
-        configuration.excludedWindowIDs = NSApp.windows.map(\.windowNumber)
-        configuration.allowsChangingSelectedContent = false
+        let configuration = Self.pickerConfiguration(
+            for: mode,
+            bundleIdentifier: Bundle.main.bundleIdentifier
+        )
         picker.defaultConfiguration = configuration
         picker.present(using: contentStyle(for: mode))
+    }
+
+    static func pickerConfiguration(
+        for mode: CaptureMode,
+        bundleIdentifier: String?
+    ) -> SCContentSharingPickerConfiguration {
+        var configuration = SCContentSharingPickerConfiguration()
+        configuration.allowedPickerModes = pickerModes(for: mode)
+        configuration.excludedBundleIDs = bundleIdentifier.map { [$0] } ?? []
+        configuration.allowsChangingSelectedContent = false
+        return configuration
     }
 
     func availableDisplays() async throws -> [CaptureDisplayOption] {
@@ -195,7 +205,7 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             || filter.includedWindows.contains { $0.owningApplication?.processID == getpid() }
     }
 
-    private func pickerModes(for mode: CaptureMode) -> SCContentSharingPickerMode {
+    private static func pickerModes(for mode: CaptureMode) -> SCContentSharingPickerMode {
         switch mode {
         case .applications: [.singleApplication, .multipleApplications]
         case .windows: [.singleWindow, .multipleWindows]

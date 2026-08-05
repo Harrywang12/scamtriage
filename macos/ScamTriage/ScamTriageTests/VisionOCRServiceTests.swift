@@ -137,7 +137,6 @@ private struct OCRFixture {
         self.language = language
         let size = NSSize(width: 1_000, height: 220)
         let selectedWidth: CGFloat = excludedText == nil ? size.width : 520
-        selectedRectangle = CGRect(x: 0, y: 0, width: selectedWidth, height: size.height)
 
         let fixtureImage = NSImage(size: size)
         fixtureImage.lockFocus()
@@ -153,10 +152,17 @@ private struct OCRFixture {
         }
         fixtureImage.unlockFocus()
 
-        image = fixtureImage.cgImage(
+        let fixtureCGImage = fixtureImage.cgImage(
             forProposedRect: nil,
             context: nil,
             hints: [.interpolation: NSImageInterpolation.high]
         )!
+        image = fixtureCGImage
+        selectedRectangle = CGRect(
+            x: 0,
+            y: 0,
+            width: selectedWidth * CGFloat(fixtureCGImage.width) / size.width,
+            height: CGFloat(fixtureCGImage.height)
+        )
     }
 }

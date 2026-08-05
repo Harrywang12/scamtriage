@@ -25,6 +25,7 @@ final class ScamTriageUITests: XCTestCase {
     @MainActor
     func testMainWindowContainsPhaseOneControls() throws {
         let app = XCUIApplication()
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
 
         XCTAssertTrue(app.buttons["startWatchingButton"].waitForExistence(timeout: 3))
