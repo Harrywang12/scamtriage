@@ -10,9 +10,17 @@ import { analyzeWithNativeApp, requestOpenApp } from "./native-messaging";
 const PAUSED_ORIGINS_KEY = "pausedOrigins";
 const duplicateStates = new DuplicateStateTracker<string>();
 
-function frameIdentity(sender: chrome.runtime.MessageSender): string | undefined {
-  if (sender.tab?.id === undefined) return undefined;
-  return `${sender.tab.id}:${sender.frameId ?? 0}`;
+interface BrowserFrameContext {
+  identity: string;
+  tabID: string;
+  windowID: string;
+}
+
+function frameContext(sender: chrome.runtime.MessageSender): BrowserFrameContext | undefined {
+  if (sender.tab?.id === undefined || sender.tab.windowId === undefined) return undefined;
+  const tabID = `${sender.tab.id}:${sender.frameId ?? 0}`;
+  const windowID = String(sender.tab.windowId);
+  return { identity: `${windowID}:${tabID}`, tabID, windowID };
 }
 
 async function pausedOrigins(): Promise<Set<string>> {
@@ -41,9 +49,9 @@ async function handleMessage(
   sender: chrome.runtime.MessageSender,
 ): Promise<unknown> {
   if (message.type === "PAGE_STATE") {
-    const identity = frameIdentity(sender);
+    const context = frameContext(sender);
     const validSource = message.state.source === BROWSER_SOURCE;
-    if (!identity || !validSource || !message.state.normalizedContentHash) {
+    if (!context || !validSource || !message.state.normalizedContentHash) {
       return {
         accepted: false,
         duplicate: false,
@@ -52,7 +60,10 @@ async function handleMessage(
     }
 
     // Only the hash is retained in memory. Captured page content is neither persisted nor logged.
-    const duplicate = duplicateStates.isDuplicate(identity, message.state.normalizedContentHash);
+    const duplicate = duplicateStates.isDuplicate(
+      context.identity,
+      message.state.normalizedContentHash,
+    );
     if (duplicate) {
       return {
         accepted: false,
@@ -61,9 +72,9 @@ async function handleMessage(
       } satisfies PageStateAcknowledgement;
     }
 
-    const native = await analyzeWithNativeApp(message.state, identity);
+    const native = await analyzeWithNativeApp(message.state, context.tabID, context.windowID);
     if (native.connectionState !== "connected" || !native.accepted) {
-      duplicateStates.clear(identity);
+      duplicateStates.clear(context.identity);
     }
     return {
       accepted: native.accepted,
@@ -103,6 +114,6 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
   void sendToTab(tabId, { type: "SCAN_PAGE", trigger: "active_tab" });
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
-  duplicateStates.clear(`${tabId}:0`);
+chrome.tabs.onRemoved.addListener((tabId, { windowId }) => {
+  duplicateStates.clear(`${windowId}:${tabId}:0`);
 });

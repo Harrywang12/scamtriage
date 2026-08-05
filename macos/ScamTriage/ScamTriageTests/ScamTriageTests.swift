@@ -54,6 +54,8 @@ final class ScamTriageTests: XCTestCase {
             language: "en",
             metadata: InputMetadata(
                 ocrConfidence: 0.91,
+                browserContentKind: .extensionRestrictedPage,
+                browserExtensionConnection: .disconnected,
                 sourceSpecific: ["selection": "manual-region"]
             )
         )
@@ -66,6 +68,8 @@ final class ScamTriageTests: XCTestCase {
 
         XCTAssertEqual(decoded, event)
         XCTAssertEqual(decoded.normalizedText, "Pay CA$25.00 now")
+        XCTAssertEqual(decoded.metadata.browserContentKind, .extensionRestrictedPage)
+        XCTAssertEqual(decoded.metadata.browserExtensionConnection, .disconnected)
         XCTAssertEqual(decoded.metadata.sourceSpecific["selection"], "manual-region")
     }
 

@@ -247,6 +247,7 @@ final class AppModel: ObservableObject {
             type: .analyzePage,
             requestId: request.requestId,
             browser: request.browser,
+            windowId: request.windowId,
             tabId: request.tabId,
             state: request.pageState
         )
@@ -284,12 +285,15 @@ final class AppModel: ObservableObject {
             source: .browserDOMReservedForFutureUse,
             capturedAt: capturedAt,
             applicationBundleID: request.browser.applicationBundleIdentifier,
+            windowID: request.windowId,
             windowTitle: page.title,
             browserTabID: request.tabId,
             url: page.url,
             text: page.analysisText,
             language: outputLanguage,
             metadata: InputMetadata(
+                browserContentKind: .visiblePage,
+                browserExtensionConnection: .connected,
                 sourceSpecific: [
                     "browser": request.browser.rawValue,
                     "dom_visible_text_hash": TextNormalizer.normalizedHash(page.visibleText),

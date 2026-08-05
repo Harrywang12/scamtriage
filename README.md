@@ -8,12 +8,14 @@ The current implementation provides the native SwiftUI window and menu-bar inter
 Unix-socket IPC, deterministic fake inference, ScreenCaptureKit monitoring, changed-region
 detection, local Apple Vision OCR, shared Manifest V3 browser extraction, Safari native messaging,
 and Chrome/Chromium native messaging. Only changed rectangles are cropped and recognized; OCR
-text and images remain in memory. Paste and OCR events pass through a unified Swift input broker
-that normalizes and hashes text, runs the auditable five-category heuristic gate, suppresses
-source-context duplicates, applies per-context Stage 2 cooldowns, and routes only escalated,
-adequate-confidence content to the deterministic fake inference process. Developer builds expose
-in-memory gate and routing diagnostics. Audio, localization, and real model inference are not
-implemented yet.
+text and images remain in memory. Browser DOM, accessibility, Vision OCR, manual scan, and paste
+representations use one Swift `InputEvent` and a 30-second coordinator that normalizes before
+hashing, preserves application/window/tab isolation, merges matching URL metadata, and applies
+DOM > accessibility > OCR > paste priority. OCR remains available for browser PDFs, dialogs,
+images, restricted pages, and disconnected extensions. The broker then runs the auditable
+five-category heuristic gate, applies per-context Stage 2 cooldowns, and routes only escalated,
+adequate-confidence content to deterministic fake inference. Developer builds expose in-memory
+gate and routing diagnostics. Audio, localization, and real model inference are not implemented.
 
 The inference socket is created at:
 

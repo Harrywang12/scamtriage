@@ -24,6 +24,7 @@ enum AppStatus: String, CaseIterable, Sendable {
 
 nonisolated enum InputSource: String, Codable, Sendable {
     case pastedText = "pasted_text"
+    case accessibilityText = "accessibility_text"
     case screenOCR = "screen_ocr"
     case manualScan = "manual_scan"
     case browserDOMReservedForFutureUse = "browser_dom_reserved_for_future_use"
@@ -32,12 +33,26 @@ nonisolated enum InputSource: String, Codable, Sendable {
     var displayName: String {
         switch self {
         case .pastedText: "Pasted text"
+        case .accessibilityText: "Accessibility text"
         case .screenOCR: "Screen OCR"
         case .manualScan: "Manual scan"
-        case .browserDOMReservedForFutureUse: "Safari DOM"
+        case .browserDOMReservedForFutureUse: "Browser DOM"
         case .audioTranscriptReservedForFutureUse: "Audio transcript (reserved)"
         }
     }
+}
+
+nonisolated enum BrowserContentKind: String, Codable, Equatable, Sendable {
+    case visiblePage = "visible_page"
+    case pdf
+    case permissionDialog = "permission_dialog"
+    case image
+    case extensionRestrictedPage = "extension_restricted_page"
+}
+
+nonisolated enum BrowserExtensionConnection: String, Codable, Equatable, Sendable {
+    case connected
+    case disconnected
 }
 
 nonisolated struct InputMetadata: Codable, Equatable, Sendable {
@@ -48,6 +63,8 @@ nonisolated struct InputMetadata: Codable, Equatable, Sendable {
     let audioEndSeconds: Double?
     let isLowConfidence: Bool
     let gateEvidence: [String: [String]]
+    let browserContentKind: BrowserContentKind?
+    let browserExtensionConnection: BrowserExtensionConnection?
     let sourceSpecific: [String: String]
 
     init(
@@ -58,6 +75,8 @@ nonisolated struct InputMetadata: Codable, Equatable, Sendable {
         audioEndSeconds: Double? = nil,
         isLowConfidence: Bool = false,
         gateEvidence: [String: [String]] = [:],
+        browserContentKind: BrowserContentKind? = nil,
+        browserExtensionConnection: BrowserExtensionConnection? = nil,
         sourceSpecific: [String: String] = [:]
     ) {
         self.ocrConfidence = ocrConfidence
@@ -67,6 +86,8 @@ nonisolated struct InputMetadata: Codable, Equatable, Sendable {
         self.audioEndSeconds = audioEndSeconds
         self.isLowConfidence = isLowConfidence
         self.gateEvidence = gateEvidence
+        self.browserContentKind = browserContentKind
+        self.browserExtensionConnection = browserExtensionConnection
         self.sourceSpecific = sourceSpecific
     }
 
@@ -78,6 +99,8 @@ nonisolated struct InputMetadata: Codable, Equatable, Sendable {
         case audioEndSeconds = "audio_end_seconds"
         case isLowConfidence = "is_low_confidence"
         case gateEvidence = "gate_evidence"
+        case browserContentKind = "browser_content_kind"
+        case browserExtensionConnection = "browser_extension_connection"
         case sourceSpecific = "source_specific"
     }
 }
@@ -193,8 +216,30 @@ nonisolated struct InputEvent: Codable, Equatable, Sendable {
                 gateEvidence: gateResult.categoryEvidence.reduce(into: [:]) { result, item in
                     result[item.key.rawValue] = item.value.map(\.quote)
                 },
+                browserContentKind: metadata.browserContentKind,
+                browserExtensionConnection: metadata.browserExtensionConnection,
                 sourceSpecific: metadata.sourceSpecific
             )
+        )
+    }
+
+    func withURL(_ mergedURL: String?) -> InputEvent {
+        guard url == nil, let mergedURL else { return self }
+        return InputEvent(
+            schemaVersion: schemaVersion,
+            requestID: requestID,
+            source: source,
+            capturedAt: capturedAt,
+            applicationBundleID: applicationBundleID,
+            windowID: windowID,
+            windowTitle: windowTitle,
+            browserTabID: browserTabID,
+            displayID: displayID,
+            url: mergedURL,
+            text: text,
+            normalizedText: normalizedText,
+            language: language,
+            metadata: metadata
         )
     }
 }

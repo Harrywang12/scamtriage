@@ -38,6 +38,7 @@ final class SafariIntegrationTests: XCTestCase {
             type: valid.type,
             requestId: valid.requestId,
             browser: valid.browser,
+            windowId: valid.windowId,
             tabId: valid.tabId,
             state: pageState(source: "screen_ocr")
         )
@@ -50,6 +51,7 @@ final class SafariIntegrationTests: XCTestCase {
             type: valid.type,
             requestId: valid.requestId,
             browser: valid.browser,
+            windowId: valid.windowId,
             tabId: valid.tabId,
             state: pageState(visibleText: String(repeating: "x", count: 50_001))
         )
@@ -72,6 +74,7 @@ final class SafariIntegrationTests: XCTestCase {
             schemaVersion: envelope.schemaVersion,
             requestId: envelope.requestId,
             browser: envelope.browser,
+            windowId: envelope.windowId!,
             tabId: envelope.tabId!,
             pageState: envelope.state!
         )
@@ -87,8 +90,11 @@ final class SafariIntegrationTests: XCTestCase {
         let event = try XCTUnwrap(recordedEvent)
         XCTAssertEqual(event.source, .browserDOMReservedForFutureUse)
         XCTAssertEqual(event.applicationBundleID, "com.apple.Safari")
+        XCTAssertEqual(event.windowID, "9")
         XCTAssertEqual(event.browserTabID, "42:0")
         XCTAssertEqual(event.url, "https://fixture.example.test/message")
+        XCTAssertEqual(event.metadata.browserContentKind, .visiblePage)
+        XCTAssertEqual(event.metadata.browserExtensionConnection, .connected)
     }
 
     func testChromeEventPreservesChromeApplicationIdentity() async throws {
@@ -105,6 +111,7 @@ final class SafariIntegrationTests: XCTestCase {
                 schemaVersion: envelope.schemaVersion,
                 requestId: envelope.requestId,
                 browser: envelope.browser,
+                windowId: envelope.windowId!,
                 tabId: envelope.tabId!,
                 pageState: envelope.state!
             )
@@ -125,6 +132,7 @@ final class SafariIntegrationTests: XCTestCase {
             type: .analyzePage,
             requestId: "00000000-0000-0000-0000-000000000006",
             browser: browser,
+            windowId: "9",
             tabId: "42:0",
             state: pageState()
         )

@@ -220,7 +220,9 @@ public struct NativeMessagingHost {
                 errorCode: "invalid_browser"
             )
         }
-        guard let tabID = request.tabId, let state = request.state else {
+        guard let windowID = request.windowId,
+              let tabID = request.tabId,
+              let state = request.state else {
             return .failure(
                 .invalidMessage,
                 requestId: request.requestId,
@@ -233,6 +235,7 @@ public struct NativeMessagingHost {
                 schemaVersion: safariBridgeSchemaVersion,
                 requestId: request.requestId,
                 browser: request.browser,
+                windowId: windowID,
                 tabId: tabID,
                 pageState: state
             )

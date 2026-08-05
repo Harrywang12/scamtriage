@@ -30,10 +30,11 @@ const pageState: BrowserPageState = {
 
 describe("shared browser native messaging", () => {
   it("creates a versioned page request with tab identity", () => {
-    const request = createNativeAnalyzeRequest(pageState, "14:0", "chromium");
+    const request = createNativeAnalyzeRequest(pageState, "14:0", "3", "chromium");
 
     expect(request.type).toBe("analyze_page");
     expect(request.browser).toBe("chromium");
+    expect(request.windowId).toBe("3");
     expect(request.tabId).toBe("14:0");
     expect(request.state).toBe(pageState);
     expect(request.requestId).toMatch(/^[0-9a-f-]{36}$/iu);
@@ -59,7 +60,9 @@ describe("shared browser native messaging", () => {
       },
     });
 
-    const response = await analyzeWithNativeApp(pageState, "14:0", { sendNativeMessage });
+    const response = await analyzeWithNativeApp(pageState, "14:0", "3", {
+      sendNativeMessage,
+    });
 
     expect(response.connectionState).toBe("connected");
     expect(response.analysisResult?.verdict).toBe("SUSPICIOUS");
@@ -68,7 +71,7 @@ describe("shared browser native messaging", () => {
   });
 
   it("reports the containing app as not running when native messaging fails", async () => {
-    const response = await analyzeWithNativeApp(pageState, "14:0", {
+    const response = await analyzeWithNativeApp(pageState, "14:0", "3", {
       sendNativeMessage: vi.fn().mockRejectedValue(new Error("No native handler")),
     });
 

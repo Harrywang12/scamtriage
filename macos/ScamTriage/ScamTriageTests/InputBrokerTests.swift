@@ -9,6 +9,7 @@ final class InputBrokerTests: XCTestCase {
         XCTAssertEqual(
             Set([
                 InputSource.pastedText.rawValue,
+                InputSource.accessibilityText.rawValue,
                 InputSource.screenOCR.rawValue,
                 InputSource.manualScan.rawValue,
                 InputSource.browserDOMReservedForFutureUse.rawValue,
@@ -16,6 +17,7 @@ final class InputBrokerTests: XCTestCase {
             ]),
             Set([
                 "pasted_text",
+                "accessibility_text",
                 "screen_ocr",
                 "manual_scan",
                 "browser_dom_reserved_for_future_use",
@@ -227,24 +229,29 @@ final class InputBrokerTests: XCTestCase {
     func testSafariDOMSuppressesMatchingOCRFromSameSafariWindow() async throws {
         let client = RecordingStage2Client()
         let broker = InputBroker(stage2Client: client)
-        let text = "IRCC final notice: pay CA$975 within 24 hours."
+        let domText = "IRCC final notice:\nPay CA$975 within 24 hours."
+        let ocrText = "  ircc FINAL notice: Pay CA$975   within 24 hours.  "
         let now = Date(timeIntervalSince1970: 4_000)
         let dom = InputEvent(
             source: .browserDOMReservedForFutureUse,
             applicationBundleID: "com.apple.Safari",
+            windowID: "window-12",
             windowTitle: "Immigration notice",
             browserTabID: "12:0",
             url: "https://notice.example.test",
-            text: text,
+            text: domText,
             metadata: InputMetadata(
-                sourceSpecific: ["dom_visible_text_hash": TextNormalizer.normalizedHash(text)]
+                browserContentKind: .visiblePage,
+                browserExtensionConnection: .connected,
+                sourceSpecific: ["dom_visible_text_hash": TextNormalizer.normalizedHash(domText)]
             )
         )
         let ocr = InputEvent(
             source: .screenOCR,
             applicationBundleID: "com.apple.Safari",
+            windowID: "screen-capture-window-904",
             windowTitle: "Immigration notice",
-            text: text,
+            text: ocrText,
             metadata: InputMetadata(ocrConfidence: 0.95)
         )
 
@@ -253,9 +260,315 @@ final class InputBrokerTests: XCTestCase {
 
         XCTAssertEqual(domOutcome.route, .analyzed)
         XCTAssertEqual(ocrOutcome.route, .lowerPrioritySuppressed)
+        XCTAssertEqual(ocrOutcome.event.url, "https://notice.example.test")
         XCTAssertTrue(ocrOutcome.diagnostics.suppressedAsDuplicate)
         let callCount = await client.callCount()
         XCTAssertEqual(callCount, 1)
+    }
+
+    func testDifferentSafariTabsAreNeverCombinedAndAmbiguousOCRIsNotSuppressed() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(
+            stage2Client: client,
+            configuration: InputBroker.Configuration(stage2Cooldown: 0)
+        )
+        let text = "IRCC final notice: pay CA$975 within 24 hours."
+        let now = Date(timeIntervalSince1970: 4_500)
+        let firstTab = browserDOMEvent(
+            text: text,
+            applicationBundleID: "com.apple.Safari",
+            windowID: "safari-window",
+            tabID: "tab-1",
+            url: "https://first.example.test"
+        )
+        let secondTab = browserDOMEvent(
+            text: text,
+            applicationBundleID: "com.apple.Safari",
+            windowID: "safari-window",
+            tabID: "tab-2",
+            url: "https://second.example.test"
+        )
+
+        let first = try await broker.submit(firstTab, receivedAt: now)
+        let second = try await broker.submit(secondTab, receivedAt: now.addingTimeInterval(1))
+        let ocr = try await broker.submit(
+            InputEvent(
+                source: .screenOCR,
+                applicationBundleID: "com.apple.Safari",
+                windowID: "safari-window",
+                windowTitle: "Immigration notice",
+                text: text,
+                metadata: InputMetadata(ocrConfidence: 0.95)
+            ),
+            receivedAt: now.addingTimeInterval(2)
+        )
+
+        XCTAssertEqual(first.route, .analyzed)
+        XCTAssertEqual(second.route, .analyzed)
+        XCTAssertEqual(ocr.route, .analyzed)
+        XCTAssertNil(ocr.event.url, "An ambiguous tab match must not merge either URL")
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 3)
+    }
+
+    func testMailAndSafariMatchingTextAreNotCombined() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(
+            stage2Client: client,
+            configuration: InputBroker.Configuration(stage2Cooldown: 0)
+        )
+        let text = "CRA final notice: pay $500 immediately."
+        let now = Date(timeIntervalSince1970: 4_700)
+
+        let safari = try await broker.submit(
+            browserDOMEvent(
+                text: text,
+                applicationBundleID: "com.apple.Safari",
+                windowID: "shared-window-label",
+                tabID: "tab-1",
+                url: "https://notice.example.test"
+            ),
+            receivedAt: now
+        )
+        let mail = try await broker.submit(
+            InputEvent(
+                source: .screenOCR,
+                applicationBundleID: "com.apple.mail",
+                windowID: "shared-window-label",
+                windowTitle: "Immigration notice",
+                text: text,
+                metadata: InputMetadata(ocrConfidence: 0.95)
+            ),
+            receivedAt: now.addingTimeInterval(1)
+        )
+
+        XCTAssertEqual(safari.route, .analyzed)
+        XCTAssertEqual(mail.route, .analyzed)
+        XCTAssertNil(mail.event.url)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 2)
+    }
+
+    func testAccessibilityTextHasPriorityOverOCRAndPastedText() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(stage2Client: client)
+        let text = "CRA final notice: pay $500 immediately."
+        let now = Date(timeIntervalSince1970: 4_800)
+        let accessibility = InputEvent(
+            source: .accessibilityText,
+            applicationBundleID: "com.apple.mail",
+            windowID: "mail-window",
+            text: text
+        )
+        let ocr = InputEvent(
+            source: .screenOCR,
+            applicationBundleID: "com.apple.mail",
+            windowID: "mail-window",
+            text: text,
+            metadata: InputMetadata(ocrConfidence: 0.95)
+        )
+        let paste = InputEvent(
+            source: .pastedText,
+            applicationBundleID: "com.apple.mail",
+            windowID: "mail-window",
+            text: text
+        )
+
+        let accessibilityOutcome = try await broker.submit(accessibility, receivedAt: now)
+        let ocrOutcome = try await broker.submit(ocr, receivedAt: now.addingTimeInterval(1))
+        let pasteOutcome = try await broker.submit(paste, receivedAt: now.addingTimeInterval(2))
+        XCTAssertEqual(accessibilityOutcome.route, .analyzed)
+        XCTAssertEqual(ocrOutcome.route, .lowerPrioritySuppressed)
+        XCTAssertEqual(pasteOutcome.route, .lowerPrioritySuppressed)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 1)
+    }
+
+    func testDOMHasPriorityOverAccessibilityText() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(stage2Client: client)
+        let text = "CRA final notice: pay $500 immediately."
+        let now = Date(timeIntervalSince1970: 4_850)
+        _ = try await broker.submit(
+            browserDOMEvent(
+                text: text,
+                applicationBundleID: "com.apple.Safari",
+                windowID: "safari-window",
+                tabID: "tab-1",
+                url: "https://notice.example.test"
+            ),
+            receivedAt: now
+        )
+        let accessibility = InputEvent(
+            source: .accessibilityText,
+            applicationBundleID: "com.apple.Safari",
+            windowID: "safari-window",
+            windowTitle: "Immigration notice",
+            text: text
+        )
+
+        let outcome = try await broker.submit(
+            accessibility,
+            receivedAt: now.addingTimeInterval(1)
+        )
+
+        XCTAssertEqual(outcome.route, .lowerPrioritySuppressed)
+        XCTAssertEqual(outcome.event.url, "https://notice.example.test")
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 1)
+    }
+
+    func testOCRHasPriorityOverContextualPastedText() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(stage2Client: client)
+        let text = "CRA final notice: pay $500 immediately."
+        let now = Date(timeIntervalSince1970: 4_875)
+        _ = try await broker.submit(
+            InputEvent(
+                source: .screenOCR,
+                applicationBundleID: "com.apple.mail",
+                windowID: "mail-window",
+                text: text,
+                metadata: InputMetadata(ocrConfidence: 0.95)
+            ),
+            receivedAt: now
+        )
+        let paste = InputEvent(
+            source: .pastedText,
+            applicationBundleID: "com.apple.mail",
+            windowID: "mail-window",
+            text: text
+        )
+
+        let outcome = try await broker.submit(paste, receivedAt: now.addingTimeInterval(1))
+
+        XCTAssertEqual(outcome.route, .lowerPrioritySuppressed)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 1)
+    }
+
+    func testDisconnectedExtensionDoesNotSuppressMatchingSafariOCR() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(
+            stage2Client: client,
+            configuration: InputBroker.Configuration(stage2Cooldown: 0)
+        )
+        let text = "CRA final notice: pay $500 immediately."
+        let now = Date(timeIntervalSince1970: 4_900)
+        _ = try await broker.submit(
+            browserDOMEvent(
+                text: text,
+                applicationBundleID: "com.apple.Safari",
+                windowID: "safari-window",
+                tabID: "tab-1",
+                url: "https://notice.example.test"
+            ),
+            receivedAt: now
+        )
+
+        let disconnectedOCR = InputEvent(
+            source: .screenOCR,
+            applicationBundleID: "com.apple.Safari",
+            windowID: "safari-window",
+            windowTitle: "Immigration notice",
+            text: text,
+            metadata: InputMetadata(
+                ocrConfidence: 0.95,
+                browserExtensionConnection: .disconnected
+            )
+        )
+        let outcome = try await broker.submit(
+            disconnectedOCR,
+            receivedAt: now.addingTimeInterval(1)
+        )
+
+        XCTAssertEqual(outcome.route, .analyzed)
+        XCTAssertNil(outcome.event.url)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 2)
+    }
+
+    func testExpiredDOMCoverageDoesNotSuppressOCRAfterExtensionDisconnects() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(
+            stage2Client: client,
+            configuration: InputBroker.Configuration(stage2Cooldown: 0)
+        )
+        let text = "CRA final notice: pay $500 immediately."
+        let now = Date(timeIntervalSince1970: 4_950)
+        _ = try await broker.submit(
+            browserDOMEvent(
+                text: text,
+                applicationBundleID: "com.apple.Safari",
+                windowID: "safari-window",
+                tabID: "tab-1",
+                url: "https://notice.example.test"
+            ),
+            receivedAt: now
+        )
+        let ocr = InputEvent(
+            source: .screenOCR,
+            applicationBundleID: "com.apple.Safari",
+            windowID: "safari-window",
+            windowTitle: "Immigration notice",
+            text: text,
+            metadata: InputMetadata(ocrConfidence: 0.95)
+        )
+
+        let outcome = try await broker.submit(ocr, receivedAt: now.addingTimeInterval(30))
+
+        XCTAssertEqual(outcome.route, .analyzed)
+        XCTAssertNil(outcome.event.url)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 2)
+    }
+
+    func testBrowserFallbackSurfacesNeverSuppressMatchingOCR() async throws {
+        let fallbackKinds: [BrowserContentKind] = [
+            .pdf,
+            .permissionDialog,
+            .image,
+            .extensionRestrictedPage,
+        ]
+        for (index, kind) in fallbackKinds.enumerated() {
+            let client = RecordingStage2Client()
+            let broker = InputBroker(
+                stage2Client: client,
+                configuration: InputBroker.Configuration(stage2Cooldown: 0)
+            )
+            let text = "CRA final notice: pay $500 immediately."
+            let now = Date(timeIntervalSince1970: 5_100 + Double(index * 100))
+            _ = try await broker.submit(
+                browserDOMEvent(
+                    text: text,
+                    applicationBundleID: "com.apple.Safari",
+                    windowID: "safari-window",
+                    tabID: "tab-1",
+                    url: "https://notice.example.test"
+                ),
+                receivedAt: now
+            )
+            let fallbackOCR = InputEvent(
+                source: .screenOCR,
+                applicationBundleID: "com.apple.Safari",
+                windowID: "safari-window",
+                windowTitle: "Immigration notice",
+                text: text,
+                metadata: InputMetadata(
+                    ocrConfidence: 0.95,
+                    browserContentKind: kind
+                )
+            )
+
+            let outcome = try await broker.submit(
+                fallbackOCR,
+                receivedAt: now.addingTimeInterval(1)
+            )
+
+            XCTAssertEqual(outcome.route, .analyzed, "Unexpected suppression for \(kind)")
+            let callCount = await client.callCount()
+            XCTAssertEqual(callCount, 2)
+        }
     }
 
     func testSafariOCRRemainsAvailableForDifferentWindowOrUnmatchedContent() async throws {
@@ -364,6 +677,29 @@ final class InputBrokerTests: XCTestCase {
             windowID: "window-1",
             text: text,
             metadata: InputMetadata(ocrConfidence: confidence)
+        )
+    }
+
+    private func browserDOMEvent(
+        text: String,
+        applicationBundleID: String,
+        windowID: String,
+        tabID: String,
+        url: String
+    ) -> InputEvent {
+        InputEvent(
+            source: .browserDOMReservedForFutureUse,
+            applicationBundleID: applicationBundleID,
+            windowID: windowID,
+            windowTitle: "Immigration notice",
+            browserTabID: tabID,
+            url: url,
+            text: text,
+            metadata: InputMetadata(
+                browserContentKind: .visiblePage,
+                browserExtensionConnection: .connected,
+                sourceSpecific: ["dom_visible_text_hash": TextNormalizer.normalizedHash(text)]
+            )
         )
     }
 }

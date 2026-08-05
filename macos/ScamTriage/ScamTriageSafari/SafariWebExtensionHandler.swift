@@ -49,7 +49,9 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             )
 
         case .analyzePage:
-            guard let tabID = request.tabId, let state = request.state else {
+            guard let windowID = request.windowId,
+                  let tabID = request.tabId,
+                  let state = request.state else {
                 reply(
                     context,
                     with: .failure(
@@ -64,6 +66,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                 schemaVersion: safariBridgeSchemaVersion,
                 requestId: request.requestId,
                 browser: request.browser,
+                windowId: windowID,
                 tabId: tabID,
                 pageState: state
             )

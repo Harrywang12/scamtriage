@@ -25,6 +25,8 @@ final class NativeMessagingHostTests: XCTestCase {
         XCTAssertEqual(response.analysisResult?.verdict, "SUSPICIOUS")
         let forwarded = try XCTUnwrap(transport.request)
         XCTAssertEqual(forwarded.browser, .chrome)
+        XCTAssertEqual(forwarded.windowId, "4")
+        XCTAssertEqual(forwarded.tabId, "71:0")
         XCTAssertEqual(forwarded.pageState.visibleText, "Pay $500 immédiatement.")
     }
 
@@ -135,6 +137,7 @@ final class NativeMessagingHostTests: XCTestCase {
                 type: .analyzePage,
                 requestId: "00000000-0000-0000-0000-000000000007",
                 browser: browser,
+                windowId: "4",
                 tabId: "71:0",
                 state: SafariPageStatePayload(
                     schemaVersion: safariBridgeSchemaVersion,

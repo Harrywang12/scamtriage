@@ -28,8 +28,19 @@ final class ScamTriageUITests: XCTestCase {
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
 
-        XCTAssertTrue(app.buttons["startWatchingButton"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["pasteTextButton"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["statusIndicator"].exists)
+        let startWatchingButton = app.buttons["startWatchingButton"]
+        if !startWatchingButton.waitForExistence(timeout: 3) {
+            // A menu-bar scene can outlive the main WindowGroup in macOS test
+            // state restoration. Open the app's standard new window command.
+            app.activate()
+            app.menuBars.menuBarItems["File"].click()
+            app.menuItems["New Scam Triage Window"].click()
+        }
+
+        XCTAssertTrue(startWatchingButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["pasteTextButton"].waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["statusIndicator"].waitForExistence(timeout: 3)
+        )
     }
 }

@@ -2,7 +2,14 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from scam_triage_inference.backend import FakeModelBackend
-from scam_triage_inference.models import InputEvent, InputMetadata, InputSource, Verdict
+from scam_triage_inference.models import (
+    BrowserContentKind,
+    BrowserExtensionConnection,
+    InputEvent,
+    InputMetadata,
+    InputSource,
+    Verdict,
+)
 
 
 def make_event(
@@ -89,3 +96,25 @@ def test_fake_backend_marks_very_low_confidence_screen_ocr_uncertain() -> None:
     assert result.verdict is Verdict.UNCERTAIN
     assert result.scam_type == "Low-confidence OCR"
     assert result.confidence == 0.20
+
+
+def test_common_event_accepts_accessibility_and_browser_coordination_metadata() -> None:
+    event = InputEvent(
+        request_id=uuid4(),
+        source=InputSource.ACCESSIBILITY_TEXT,
+        captured_at=datetime.now(UTC),
+        application_bundle_id="com.apple.Safari",
+        window_id="window-1",
+        browser_tab_id="tab-1",
+        url="https://fixture.example.test",
+        text="CRA final notice: pay $500 immediately.",
+        normalized_text="CRA final notice: pay $500 immediately.",
+        metadata=InputMetadata(
+            browser_content_kind=BrowserContentKind.VISIBLE_PAGE,
+            browser_extension_connection=BrowserExtensionConnection.CONNECTED,
+        ),
+    )
+
+    assert event.source is InputSource.ACCESSIBILITY_TEXT
+    assert event.metadata.browser_content_kind is BrowserContentKind.VISIBLE_PAGE
+    assert event.metadata.browser_extension_connection is BrowserExtensionConnection.CONNECTED

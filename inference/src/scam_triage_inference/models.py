@@ -13,10 +13,24 @@ class ProtocolModel(BaseModel):
 
 class InputSource(StrEnum):
     PASTED_TEXT = "pasted_text"
+    ACCESSIBILITY_TEXT = "accessibility_text"
     SCREEN_OCR = "screen_ocr"
     MANUAL_SCAN = "manual_scan"
     BROWSER_DOM_RESERVED_FOR_FUTURE_USE = "browser_dom_reserved_for_future_use"
     AUDIO_TRANSCRIPT_RESERVED_FOR_FUTURE_USE = "audio_transcript_reserved_for_future_use"
+
+
+class BrowserContentKind(StrEnum):
+    VISIBLE_PAGE = "visible_page"
+    PDF = "pdf"
+    PERMISSION_DIALOG = "permission_dialog"
+    IMAGE = "image"
+    EXTENSION_RESTRICTED_PAGE = "extension_restricted_page"
+
+
+class BrowserExtensionConnection(StrEnum):
+    CONNECTED = "connected"
+    DISCONNECTED = "disconnected"
 
 
 class InputMetadata(ProtocolModel):
@@ -27,6 +41,8 @@ class InputMetadata(ProtocolModel):
     audio_end_seconds: float | None = Field(default=None, ge=0)
     is_low_confidence: bool = False
     gate_evidence: dict[str, list[str]] = Field(default_factory=dict)
+    browser_content_kind: BrowserContentKind | None = None
+    browser_extension_connection: BrowserExtensionConnection | None = None
     source_specific: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")

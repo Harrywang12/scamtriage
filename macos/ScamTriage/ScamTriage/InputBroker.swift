@@ -74,10 +74,27 @@ actor InputBroker: InputBrokering {
         let context: SourceContext
     }
 
-    private struct BrowserDOMIdentity: Hashable {
+    private struct CoordinationContext: Hashable, Sendable {
         let applicationIdentity: String
-        let normalizedWindowTitle: String
+        let windowIdentity: String?
+        let normalizedWindowTitle: String?
+        let tabIdentity: String?
+    }
+
+    private struct RepresentationRecord: Sendable {
+        let source: InputSource
+        let priority: Int
+        let context: CoordinationContext
         let normalizedTextHash: String
+        let url: String?
+        let browserContentKind: BrowserContentKind?
+        let browserExtensionConnection: BrowserExtensionConnection?
+        let receivedAt: Date
+    }
+
+    private struct CoordinationDecision {
+        let mergedURL: String?
+        let suppressAsLowerPriority: Bool
     }
 
     private let stage2Client: any AnalysisClient
@@ -86,7 +103,7 @@ actor InputBroker: InputBrokering {
     private let prepareStage2: Stage2Preparation
     private var duplicateTimestamps: [DuplicateIdentity: Date] = [:]
     private var stage2Timestamps: [SourceContext: Date] = [:]
-    private var browserDOMTimestamps: [BrowserDOMIdentity: Date] = [:]
+    private var representations: [RepresentationRecord] = []
 
     init(
         stage2Client: any AnalysisClient,
@@ -101,7 +118,14 @@ actor InputBroker: InputBrokering {
     }
 
     func submit(_ submittedEvent: InputEvent, receivedAt: Date) async throws -> InputBrokerOutcome {
-        let event = submittedEvent.normalizedForBroker()
+        var event = submittedEvent.normalizedForBroker()
+        pruneState(at: receivedAt)
+        let representationHash = normalizedRepresentationHash(for: event)
+        let coordination = coordinationDecision(
+            for: event,
+            normalizedTextHash: representationHash
+        )
+        event = event.withURL(coordination.mergedURL)
         let gateResult = gate.evaluate(event)
         let lowConfidence = event.metadata.ocrConfidence.map {
             $0 < configuration.minimumOCRConfidence
@@ -112,28 +136,14 @@ actor InputBroker: InputBrokering {
             normalizedTextHash: gateResult.normalizedTextHash,
             context: context
         )
-        pruneState(at: receivedAt)
 
-        if routedEvent.source == .screenOCR,
-           let browserIdentity = browserDOMIdentity(
-            for: routedEvent,
-            normalizedTextHash: gateResult.normalizedTextHash
-           ), browserDOMTimestamps[browserIdentity] != nil {
+        if coordination.suppressAsLowerPriority {
             return outcome(
                 event: routedEvent,
                 gateResult: gateResult,
                 route: .lowerPrioritySuppressed,
                 analysisResult: nil
             )
-        }
-
-        if routedEvent.source == .browserDOMReservedForFutureUse,
-           let browserIdentity = browserDOMIdentity(
-            for: routedEvent,
-            normalizedTextHash: routedEvent.metadata.sourceSpecific["dom_visible_text_hash"]
-                ?? gateResult.normalizedTextHash
-           ) {
-            browserDOMTimestamps[browserIdentity] = receivedAt
         }
 
         if let previous = duplicateTimestamps[duplicateIdentity],
@@ -147,6 +157,11 @@ actor InputBroker: InputBrokering {
             )
         }
         duplicateTimestamps[duplicateIdentity] = receivedAt
+        recordRepresentation(
+            routedEvent,
+            normalizedTextHash: representationHash,
+            receivedAt: receivedAt
+        )
 
         if lowConfidence {
             let result = lowConfidenceResult(for: routedEvent, gateResult: gateResult)
@@ -192,18 +207,18 @@ actor InputBroker: InputBrokering {
     func clearTransientState() {
         duplicateTimestamps.removeAll(keepingCapacity: false)
         stage2Timestamps.removeAll(keepingCapacity: false)
-        browserDOMTimestamps.removeAll(keepingCapacity: false)
+        representations.removeAll(keepingCapacity: false)
     }
 
     private func sourceContext(for event: InputEvent) -> SourceContext {
-        let applicationIdentity = event.applicationBundleID ?? ""
+        let applicationIdentity = normalizedIdentifier(event.applicationBundleID) ?? ""
         let windowOrTabIdentity: String
         if let browserTabID = event.browserTabID {
-            windowOrTabIdentity = "tab:\(browserTabID)"
+            windowOrTabIdentity = "tab:\(TextNormalizer.matchingText(browserTabID))"
         } else if let windowID = event.windowID {
-            windowOrTabIdentity = "window-id:\(windowID)"
+            windowOrTabIdentity = "window-id:\(TextNormalizer.matchingText(windowID))"
         } else if let windowTitle = event.windowTitle {
-            windowOrTabIdentity = "window-title:\(windowTitle)"
+            windowOrTabIdentity = "window-title:\(TextNormalizer.matchingText(windowTitle))"
         } else if let displayID = event.displayID {
             windowOrTabIdentity = "display:\(displayID)"
         } else {
@@ -223,32 +238,195 @@ actor InputBroker: InputBrokering {
         stage2Timestamps = stage2Timestamps.filter {
             now.timeIntervalSince($0.value) < configuration.stage2Cooldown
         }
-        browserDOMTimestamps = browserDOMTimestamps.filter {
-            now.timeIntervalSince($0.value) < configuration.duplicateWindow
+        representations = representations.filter {
+            now.timeIntervalSince($0.receivedAt) < configuration.duplicateWindow
         }
     }
 
-    private func browserDOMIdentity(
+    private func coordinationDecision(
         for event: InputEvent,
         normalizedTextHash: String
-    ) -> BrowserDOMIdentity? {
-        let browserBundleIDs = Set([
-            "com.apple.Safari",
-            "com.google.Chrome",
-            "org.chromium.Chromium",
-        ])
-        guard let applicationBundleID = event.applicationBundleID,
-              browserBundleIDs.contains(applicationBundleID),
-              let windowTitle = event.windowTitle,
-              !TextNormalizer.normalize(windowTitle).isEmpty else {
-            return nil
+    ) -> CoordinationDecision {
+        guard let context = coordinationContext(for: event) else {
+            return CoordinationDecision(mergedURL: event.url, suppressAsLowerPriority: false)
         }
-        return BrowserDOMIdentity(
-            applicationIdentity: applicationBundleID,
-            normalizedWindowTitle: TextNormalizer.matchingText(windowTitle),
-            normalizedTextHash: normalizedTextHash
+        let matches = representations.filter { record in
+            record.source != event.source
+                && record.normalizedTextHash == normalizedTextHash
+                && contextsMayRepresentSameContent(
+                    record,
+                    incomingSource: event.source,
+                    incomingContext: context
+                )
+        }
+        guard !matches.isEmpty, !hasAmbiguousBrowserTabs(matches, incoming: context) else {
+            return CoordinationDecision(mergedURL: event.url, suppressAsLowerPriority: false)
+        }
+
+        let eligibleMatches = matches.filter { permitsSuppression(of: event, by: $0) }
+        let canonical = eligibleMatches.sorted { lhs, rhs in
+            if lhs.priority != rhs.priority { return lhs.priority > rhs.priority }
+            return lhs.receivedAt > rhs.receivedAt
+        }.first
+        let mergedURL = event.url ?? canonical?.url
+        let incomingPriority = sourcePriority(event.source)
+        let suppress = eligibleMatches.contains { record in
+            record.priority >= incomingPriority
+        }
+        return CoordinationDecision(
+            mergedURL: mergedURL,
+            suppressAsLowerPriority: suppress
         )
     }
+
+    private func recordRepresentation(
+        _ event: InputEvent,
+        normalizedTextHash: String,
+        receivedAt: Date
+    ) {
+        guard let context = coordinationContext(for: event) else { return }
+        representations.removeAll { record in
+            record.source == event.source
+                && record.normalizedTextHash == normalizedTextHash
+                && record.context == context
+        }
+        representations.append(
+            RepresentationRecord(
+                source: event.source,
+                priority: sourcePriority(event.source),
+                context: context,
+                normalizedTextHash: normalizedTextHash,
+                url: event.url,
+                browserContentKind: event.metadata.browserContentKind,
+                browserExtensionConnection: event.metadata.browserExtensionConnection,
+                receivedAt: receivedAt
+            )
+        )
+    }
+
+    private func coordinationContext(for event: InputEvent) -> CoordinationContext? {
+        guard let applicationIdentity = normalizedIdentifier(event.applicationBundleID) else {
+            return nil
+        }
+        return CoordinationContext(
+            applicationIdentity: applicationIdentity,
+            windowIdentity: normalizedIdentifier(event.windowID),
+            normalizedWindowTitle: event.windowTitle.flatMap { title in
+                let normalized = TextNormalizer.matchingText(title)
+                return normalized.isEmpty ? nil : normalized
+            },
+            tabIdentity: normalizedIdentifier(event.browserTabID)
+        )
+    }
+
+    private func contextsMayRepresentSameContent(
+        _ existing: RepresentationRecord,
+        incomingSource: InputSource,
+        incomingContext: CoordinationContext
+    ) -> Bool {
+        let existingContext = existing.context
+        guard existingContext.applicationIdentity == incomingContext.applicationIdentity else {
+            return false
+        }
+        if let existingTab = existingContext.tabIdentity,
+           let incomingTab = incomingContext.tabIdentity,
+           existingTab != incomingTab {
+            return false
+        }
+
+        let crossesBrowserDOMBoundary = existing.source == .browserDOMReservedForFutureUse
+            || incomingSource == .browserDOMReservedForFutureUse
+        if crossesBrowserDOMBoundary,
+           let existingTitle = existingContext.normalizedWindowTitle,
+           let incomingTitle = incomingContext.normalizedWindowTitle {
+            // WebExtension window IDs and ScreenCaptureKit window IDs are different namespaces.
+            return existingTitle == incomingTitle
+        }
+        if let existingWindow = existingContext.windowIdentity,
+           let incomingWindow = incomingContext.windowIdentity {
+            return existingWindow == incomingWindow
+        }
+        guard let existingTitle = existingContext.normalizedWindowTitle,
+              let incomingTitle = incomingContext.normalizedWindowTitle else {
+            return false
+        }
+        return existingTitle == incomingTitle
+    }
+
+    private func hasAmbiguousBrowserTabs(
+        _ matches: [RepresentationRecord],
+        incoming: CoordinationContext
+    ) -> Bool {
+        guard incoming.tabIdentity == nil else { return false }
+        let matchedTabs = Set(matches.compactMap(\.context.tabIdentity))
+        return matchedTabs.count > 1
+    }
+
+    private func permitsSuppression(
+        of incoming: InputEvent,
+        by existing: RepresentationRecord
+    ) -> Bool {
+        guard existing.source == .browserDOMReservedForFutureUse,
+              isBrowserOCR(incoming) else {
+            return true
+        }
+        guard existing.browserExtensionConnection != .disconnected,
+              existing.browserContentKind != .pdf,
+              existing.browserContentKind != .permissionDialog,
+              existing.browserContentKind != .image,
+              existing.browserContentKind != .extensionRestrictedPage,
+              incoming.metadata.browserExtensionConnection != .disconnected,
+              incoming.metadata.browserContentKind != .pdf,
+              incoming.metadata.browserContentKind != .permissionDialog,
+              incoming.metadata.browserContentKind != .image,
+              incoming.metadata.browserContentKind != .extensionRestrictedPage,
+              !looksLikePDF(incoming) else {
+            return false
+        }
+        return true
+    }
+
+    private func isBrowserOCR(_ event: InputEvent) -> Bool {
+        (event.source == .screenOCR || event.source == .manualScan)
+            && Self.browserBundleIDs.contains(event.applicationBundleID ?? "")
+    }
+
+    private func looksLikePDF(_ event: InputEvent) -> Bool {
+        let title = TextNormalizer.matchingText(event.windowTitle ?? "")
+        let url = event.url?.lowercased() ?? ""
+        return title.hasSuffix(".pdf") || url.hasSuffix(".pdf") || url.contains(".pdf?")
+    }
+
+    private func normalizedRepresentationHash(for event: InputEvent) -> String {
+        if event.source == .browserDOMReservedForFutureUse,
+           let visibleTextHash = event.metadata.sourceSpecific["dom_visible_text_hash"],
+           visibleTextHash.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil {
+            return visibleTextHash
+        }
+        return TextNormalizer.normalizedHash(event.text)
+    }
+
+    private func sourcePriority(_ source: InputSource) -> Int {
+        switch source {
+        case .browserDOMReservedForFutureUse: 4
+        case .accessibilityText: 3
+        case .screenOCR, .manualScan: 2
+        case .pastedText: 1
+        case .audioTranscriptReservedForFutureUse: 0
+        }
+    }
+
+    private func normalizedIdentifier(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let normalized = TextNormalizer.matchingText(value)
+        return normalized.isEmpty ? nil : normalized
+    }
+
+    private nonisolated static let browserBundleIDs = Set([
+        "com.apple.Safari",
+        "com.google.Chrome",
+        "org.chromium.Chromium",
+    ])
 
     private func lowConfidenceResult(
         for event: InputEvent,

@@ -108,6 +108,7 @@ public nonisolated struct SafariNativeRequestEnvelope: Codable, Equatable, Senda
     public let type: SafariNativeMessageType
     public let requestId: String
     public let browser: SafariBrowserPayload
+    public let windowId: String?
     public let tabId: String?
     public let state: SafariPageStatePayload?
 
@@ -116,6 +117,7 @@ public nonisolated struct SafariNativeRequestEnvelope: Codable, Equatable, Senda
         type: SafariNativeMessageType,
         requestId: String,
         browser: SafariBrowserPayload,
+        windowId: String?,
         tabId: String?,
         state: SafariPageStatePayload?
     ) {
@@ -123,6 +125,7 @@ public nonisolated struct SafariNativeRequestEnvelope: Codable, Equatable, Senda
         self.type = type
         self.requestId = requestId
         self.browser = browser
+        self.windowId = windowId
         self.tabId = tabId
         self.state = state
     }
@@ -132,6 +135,7 @@ public nonisolated struct SafariBridgeRequest: Codable, Equatable, Sendable {
     public let schemaVersion: Int
     public let requestId: String
     public let browser: SafariBrowserPayload
+    public let windowId: String
     public let tabId: String
     public let pageState: SafariPageStatePayload
 
@@ -139,12 +143,14 @@ public nonisolated struct SafariBridgeRequest: Codable, Equatable, Sendable {
         schemaVersion: Int,
         requestId: String,
         browser: SafariBrowserPayload,
+        windowId: String,
         tabId: String,
         pageState: SafariPageStatePayload
     ) {
         self.schemaVersion = schemaVersion
         self.requestId = requestId
         self.browser = browser
+        self.windowId = windowId
         self.tabId = tabId
         self.pageState = pageState
     }
@@ -273,6 +279,7 @@ public nonisolated enum SafariNativeValidationError: String, Error, Equatable, S
     case unsupportedSchema = "unsupported_schema"
     case invalidRequestID = "invalid_request_id"
     case missingPageState = "missing_page_state"
+    case invalidWindowID = "invalid_window_id"
     case invalidTabID = "invalid_tab_id"
     case invalidSource = "invalid_source"
     case invalidTimestamp = "invalid_timestamp"
@@ -324,13 +331,18 @@ public nonisolated enum SafariNativeMessageValidator {
             throw SafariNativeValidationError.invalidRequestID
         }
         if request.type == .openApp {
-            guard request.tabId == nil, request.state == nil else {
+            guard request.windowId == nil, request.tabId == nil, request.state == nil else {
                 throw SafariNativeValidationError.invalidMetadata
             }
             return
         }
         guard let state = request.state else {
             throw SafariNativeValidationError.missingPageState
+        }
+        guard let windowID = request.windowId,
+              !windowID.isEmpty,
+              windowID.count <= 128 else {
+            throw SafariNativeValidationError.invalidWindowID
         }
         guard let tabID = request.tabId, !tabID.isEmpty, tabID.count <= 128 else {
             throw SafariNativeValidationError.invalidTabID
@@ -415,7 +427,7 @@ public nonisolated enum SafariNativeMessageValidator {
     private static func hasAllowedObjectShape(_ message: Any) -> Bool {
         guard let root = message as? [String: Any],
               Set(root.keys).isSubset(of: [
-                "schemaVersion", "type", "requestId", "browser", "tabId", "state",
+                "schemaVersion", "type", "requestId", "browser", "windowId", "tabId", "state",
               ]) else {
             return false
         }

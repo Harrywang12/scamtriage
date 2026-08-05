@@ -18,6 +18,7 @@ export interface NativeAnalyzeRequest {
   type: "analyze_page";
   requestId: string;
   browser: NativeBrowser;
+  windowId: string;
   tabId: string;
   state: BrowserPageState;
 }
@@ -41,6 +42,7 @@ function requestID(): string {
 export function createNativeAnalyzeRequest(
   state: BrowserPageState,
   tabID: string,
+  windowID: string,
   browser: NativeBrowser = detectNativeBrowser(),
 ): NativeAnalyzeRequest {
   return {
@@ -48,6 +50,7 @@ export function createNativeAnalyzeRequest(
     type: "analyze_page",
     requestId: requestID(),
     browser,
+    windowId: windowID,
     tabId: tabID,
     state,
   };
@@ -112,12 +115,13 @@ export function validateNativeResponse(value: unknown): NativeBridgeResponse | u
 export async function analyzeWithNativeApp(
   state: BrowserPageState,
   tabID: string,
+  windowID: string,
   runtime: NativeRuntime = chrome.runtime,
 ): Promise<NativeBridgeResponse> {
   try {
     const response = await runtime.sendNativeMessage(
       NATIVE_APPLICATION_ID,
-      createNativeAnalyzeRequest(state, tabID),
+      createNativeAnalyzeRequest(state, tabID, windowID),
     );
     return (
       validateNativeResponse(response) ?? {
