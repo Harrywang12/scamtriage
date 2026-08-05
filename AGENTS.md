@@ -173,3 +173,35 @@ For each phase:
 
 Begin with fake deterministic inference. Do not add the real model until screen,
 OCR, browser, and IPC paths work with the fake backend.
+
+## Corrected voice phases before packaging
+
+The original implementation sequence omitted numbered voice phases before
+Phase 13 packaging.
+
+After Phase 12, development must continue in this order:
+
+- Phase 12A: imported audio and offline OpenVINO speech recognition
+- Phase 12B: vishing transcript analysis
+- Phase 12C: user-started microphone-assisted call analysis
+- Phase 12D: audio privacy and security hardening
+- Phase 12E: audio evaluation
+- Phase 13: final macOS packaging
+
+Do not start final Phase 13 packaging until Phases 12A through 12E pass their
+tests.
+
+Voice requirements:
+
+- All speech recognition and scam analysis must remain offline.
+- No runtime model downloads are allowed.
+- Imported audio must not be retained by default.
+- Microphone capture must be off by default.
+- Microphone capture may begin only after deliberate user confirmation.
+- A persistent microphone indicator and immediate Stop control are required.
+- Raw audio, PCM buffers, and transcripts must not appear in production logs.
+- Unsaved audio, transcript, and vishing context must be cleared when a session
+  ends.
+- Voice analysis must not claim speaker identification, emotion recognition,
+  age inference, voice authenticity, or cloned-voice detection.
+
