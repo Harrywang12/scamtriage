@@ -7,7 +7,11 @@ from pathlib import Path
 
 DEFAULT_MAX_INPUT_TOKENS = 2_048
 DEFAULT_MAX_OUTPUT_TOKENS = 384
-DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "qwen2.5-1.5b-int4"
+DEFAULT_MODEL_PATH = (
+    Path(__file__).resolve().parents[3]
+    / "models"
+    / "Qwen2.5-1.5B-Instruct-fp16-ov"
+)
 
 
 class BackendKind(StrEnum):

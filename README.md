@@ -32,7 +32,8 @@ or external network service is used.
 
 - macOS with Xcode
 - Python 3.11
-- The preconverted OpenVINO model at `models/qwen2.5-1.5b-int4` for real inference
+- The preconverted [`OpenVINO/Qwen2.5-1.5B-Instruct-fp16-ov`](https://huggingface.co/OpenVINO/Qwen2.5-1.5B-Instruct-fp16-ov)
+  model at `models/Qwen2.5-1.5B-Instruct-fp16-ov` for real inference
 - A virtual environment at `inference/.venv` with the project dependencies installed
 
 To create the Python environment:
@@ -51,7 +52,7 @@ development and tests. Select the real backend before launching the app or devel
 
 ```bash
 export SCAM_TRIAGE_MODEL_BACKEND=openvino
-export SCAM_TRIAGE_MODEL_PATH="$PWD/models/qwen2.5-1.5b-int4"
+export SCAM_TRIAGE_MODEL_PATH="$PWD/models/Qwen2.5-1.5B-Instruct-fp16-ov"
 scripts/run_dev.sh
 ```
 

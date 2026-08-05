@@ -48,7 +48,7 @@ final class LocalInferenceSidecar {
             URL(fileURLWithPath: $0)
         } ?? repositoryRoot
             .appending(path: "models", directoryHint: .isDirectory)
-            .appending(path: "qwen2.5-1.5b-int4", directoryHint: .isDirectory)
+            .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
         self.init(
             socketURL: UnixSocketClient.defaultSocketURL(),
             pythonURL: inferenceRoot.appending(path: ".venv/bin/python", directoryHint: .notDirectory),
@@ -73,7 +73,7 @@ final class LocalInferenceSidecar {
         self.modelURL = modelURL ?? inferenceRoot
             .deletingLastPathComponent()
             .appending(path: "models", directoryHint: .isDirectory)
-            .appending(path: "qwen2.5-1.5b-int4", directoryHint: .isDirectory)
+            .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
         self.startupTimeoutSeconds = startupTimeoutSeconds
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,

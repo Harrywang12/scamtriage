@@ -26,7 +26,7 @@ def test_configuration_defaults_to_fake_and_official_preconverted_model(
 
     assert configuration.backend is BackendKind.FAKE
     assert configuration.model_path == DEFAULT_MODEL_PATH
-    assert configuration.model_path.name == "qwen2.5-1.5b-int4"
+    assert configuration.model_path.name == "Qwen2.5-1.5B-Instruct-fp16-ov"
     assert isinstance(create_backend(configuration), FakeModelBackend)
 
 
