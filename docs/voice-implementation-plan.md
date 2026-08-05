@@ -4,7 +4,7 @@ The original numbered build plan omitted voice phases before packaging.
 
 ## Sequence
 
-- [ ] Phase 12A — Imported audio and offline OpenVINO ASR
+- [x] Phase 12A — Imported audio and offline OpenVINO ASR
 - [ ] Phase 12B — Vishing transcript analysis
 - [ ] Phase 12C — User-started microphone-assisted call analysis
 - [ ] Phase 12D — Audio privacy and security hardening
