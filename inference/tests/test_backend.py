@@ -313,7 +313,9 @@ def test_prompt_input_and_generated_output_are_token_limited() -> None:
     assert len(request["untrusted_text"]) < len(text)
 
 
-def test_latency_log_does_not_record_user_content(caplog: pytest.LogCaptureFixture) -> None:
+def test_logs_never_record_user_content_or_model_prompts(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     secret = "private-user-content-7f32"
     engine = StubGenerationEngine([valid_generated_json(quote=secret)])
     backend = OpenVINOModelBackend(Path("unused"), engine=engine)
@@ -323,4 +325,7 @@ def test_latency_log_does_not_record_user_content(caplog: pytest.LogCaptureFixtu
 
     assert backend.last_latency_ms is not None
     assert secret not in caplog.text
+    assert SYSTEM_INSTRUCTION not in caplog.text
+    assert "untrusted_text" not in caplog.text
+    assert engine.calls[0][0][1]["content"] not in caplog.text
     assert "latency_ms=" in caplog.text

@@ -79,6 +79,32 @@ describe("shared browser native messaging", () => {
     expect(response.accepted).toBe(false);
   });
 
+  it("treats extension disconnection as non-acceptance and permits a clean retry", async () => {
+    const sendNativeMessage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Native port disconnected"))
+      .mockResolvedValueOnce({
+        schemaVersion: 1,
+        connectionState: "connected",
+        accepted: false,
+        duplicate: false,
+      });
+
+    const disconnected = await analyzeWithNativeApp(pageState, "14:0", "3", {
+      sendNativeMessage,
+    });
+    const retried = await analyzeWithNativeApp(pageState, "14:0", "3", {
+      sendNativeMessage,
+    });
+
+    expect(disconnected).toMatchObject({
+      connectionState: "app_not_running",
+      accepted: false,
+    });
+    expect(retried.connectionState).toBe("connected");
+    expect(sendNativeMessage).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects malformed native result envelopes", () => {
     expect(
       validateNativeResponse({

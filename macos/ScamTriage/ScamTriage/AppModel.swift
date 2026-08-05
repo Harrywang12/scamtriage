@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import CoreGraphics
 import Foundation
@@ -7,12 +8,24 @@ final class AppModel: ObservableObject {
     @Published private(set) var status: AppStatus = .stopped
     @Published private(set) var monitoringSessionActive = false
     @Published private(set) var capturePaused = false
+    @Published private(set) var pauseReason: CapturePauseReason?
+    @Published private(set) var screenLocked = false
     @Published private(set) var result: ScamAnalysisResult?
     @Published private(set) var errorMessage: String?
     @Published private(set) var availableDisplays: [CaptureDisplayOption] = []
     @Published private(set) var latestChangeReport: ChangedRegionReport?
     @Published private(set) var latestBrokerRoute: InputBrokerRoute?
     @Published private(set) var latestDiagnostics: BrokerDiagnostics?
+    @Published private(set) var captureSelection = CaptureSelectionSnapshot.empty
+    @Published private(set) var currentApplicationBundleID: String?
+    @Published private(set) var currentApplicationName: String?
+    @Published private(set) var currentWebsiteOrigin: String?
+    @Published private(set) var pausedApplicationBundleIDs: Set<String> = []
+    @Published private(set) var pausedWebsiteOrigins: Set<String> = []
+    @Published private(set) var connectedBrowserExtensions: Set<String> = []
+    @Published private(set) var retentionState: PrivacyRetentionState = .cleared
+    @Published private(set) var applicationAllowlist: Set<String>
+    @Published private(set) var applicationDenylist: Set<String>
     @Published var pasteText = ""
     @Published var showsPermissionScreen = false
     @Published var showsCaptureSelection = false
@@ -29,9 +42,15 @@ final class AppModel: ObservableObject {
     private let captureCoordinator: any ScreenCaptureCoordinating
     private let ocrService: any OCRServicing
     private let languageDefaults: UserDefaults
+    private var applicationPolicy: ApplicationPrivacyPolicy
+    private let browserConnectionLifetime: TimeInterval
+    private(set) var inferenceBackend: InferenceBackendKind
     private var browserBridgeServices: [SafariAppBridgeService] = []
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
+    private var timedPauseTask: Task<Void, Never>?
+    private var browserConnectionExpiryTasks: [String: Task<Void, Never>] = [:]
+    private var activationObserver: NSObjectProtocol?
 
     convenience init() {
 #if DEBUG
@@ -69,9 +88,20 @@ final class AppModel: ObservableObject {
         inferenceSidecar: LocalInferenceSidecar? = nil,
         inputBroker: (any InputBrokering)? = nil,
         enableSafariBridge: Bool = false,
-        languageDefaults: UserDefaults = .standard
+        languageDefaults: UserDefaults = .standard,
+        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
+        browserConnectionLifetime: TimeInterval = 60
     ) {
+        let policy = ApplicationPrivacyPolicy(
+            defaults: languageDefaults,
+            ownBundleIdentifier: ownBundleIdentifier
+        )
         self.languageDefaults = languageDefaults
+        applicationPolicy = policy
+        applicationAllowlist = policy.allowlist
+        applicationDenylist = policy.denylist
+        self.browserConnectionLifetime = browserConnectionLifetime
+        inferenceBackend = inferenceSidecar?.diagnosticsBackend ?? .externalLocal
         outputLanguage = AppLanguage.saved(in: languageDefaults)
         self.permission = permission
         self.captureCoordinator = captureCoordinator
@@ -95,6 +125,19 @@ final class AppModel: ObservableObject {
         captureCoordinator.eventHandler = { [weak self] event in
             self?.handleCaptureEvent(event)
         }
+        captureCoordinator.configureApplicationPolicy(
+            allowlist: policy.allowlist,
+            denylist: policy.denylist
+        )
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                await self?.revalidateScreenRecordingPermission()
+            }
+        }
         if enableSafariBridge {
             let socketURLs = [
                 SafariBridgeSocketLocation.socketURL(),
@@ -113,12 +156,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    deinit {
+        timedPauseTask?.cancel()
+        browserConnectionExpiryTasks.values.forEach { $0.cancel() }
+        if let activationObserver {
+            NotificationCenter.default.removeObserver(activationObserver)
+        }
+    }
+
     var isWatchingActive: Bool {
         monitoringSessionActive && !capturePaused
     }
 
     var canStart: Bool {
-        !monitoringSessionActive || capturePaused
+        !monitoringSessionActive || (capturePaused && !screenLocked)
     }
 
     var canPause: Bool {
@@ -129,6 +180,16 @@ final class AppModel: ObservableObject {
         monitoringSessionActive
     }
 
+    var canPauseCurrentApplication: Bool {
+        monitoringSessionActive && currentApplicationBundleID != nil
+    }
+
+    var canPauseCurrentWebsite: Bool {
+        monitoringSessionActive && currentWebsiteOrigin != nil
+    }
+
+    var historyEnabled: Bool { false }
+
     var canAnalyzePaste: Bool {
         !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && status != .processing
@@ -138,10 +199,18 @@ final class AppModel: ObservableObject {
     func startWatching() async {
         errorMessage = nil
         if monitoringSessionActive && capturePaused {
+            guard permission.hasAccess() else {
+                await handleRevokedScreenRecordingPermission()
+                return
+            }
             do {
+                timedPauseTask?.cancel()
+                timedPauseTask = nil
                 try await captureCoordinator.resume()
                 capturePaused = false
+                pauseReason = nil
                 status = .watching
+                retentionState = .transientMemoryOnly
             } catch {
                 handleCaptureFailure(error)
             }
@@ -179,11 +248,83 @@ final class AppModel: ObservableObject {
     }
 
     func pause() async {
+        await pauseCapture(reason: .manual)
+    }
+
+    func pauseForFiveMinutes() async {
+        await pause(for: 300)
+    }
+
+    func pause(for seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        let until = Date().addingTimeInterval(seconds)
+        await pauseCapture(reason: .timed(until: until))
+        guard capturePaused, pauseReason == .timed(until: until) else { return }
+        timedPauseTask?.cancel()
+        timedPauseTask = Task { [weak self] in
+            let nanoseconds = UInt64(min(seconds, 86_400) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled else { return }
+            await self?.resumeAfterTimedPause(until: until)
+        }
+    }
+
+    func pauseThisApplication() {
+        guard let bundleIdentifier = currentApplicationBundleID else { return }
+        pausedApplicationBundleIDs.insert(bundleIdentifier)
+        if result?.source == .screenOCR || result?.source == .browserDOMReservedForFutureUse {
+            result = nil
+        }
+    }
+
+    func pauseThisWebsite() {
+        guard let origin = currentWebsiteOrigin else { return }
+        pausedWebsiteOrigins.insert(origin)
+        if result?.source == .browserDOMReservedForFutureUse { result = nil }
+    }
+
+    func addAllowedApplication(_ bundleIdentifier: String) {
+        applicationPolicy.addAllowed(bundleIdentifier, defaults: languageDefaults)
+        applyApplicationPolicy()
+    }
+
+    func removeAllowedApplication(_ bundleIdentifier: String) {
+        applicationPolicy.removeAllowed(bundleIdentifier, defaults: languageDefaults)
+        applyApplicationPolicy()
+    }
+
+    func addDeniedApplication(_ bundleIdentifier: String) {
+        applicationPolicy.addDenied(bundleIdentifier, defaults: languageDefaults)
+        applyApplicationPolicy()
+    }
+
+    func removeDeniedApplication(_ bundleIdentifier: String) {
+        applicationPolicy.removeDenied(bundleIdentifier, defaults: languageDefaults)
+        applyApplicationPolicy()
+    }
+
+    func isMandatoryDeniedApplication(_ bundleIdentifier: String) -> Bool {
+        applicationPolicy.mandatoryDenylist.contains(bundleIdentifier)
+    }
+
+    func applicationDisplayName(_ bundleIdentifier: String) -> String {
+        applicationPolicy.displayName(for: bundleIdentifier)
+    }
+
+    func revalidateScreenRecordingPermission() async {
+        guard monitoringSessionActive, !permission.hasAccess() else { return }
+        await handleRevokedScreenRecordingPermission()
+    }
+
+    private func pauseCapture(reason: CapturePauseReason) async {
         guard monitoringSessionActive else { return }
         do {
+            timedPauseTask?.cancel()
+            timedPauseTask = nil
             cancelOCR()
             try await captureCoordinator.pause()
             capturePaused = true
+            pauseReason = reason
             status = .paused
         } catch {
             handleCaptureFailure(error)
@@ -191,9 +332,13 @@ final class AppModel: ObservableObject {
     }
 
     func stop() async {
+        timedPauseTask?.cancel()
+        timedPauseTask = nil
         cancelOCR()
         monitoringSessionActive = false
         capturePaused = false
+        pauseReason = nil
+        screenLocked = false
         status = .stopped
         errorMessage = nil
         showsPermissionScreen = false
@@ -201,8 +346,15 @@ final class AppModel: ObservableObject {
         latestChangeReport = nil
         latestBrokerRoute = nil
         latestDiagnostics = nil
+        result = nil
+        currentApplicationBundleID = nil
+        currentApplicationName = nil
+        currentWebsiteOrigin = nil
+        pausedApplicationBundleIDs.removeAll(keepingCapacity: false)
+        pausedWebsiteOrigins.removeAll(keepingCapacity: false)
         await captureCoordinator.stop()
         await inputBroker.clearTransientState()
+        retentionState = .cleared
     }
 
     func loadAvailableDisplays() async {
@@ -303,6 +455,44 @@ final class AppModel: ObservableObject {
         }
 
         let page = request.pageState
+        recordBrowserExtensionConnection(request.browser)
+        currentApplicationBundleID = request.browser.applicationBundleIdentifier
+        currentApplicationName = request.browser.rawValue.capitalized
+        currentWebsiteOrigin = WebsitePrivacyPolicy.origin(for: page.url)
+
+        guard monitoringSessionActive else {
+            return .failure(
+                .connected,
+                requestId: request.requestId,
+                errorCode: "watching_stopped"
+            )
+        }
+        guard !capturePaused else {
+            return .failure(
+                .connected,
+                requestId: request.requestId,
+                errorCode: "watching_paused"
+            )
+        }
+        guard applicationPolicy.permits(request.browser.applicationBundleIdentifier),
+              !pausedApplicationBundleIDs.contains(
+                request.browser.applicationBundleIdentifier
+              ) else {
+            return .failure(
+                .connected,
+                requestId: request.requestId,
+                errorCode: "application_paused"
+            )
+        }
+        if let origin = currentWebsiteOrigin,
+           pausedWebsiteOrigins.contains(origin) {
+            return .failure(
+                .connected,
+                requestId: request.requestId,
+                errorCode: "website_paused"
+            )
+        }
+
         let event = InputEvent(
             requestID: requestID,
             source: .browserDOMReservedForFutureUse,
@@ -357,18 +547,31 @@ final class AppModel: ObservableObject {
         case .started:
             monitoringSessionActive = true
             capturePaused = false
+            pauseReason = nil
             status = .watching
+            retentionState = .transientMemoryOnly
             errorMessage = nil
             showsCaptureSelection = false
+        case let .selectionChanged(selection):
+            captureSelection = selection
         case .pausedForLock:
             if monitoringSessionActive {
+                screenLocked = true
                 capturePaused = true
+                if pauseReason == nil { pauseReason = .screenLocked }
                 status = .paused
             }
         case .resumedAfterUnlock:
             if monitoringSessionActive {
-                capturePaused = false
-                status = .watching
+                screenLocked = false
+                if pauseReason == .screenLocked {
+                    capturePaused = false
+                    pauseReason = nil
+                    status = .watching
+                } else if case let .timed(until) = pauseReason,
+                          until <= Date() {
+                    Task { await resumeAfterTimedPause(until: until) }
+                }
             }
         case let .regionsChanged(report):
             latestChangeReport = report
@@ -376,27 +579,49 @@ final class AppModel: ObservableObject {
             analyzeOCRFrameWhenReady(frame)
         case let .failed(message):
             cancelOCR()
+            timedPauseTask?.cancel()
+            timedPauseTask = nil
             monitoringSessionActive = false
             capturePaused = false
+            pauseReason = nil
+            screenLocked = false
             status = .error
             errorMessage = message
-            Task { await captureCoordinator.stop() }
+            retentionState = .cleared
+            Task {
+                await captureCoordinator.stop()
+                await inputBroker.clearTransientState()
+            }
         }
     }
 
     private func handleCaptureFailure(_ error: any Error) {
         cancelOCR()
+        timedPauseTask?.cancel()
+        timedPauseTask = nil
         monitoringSessionActive = false
         capturePaused = false
+        pauseReason = nil
+        screenLocked = false
         status = .error
         errorMessage = error.localizedDescription
-        Task { await captureCoordinator.stop() }
+        retentionState = .cleared
+        Task {
+            await captureCoordinator.stop()
+            await inputBroker.clearTransientState()
+        }
     }
 
     private func analyzeOCRFrameWhenReady(_ frame: OCRFrame) {
         // Keep at most one in-memory frame in the OCR/inference path. A later comparison frame
         // will be considered after this task releases its image and text.
         guard ocrTask == nil, monitoringSessionActive, !capturePaused else { return }
+        currentApplicationBundleID = frame.applicationBundleID
+        currentApplicationName = frame.sourceName
+        if let bundleIdentifier = frame.applicationBundleID {
+            guard applicationPolicy.permits(bundleIdentifier),
+                  !pausedApplicationBundleIDs.contains(bundleIdentifier) else { return }
+        }
         let taskID = UUID()
         ocrTaskID = taskID
         ocrTask = Task { [weak self] in
@@ -472,6 +697,68 @@ final class AppModel: ObservableObject {
             status = capturePaused ? .paused : .watching
         } else {
             status = .stopped
+        }
+    }
+
+    private func applyApplicationPolicy() {
+        applicationAllowlist = applicationPolicy.allowlist
+        applicationDenylist = applicationPolicy.denylist
+        captureCoordinator.configureApplicationPolicy(
+            allowlist: applicationAllowlist,
+            denylist: applicationDenylist
+        )
+        if monitoringSessionActive {
+            Task {
+                await stop()
+                errorMessage = String(
+                    localized: "Application privacy policy changed. Start watching again to apply the new capture filter.",
+                    locale: outputLanguage.locale
+                )
+            }
+        }
+    }
+
+    private func resumeAfterTimedPause(until: Date) async {
+        guard monitoringSessionActive,
+              pauseReason == .timed(until: until),
+              !screenLocked else { return }
+        guard permission.hasAccess() else {
+            await handleRevokedScreenRecordingPermission()
+            return
+        }
+        do {
+            try await captureCoordinator.resume()
+            capturePaused = false
+            pauseReason = nil
+            timedPauseTask = nil
+            retentionState = .transientMemoryOnly
+            status = .watching
+        } catch {
+            handleCaptureFailure(error)
+        }
+    }
+
+    private func handleRevokedScreenRecordingPermission() async {
+        await stop()
+        status = .requestingPermission
+        showsPermissionScreen = true
+        errorMessage = String(
+            localized: "Screen Recording permission was revoked. Watching has stopped. Restore access in System Settings before starting again.",
+            locale: outputLanguage.locale
+        )
+    }
+
+    private func recordBrowserExtensionConnection(_ browser: SafariBrowserPayload) {
+        let identifier = browser.rawValue
+        connectedBrowserExtensions.insert(identifier)
+        browserConnectionExpiryTasks[identifier]?.cancel()
+        let lifetime = browserConnectionLifetime
+        browserConnectionExpiryTasks[identifier] = Task { [weak self] in
+            let nanoseconds = UInt64(max(0.01, lifetime) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled else { return }
+            self?.connectedBrowserExtensions.remove(identifier)
+            self?.browserConnectionExpiryTasks[identifier] = nil
         }
     }
 

@@ -35,6 +35,13 @@ final class LocalInferenceSidecar {
     private var terminationObserver: NSObjectProtocol?
     var modelLoadingHandler: ((Bool) -> Void)?
 
+    var diagnosticsBackend: InferenceBackendKind {
+        switch backend {
+        case .fake: .fake
+        case .openvino: .openVINO
+        }
+    }
+
     convenience init() {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

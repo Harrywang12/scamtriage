@@ -13,7 +13,10 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
     private var notificationTokens: [NSObjectProtocol] = []
     private var paused = false
     private var pausedForLock = false
+    private var pausedBeforeLock = false
     private var stopping = false
+    private var applicationAllowlist: Set<String> = []
+    private var applicationDenylist: Set<String> = []
 
     override convenience init() {
         self.init(picker: SCContentSharingPicker.shared)
@@ -41,7 +44,8 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
 
         let configuration = Self.pickerConfiguration(
             for: mode,
-            bundleIdentifier: Bundle.main.bundleIdentifier
+            bundleIdentifier: Bundle.main.bundleIdentifier,
+            deniedBundleIdentifiers: applicationDenylist
         )
         // AppModel creates this coordinator before SwiftUI has installed the app's window.
         // Activating the system picker that early can leave ReplayKit without a Control Center
@@ -56,13 +60,21 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
 
     static func pickerConfiguration(
         for mode: CaptureMode,
-        bundleIdentifier: String?
+        bundleIdentifier: String?,
+        deniedBundleIdentifiers: Set<String> = []
     ) -> SCContentSharingPickerConfiguration {
         var configuration = SCContentSharingPickerConfiguration()
         configuration.allowedPickerModes = pickerModes(for: mode)
-        configuration.excludedBundleIDs = bundleIdentifier.map { [$0] } ?? []
+        var excludedBundleIDs = deniedBundleIdentifiers
+        if let bundleIdentifier { excludedBundleIDs.insert(bundleIdentifier) }
+        configuration.excludedBundleIDs = excludedBundleIDs.sorted()
         configuration.allowsChangingSelectedContent = false
         return configuration
+    }
+
+    func configureApplicationPolicy(allowlist: Set<String>, denylist: Set<String>) {
+        applicationAllowlist = allowlist
+        applicationDenylist = denylist
     }
 
     func availableDisplays() async throws -> [CaptureDisplayOption] {
@@ -86,12 +98,11 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             throw CaptureCoordinatorError.selectedContentUnavailable
         }
 
-        let ownApplication = content.applications.first { $0.processID == getpid() }
         let ownWindows = content.windows.filter { $0.owningApplication?.processID == getpid() }
         let selections = selectedDisplays.map { display in
             let filter = self.filter(
                 for: display,
-                excluding: ownApplication,
+                applications: content.applications,
                 ownWindows: ownWindows
             )
             return CaptureStreamSelection(
@@ -100,6 +111,18 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
                 displayID: String(display.displayID)
             )
         }
+        eventHandler?(
+            .selectionChanged(
+                CaptureSelectionSnapshot(
+                    displayNames: selections.map(\.sourceName),
+                    applicationBundleIDs: explicitlyAllowedApplications(in: content.applications)
+                        .map(\.bundleIdentifier),
+                    applicationNames: explicitlyAllowedApplications(in: content.applications)
+                        .map(\.applicationName),
+                    windowTitles: []
+                )
+            )
+        )
         try await replaceSessions(with: selections)
     }
 
@@ -124,6 +147,7 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
         stopping = true
         paused = false
         pausedForLock = false
+        pausedBeforeLock = false
         let oldSessions = sessions
         sessions = []
         oldSessions.forEach { $0.clearFrameData() }
@@ -142,16 +166,18 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             let selectedFilter: SCContentFilter
             if filter.style == .display, let display = filter.includedDisplays.first {
                 let content = try await SCShareableContent.current
-                let ownApplication = content.applications.first { $0.processID == getpid() }
                 let ownWindows = content.windows.filter {
                     $0.owningApplication?.processID == getpid()
                 }
                 selectedFilter = self.filter(
                     for: display,
-                    excluding: ownApplication,
+                    applications: content.applications,
                     ownWindows: ownWindows
                 )
             } else {
+                guard selectedApplications(in: filter).allSatisfy({ applicationIsPermitted($0) }) else {
+                    throw CaptureCoordinatorError.applicationExcluded
+                }
                 selectedFilter = filter
             }
 
@@ -159,6 +185,19 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
             let includedApplication = selectedFilter.includedApplications.only
             let includedWindow = selectedFilter.includedWindows.only
             let includedDisplay = selectedFilter.includedDisplays.only
+            let applications = selectedApplications(in: selectedFilter)
+            eventHandler?(
+                .selectionChanged(
+                    CaptureSelectionSnapshot(
+                        displayNames: selectedFilter.includedDisplays.map {
+                            screenName(for: $0.displayID)
+                        },
+                        applicationBundleIDs: applications.map(\.bundleIdentifier),
+                        applicationNames: applications.map(\.applicationName),
+                        windowTitles: selectedFilter.includedWindows.compactMap(\.title)
+                    )
+                )
+            )
             try await replaceSessions(
                 with: [
                     CaptureStreamSelection(
@@ -211,17 +250,55 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
 
     private func filter(
         for display: SCDisplay,
-        excluding ownApplication: SCRunningApplication?,
+        applications: [SCRunningApplication],
         ownWindows: [SCWindow]
     ) -> SCContentFilter {
-        if let ownApplication {
+        if !applicationAllowlist.isEmpty {
             return SCContentFilter(
                 display: display,
-                excludingApplications: [ownApplication],
+                including: permittedApplications(in: applications),
+                exceptingWindows: []
+            )
+        }
+        let excludedApplications = applications.filter { application in
+            applicationDenylist.contains(application.bundleIdentifier)
+        }
+        if !excludedApplications.isEmpty {
+            return SCContentFilter(
+                display: display,
+                excludingApplications: excludedApplications,
                 exceptingWindows: []
             )
         }
         return SCContentFilter(display: display, excludingWindows: ownWindows)
+    }
+
+    private func permittedApplications(
+        in applications: [SCRunningApplication]
+    ) -> [SCRunningApplication] {
+        applications.filter(applicationIsPermitted)
+    }
+
+    private func explicitlyAllowedApplications(
+        in applications: [SCRunningApplication]
+    ) -> [SCRunningApplication] {
+        guard !applicationAllowlist.isEmpty else { return [] }
+        return permittedApplications(in: applications)
+    }
+
+    private func applicationIsPermitted(_ application: SCRunningApplication) -> Bool {
+        let bundleIdentifier = application.bundleIdentifier
+        return !applicationDenylist.contains(bundleIdentifier)
+            && (applicationAllowlist.isEmpty || applicationAllowlist.contains(bundleIdentifier))
+    }
+
+    private func selectedApplications(in filter: SCContentFilter) -> [SCRunningApplication] {
+        let windowApplications = filter.includedWindows.compactMap(\.owningApplication)
+        let applications = filter.includedApplications + windowApplications
+        return applications.reduce(into: []) { result, application in
+            guard !result.contains(where: { $0.processID == application.processID }) else { return }
+            result.append(application)
+        }
     }
 
     private func containsOwnContent(_ filter: SCContentFilter) -> Bool {
@@ -291,8 +368,13 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
     }
 
     private func handleSessionLocked() async {
-        guard !sessions.isEmpty, !paused else { return }
+        guard !sessions.isEmpty, !pausedForLock else { return }
         pausedForLock = true
+        pausedBeforeLock = paused
+        if paused {
+            eventHandler?(.pausedForLock)
+            return
+        }
         do {
             try await pause()
             eventHandler?(.pausedForLock)
@@ -304,6 +386,11 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
     private func handleSessionUnlocked() async {
         guard pausedForLock, !sessions.isEmpty else { return }
         pausedForLock = false
+        if pausedBeforeLock {
+            pausedBeforeLock = false
+            eventHandler?(.resumedAfterUnlock)
+            return
+        }
         do {
             try await resume()
             eventHandler?(.resumedAfterUnlock)

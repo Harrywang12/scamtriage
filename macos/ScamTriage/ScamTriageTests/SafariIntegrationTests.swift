@@ -74,6 +74,8 @@ final class SafariIntegrationTests: XCTestCase {
             languageDefaults: defaults
         )
         model.outputLanguage = .arabic
+        await model.startWatching()
+        await model.confirmCaptureSelection()
         let envelope = validEnvelope()
         let request = SafariBridgeRequest(
             schemaVersion: envelope.schemaVersion,
@@ -111,6 +113,8 @@ final class SafariIntegrationTests: XCTestCase {
             captureCoordinator: SafariStubCaptureCoordinator(),
             inputBroker: InputBroker(stage2Client: client)
         )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
         let envelope = validEnvelope(browser: .chrome)
         let response = await model.handleSafariBridgeRequest(
             SafariBridgeRequest(
@@ -128,6 +132,120 @@ final class SafariIntegrationTests: XCTestCase {
         let event = try XCTUnwrap(recordedEvent)
         XCTAssertEqual(event.applicationBundleID, "com.google.Chrome")
         XCTAssertEqual(event.metadata.sourceSpecific["browser"], "chrome")
+    }
+
+    func testBrowserExtensionCannotAnalyzeWhileWatchingIsOff() async {
+        let client = SafariRecordingClient()
+        let model = AppModel(
+            client: client,
+            permission: SafariStubPermission(),
+            captureCoordinator: SafariStubCaptureCoordinator(),
+            inputBroker: InputBroker(stage2Client: client)
+        )
+        let envelope = validEnvelope()
+
+        let response = await model.handleSafariBridgeRequest(
+            SafariBridgeRequest(
+                schemaVersion: envelope.schemaVersion,
+                requestId: envelope.requestId,
+                browser: envelope.browser,
+                windowId: envelope.windowId!,
+                tabId: envelope.tabId!,
+                pageState: envelope.state!
+            )
+        )
+
+        XCTAssertFalse(response.accepted)
+        XCTAssertEqual(response.connectionState, .connected)
+        XCTAssertEqual(response.errorCode, "watching_stopped")
+        let event = await client.lastEvent()
+        XCTAssertNil(event)
+    }
+
+    func testPausedWebsiteRejectsLaterExtensionContentWithoutRetainingPageText() async {
+        let client = SafariRecordingClient()
+        let model = AppModel(
+            client: client,
+            permission: SafariStubPermission(),
+            captureCoordinator: SafariStubCaptureCoordinator(),
+            inputBroker: InputBroker(stage2Client: client)
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+        let envelope = validEnvelope()
+        let request = SafariBridgeRequest(
+            schemaVersion: envelope.schemaVersion,
+            requestId: envelope.requestId,
+            browser: envelope.browser,
+            windowId: envelope.windowId!,
+            tabId: envelope.tabId!,
+            pageState: envelope.state!
+        )
+        _ = await model.handleSafariBridgeRequest(request)
+        model.pauseThisWebsite()
+
+        let response = await model.handleSafariBridgeRequest(request)
+
+        XCTAssertFalse(response.accepted)
+        XCTAssertEqual(response.errorCode, "website_paused")
+        XCTAssertEqual(model.pausedWebsiteOrigins, ["https://fixture.example.test"])
+    }
+
+    func testConnectedExtensionDiagnosticExpiresAfterDisconnectionWindow() async throws {
+        let client = SafariRecordingClient()
+        let model = AppModel(
+            client: client,
+            permission: SafariStubPermission(),
+            captureCoordinator: SafariStubCaptureCoordinator(),
+            inputBroker: InputBroker(stage2Client: client),
+            browserConnectionLifetime: 0.02
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+        let envelope = validEnvelope()
+        _ = await model.handleSafariBridgeRequest(
+            SafariBridgeRequest(
+                schemaVersion: envelope.schemaVersion,
+                requestId: envelope.requestId,
+                browser: envelope.browser,
+                windowId: envelope.windowId!,
+                tabId: envelope.tabId!,
+                pageState: envelope.state!
+            )
+        )
+
+        XCTAssertEqual(model.connectedBrowserExtensions, ["safari"])
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertTrue(model.connectedBrowserExtensions.isEmpty)
+    }
+
+    func testPauseThisApplicationRejectsLaterExtensionContentFromThatBrowser() async {
+        let client = SafariRecordingClient()
+        let model = AppModel(
+            client: client,
+            permission: SafariStubPermission(),
+            captureCoordinator: SafariStubCaptureCoordinator(),
+            inputBroker: InputBroker(stage2Client: client)
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+        let envelope = validEnvelope(browser: .chrome)
+        let request = SafariBridgeRequest(
+            schemaVersion: envelope.schemaVersion,
+            requestId: envelope.requestId,
+            browser: envelope.browser,
+            windowId: envelope.windowId!,
+            tabId: envelope.tabId!,
+            pageState: envelope.state!
+        )
+        _ = await model.handleSafariBridgeRequest(request)
+        model.pauseThisApplication()
+
+        let response = await model.handleSafariBridgeRequest(request)
+
+        XCTAssertFalse(response.accepted)
+        XCTAssertEqual(response.errorCode, "application_paused")
+        XCTAssertEqual(model.pausedApplicationBundleIDs, ["com.google.Chrome"])
     }
 
     private func validEnvelope(
@@ -184,7 +302,7 @@ private final class SafariStubPermission: ScreenRecordingPermissionProviding {
 private final class SafariStubCaptureCoordinator: ScreenCaptureCoordinating {
     var eventHandler: ((CaptureCoordinatorEvent) -> Void)?
 
-    func presentSystemPicker(for mode: CaptureMode) {}
+    func presentSystemPicker(for mode: CaptureMode) { eventHandler?(.started) }
     func availableDisplays() async throws -> [CaptureDisplayOption] { [] }
     func startDisplays(ids: Set<CGDirectDisplayID>) async throws {}
     func pause() async throws {}

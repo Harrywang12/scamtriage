@@ -637,6 +637,24 @@ final class InputBrokerTests: XCTestCase {
         XCTAssertEqual(callCount, 0)
     }
 
+    func testClearingTransientStateRemovesDuplicateHashes() async throws {
+        let broker = InputBroker(stage2Client: RecordingStage2Client())
+        let event = InputEvent(
+            source: .pastedText,
+            text: "Please review this ordinary appointment reminder."
+        )
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let first = try await broker.submit(event, receivedAt: now)
+        let duplicate = try await broker.submit(event, receivedAt: now.addingTimeInterval(1))
+        await broker.clearTransientState()
+        let afterClear = try await broker.submit(event, receivedAt: now.addingTimeInterval(2))
+
+        XCTAssertEqual(first.route, .noAnalysis)
+        XCTAssertEqual(duplicate.route, .duplicateSuppressed)
+        XCTAssertEqual(afterClear.route, .noAnalysis)
+    }
+
     func testUnicodeAndWhitespaceNormalizationPreservesSafetyFormatting() {
         let decomposed = "  CAFE\u{301}\tPay CA$1,250.00\nhttps://ExAmple.ca/a?b=1 +1 (416) 555-0123! "
         let precomposed = "café Pay CA$1,250.00 https://example.ca/a?b=1 +1 (416) 555-0123!"

@@ -48,6 +48,12 @@ final class LocalizationTests: XCTestCase {
             "Processing", "Transport", "Developer", "Localization Diagnostics",
             "A language is not marked supported until every validation gate passes.",
             "Interface", "OCR", "Model output", "Native review", "Claim", "Not validated",
+            "WATCHING", "WATCHING PAUSED", "Pause for Five Minutes",
+            "Pause This Application", "Pause This Website", "Stop Watching",
+            "Application allowlist", "Application denylist", "Privacy Diagnostics",
+            "Capture state", "Selected displays", "Selected applications",
+            "Connected browser extensions", "Retention state", "Inference backend",
+            "Screenshot retention", "OCR text retention", "Analysis history",
         ]
 
         XCTAssertEqual(requiredKeys.subtracting(strings.keys), [])

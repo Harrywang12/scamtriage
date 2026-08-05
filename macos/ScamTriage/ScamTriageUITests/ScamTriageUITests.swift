@@ -25,14 +25,26 @@ final class ScamTriageUITests: XCTestCase {
     @MainActor
     func testMainWindowContainsPhaseOneControls() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments += [
+            "-ApplePersistenceIgnoreState", "YES",
+            "-outputLanguage", "en",
+        ]
         app.launch()
 
         let startWatchingButton = app.buttons["startWatchingButton"]
         if !startWatchingButton.waitForExistence(timeout: 3) {
-            // A menu-bar scene can outlive the main WindowGroup in macOS test
-            // state restoration. Open the app's standard new window command.
+            // XCUI can launch into another full-screen Space while the app's
+            // restored window remains open elsewhere. Bring that window to the
+            // foreground before creating a replacement.
             app.activate()
+            app.menuBars.menuBarItems["Window"].click()
+            let mainWindowItem = app.menuItems["Scam Triage"]
+            if mainWindowItem.exists {
+                mainWindowItem.click()
+            }
+        }
+
+        if !startWatchingButton.waitForExistence(timeout: 3) {
             app.menuBars.menuBarItems["File"].click()
             app.menuItems["New Scam Triage Window"].click()
         }

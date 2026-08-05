@@ -48,6 +48,32 @@ describe("extractPage", () => {
     expect(serialized).not.toContain("<form");
   });
 
+  it("proves password and credit-card form values never enter the extracted payload", () => {
+    const document = new JSDOM(
+      `<!doctype html><main>
+        <p>Visible account warning</p>
+        <form>
+          <input type="password" value="phase11-password-secret">
+          <input name="credit-card-number" value="4111111111111111">
+          <input autocomplete="cc-csc" value="123">
+          <button type="submit">Continue</button>
+        </form>
+      </main>`,
+      { url: "https://checkout.example.test/" },
+    ).window.document;
+
+    const payload = JSON.stringify(extractPage(document));
+
+    expect(payload).not.toContain("phase11-password-secret");
+    expect(payload).not.toContain("4111111111111111");
+    expect(payload).not.toContain('"123"');
+    expect(JSON.parse(payload).formFields).toEqual([
+      { type: "password", present: true },
+      { type: "credit_card", present: true },
+      { type: "credit_card", present: true },
+    ]);
+  });
+
   it("prioritizes message-like text when the extraction budget is small", async () => {
     const page = extractPage(await fixture("phishing-page.html"), { maxTextLength: 85 });
 

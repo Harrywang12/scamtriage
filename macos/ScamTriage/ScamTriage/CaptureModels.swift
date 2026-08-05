@@ -34,6 +34,20 @@ nonisolated struct CaptureDisplayOption: Identifiable, Equatable, Sendable {
     let height: Int
 }
 
+nonisolated struct CaptureSelectionSnapshot: Equatable, Sendable {
+    let displayNames: [String]
+    let applicationBundleIDs: [String]
+    let applicationNames: [String]
+    let windowTitles: [String]
+
+    static let empty = CaptureSelectionSnapshot(
+        displayNames: [],
+        applicationBundleIDs: [],
+        applicationNames: [],
+        windowTitles: []
+    )
+}
+
 nonisolated enum ChangeKind: Equatable, Sendable {
     case baseline
     case unchanged
@@ -85,6 +99,7 @@ nonisolated struct OCRFrame: @unchecked Sendable {
 
 enum CaptureCoordinatorEvent: Sendable {
     case started
+    case selectionChanged(CaptureSelectionSnapshot)
     case pausedForLock
     case resumedAfterUnlock
     case regionsChanged(ChangedRegionReport)
@@ -97,6 +112,7 @@ protocol ScreenCaptureCoordinating: AnyObject {
     var eventHandler: ((CaptureCoordinatorEvent) -> Void)? { get set }
 
     func presentSystemPicker(for mode: CaptureMode)
+    func configureApplicationPolicy(allowlist: Set<String>, denylist: Set<String>)
     func availableDisplays() async throws -> [CaptureDisplayOption]
     func startDisplays(ids: Set<CGDirectDisplayID>) async throws
     func pause() async throws
@@ -104,10 +120,15 @@ protocol ScreenCaptureCoordinating: AnyObject {
     func stop() async
 }
 
+extension ScreenCaptureCoordinating {
+    func configureApplicationPolicy(allowlist: Set<String>, denylist: Set<String>) {}
+}
+
 enum CaptureCoordinatorError: LocalizedError {
     case noDisplaysSelected
     case selectedContentUnavailable
     case unsupportedPickerMode
+    case applicationExcluded
 
     var errorDescription: String? {
         switch self {
@@ -117,6 +138,8 @@ enum CaptureCoordinatorError: LocalizedError {
             String(localized: "The selected screen content is no longer available.")
         case .unsupportedPickerMode:
             String(localized: "This capture mode is not available in the system picker.")
+        case .applicationExcluded:
+            String(localized: "The selected application is excluded by the privacy policy.")
         }
     }
 }

@@ -23,17 +23,32 @@ struct MenuBarView: View {
             }
             .disabled(!model.canStart)
 
-            Button {
-                Task { await model.pause() }
+            Menu {
+                Button("Pause for Five Minutes") {
+                    Task { await model.pauseForFiveMinutes() }
+                }
+                .disabled(!model.canPause)
+                Button("Pause This Application") {
+                    model.pauseThisApplication()
+                }
+                .disabled(!model.canPauseCurrentApplication)
+                Button("Pause This Website") {
+                    model.pauseThisWebsite()
+                }
+                .disabled(!model.canPauseCurrentWebsite)
+                Divider()
+                Button("Pause Until Resumed") {
+                    Task { await model.pause() }
+                }
+                .disabled(!model.canPause)
             } label: {
                 Label("Pause", systemImage: "pause.fill")
             }
-            .disabled(!model.canPause)
 
             Button(role: .destructive) {
                 Task { await model.stop() }
             } label: {
-                Label("Stop", systemImage: "stop.fill")
+                Label("Stop Watching", systemImage: "stop.fill")
             }
             .disabled(!model.canStop)
 

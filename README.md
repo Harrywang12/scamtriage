@@ -22,7 +22,12 @@ complete String Catalog and `_locales` resources for English, French, Simplified
 and Punjabi. The selected explanation language is stored locally and passed to inference, and Arabic
 uses right-to-left layout. These languages remain validation targets rather than claimed support:
 native-speaker review is pending, and this macOS Vision runtime does not advertise Punjabi OCR.
-Audio is not implemented.
+Watching remains off until the user starts it and is then identified by a persistent app and menu-bar
+indicator. Timed, application, website, and stop controls are available; application allow/deny
+policies include mandatory exclusions for Scam Triage, Keychain Access, and common password
+managers. Locking the Mac pauses capture, and stopping clears capture frames, OCR work, and broker
+hashes. Privacy diagnostics expose capture and retention metadata without displaying captured
+content. Analysis history remains off. Audio is not implemented.
 
 The inference socket is created at:
 

@@ -17,6 +17,26 @@ final class ScreenCaptureCoordinatorTests: XCTestCase {
         XCTAssertFalse(configuration.allowsChangingSelectedContent)
     }
 
+    func testPickerExcludesTheConfiguredPrivacyDenylist() {
+        let configuration = ScreenCaptureCoordinator.pickerConfiguration(
+            for: .applications,
+            bundleIdentifier: "harrisonwang.ScamTriage",
+            deniedBundleIdentifiers: [
+                "com.apple.keychainaccess",
+                "com.1password.1password",
+            ]
+        )
+
+        XCTAssertEqual(
+            Set(configuration.excludedBundleIDs),
+            [
+                "harrisonwang.ScamTriage",
+                "com.apple.keychainaccess",
+                "com.1password.1password",
+            ]
+        )
+    }
+
     func testPickerActivatesOnlyWhenPresented() {
         let picker = RecordingContentSharingPicker()
         let coordinator = ScreenCaptureCoordinator(picker: picker)

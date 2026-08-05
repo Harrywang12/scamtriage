@@ -17,7 +17,11 @@ struct ScamTriageApp: App {
                 .environment(\.locale, model.outputLanguage.locale)
                 .environment(\.layoutDirection, model.outputLanguage.layoutDirection)
         } label: {
-            Label("Scam Triage", systemImage: menuBarIcon)
+            Label {
+                Text(menuBarTitle)
+            } icon: {
+                Image(systemName: menuBarIcon)
+            }
         }
 
         Settings {
@@ -35,5 +39,11 @@ struct ScamTriageApp: App {
             return "pause.circle.fill"
         }
         return "checkmark.shield"
+    }
+
+    private var menuBarTitle: LocalizedStringResource {
+        if model.isWatchingActive { return "WATCHING" }
+        if model.capturePaused { return "WATCHING PAUSED" }
+        return "Scam Triage"
     }
 }

@@ -8,6 +8,9 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if model.monitoringSessionActive {
+                monitoringBanner
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -103,17 +106,36 @@ struct ContentView: View {
             .disabled(!model.canStart)
             .accessibilityIdentifier("startWatchingButton")
 
-            Button {
-                Task { await model.pause() }
+            Menu {
+                Button("Pause for Five Minutes") {
+                    Task { await model.pauseForFiveMinutes() }
+                }
+                .disabled(!model.canPause)
+
+                Button("Pause This Application") {
+                    model.pauseThisApplication()
+                }
+                .disabled(!model.canPauseCurrentApplication)
+
+                Button("Pause This Website") {
+                    model.pauseThisWebsite()
+                }
+                .disabled(!model.canPauseCurrentWebsite)
+
+                Divider()
+
+                Button("Pause Until Resumed") {
+                    Task { await model.pause() }
+                }
+                .disabled(!model.canPause)
             } label: {
                 Label("Pause", systemImage: "pause.fill")
             }
-            .disabled(!model.canPause)
 
             Button(role: .destructive) {
                 Task { await model.stop() }
             } label: {
-                Label("Stop", systemImage: "stop.fill")
+                Label("Stop Watching", systemImage: "stop.fill")
             }
             .disabled(!model.canStop)
 
@@ -124,6 +146,31 @@ struct ContentView: View {
             }
         }
         .controlSize(.large)
+    }
+
+    private var monitoringBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: model.capturePaused ? "pause.circle.fill" : "eye.circle.fill")
+                .font(.title2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(monitoringHeadline)
+                    .font(.headline.weight(.heavy))
+                Text(monitoringDetail)
+                    .font(.caption)
+            }
+            Spacer()
+            Button("Stop Watching", role: .destructive) {
+                Task { await model.stop() }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.white.opacity(0.24))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 11)
+        .background(model.capturePaused ? Color.orange : Color.red)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("persistentWatchingIndicator")
     }
 
     private var pasteSection: some View {
@@ -203,5 +250,15 @@ struct ContentView: View {
 
     private var startWatchingLabel: LocalizedStringResource {
         model.capturePaused ? "Resume" : "Start Watching"
+    }
+
+    private var monitoringHeadline: LocalizedStringResource {
+        model.capturePaused ? "WATCHING PAUSED" : "WATCHING"
+    }
+
+    private var monitoringDetail: LocalizedStringResource {
+        model.capturePaused
+            ? "Screen capture and browser analysis are paused."
+            : "Screen capture and browser analysis are active."
     }
 }
