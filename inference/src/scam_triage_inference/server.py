@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import signal
 import socket
@@ -10,7 +11,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .backend import FakeModelBackend, ModelBackend
+from .backend import FakeModelBackend, ModelBackend, OpenVINOModelBackend
+from .configuration import BackendKind, InferenceConfiguration
 from .models import InputEvent
 
 MAX_MESSAGE_BYTES = 1_048_576
@@ -19,6 +21,16 @@ MAX_SOCKET_PATH_BYTES = 103
 
 def default_socket_path() -> Path:
     return Path.home() / "Library" / "Application Support" / "ScamTriage" / "inference.sock"
+
+
+def create_backend(configuration: InferenceConfiguration) -> ModelBackend:
+    if configuration.backend is BackendKind.FAKE:
+        return FakeModelBackend()
+    return OpenVINOModelBackend(
+        configuration.model_path,
+        max_input_tokens=configuration.max_input_tokens,
+        max_output_tokens=configuration.max_output_tokens,
+    )
 
 
 class InferenceServer:
@@ -108,9 +120,31 @@ class InferenceServer:
 
 
 def main() -> None:
+    environment = InferenceConfiguration.from_environment()
     parser = argparse.ArgumentParser(description="Run the offline Scam Triage inference sidecar")
     parser.add_argument("--socket", type=Path, default=default_socket_path())
+    parser.add_argument(
+        "--backend",
+        type=BackendKind,
+        choices=list(BackendKind),
+        default=environment.backend,
+    )
+    parser.add_argument("--model-path", type=Path, default=environment.model_path)
+    parser.add_argument(
+        "--max-input-tokens", type=int, default=environment.max_input_tokens
+    )
+    parser.add_argument(
+        "--max-output-tokens", type=int, default=environment.max_output_tokens
+    )
     args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    configuration = InferenceConfiguration(
+        backend=args.backend,
+        model_path=args.model_path,
+        max_input_tokens=args.max_input_tokens,
+        max_output_tokens=args.max_output_tokens,
+    )
 
     stop_event = threading.Event()
 
@@ -120,9 +154,12 @@ def main() -> None:
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
 
-    server = InferenceServer(args.socket)
+    if configuration.backend is BackendKind.OPENVINO:
+        print("Scam Triage is loading the local OpenVINO model", flush=True)
+    backend = create_backend(configuration)
+    server = InferenceServer(args.socket, backend=backend)
     server.prepare()
-    print(f"Scam Triage inference ready at {args.socket}")
+    print(f"Scam Triage inference ready at {args.socket}", flush=True)
     server.serve_forever(stop_event)
 
 

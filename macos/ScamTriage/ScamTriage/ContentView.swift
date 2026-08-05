@@ -165,7 +165,7 @@ struct ContentView: View {
                 Button {
                     Task { await model.analyzePastedText() }
                 } label: {
-                    if model.status == .processing {
+                    if model.status == .processing || model.status == .loadingModel {
                         ProgressView()
                             .controlSize(.small)
                     } else {
@@ -195,7 +195,7 @@ struct ContentView: View {
         switch model.status {
         case .watching: .green
         case .paused, .requestingPermission: .orange
-        case .processing: .blue
+        case .loadingModel, .processing: .blue
         case .warning, .error: .red
         case .stopped: .secondary
         }

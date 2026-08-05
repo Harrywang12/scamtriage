@@ -5,6 +5,7 @@ enum AppStatus: String, CaseIterable, Sendable {
     case requestingPermission
     case watching
     case paused
+    case loadingModel
     case processing
     case warning
     case error
@@ -15,6 +16,7 @@ enum AppStatus: String, CaseIterable, Sendable {
         case .requestingPermission: "Screen Recording permission needed"
         case .watching: "Watching"
         case .paused: "Paused"
+        case .loadingModel: "Loading local model"
         case .processing: "Analyzing locally"
         case .warning: "Review this result"
         case .error: "Action needed"

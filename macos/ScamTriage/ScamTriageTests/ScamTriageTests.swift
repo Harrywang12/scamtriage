@@ -11,6 +11,7 @@ final class ScamTriageTests: XCTestCase {
                 "requestingPermission",
                 "watching",
                 "paused",
+                "loadingModel",
                 "processing",
                 "warning",
                 "error",

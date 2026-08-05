@@ -12,6 +12,9 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+openvino = [
+    "openvino-genai>=2025.4,<2027",
+]
 
 [project.scripts]
 scam-triage-inference = "scam_triage_inference.server:main"

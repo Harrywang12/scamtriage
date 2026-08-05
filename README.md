@@ -5,7 +5,7 @@ Scam Triage is a privacy-first macOS application for reviewing suspicious text l
 ## Implemented phases
 
 The current implementation provides the native SwiftUI window and menu-bar interface, private
-Unix-socket IPC, deterministic fake inference, ScreenCaptureKit monitoring, changed-region
+Unix-socket IPC, configurable fake or OpenVINO inference, ScreenCaptureKit monitoring, changed-region
 detection, local Apple Vision OCR, shared Manifest V3 browser extraction, Safari native messaging,
 and Chrome/Chromium native messaging. Only changed rectangles are cropped and recognized; OCR
 text and images remain in memory. Browser DOM, accessibility, Vision OCR, manual scan, and paste
@@ -14,8 +14,10 @@ hashing, preserves application/window/tab isolation, merges matching URL metadat
 DOM > accessibility > OCR > paste priority. OCR remains available for browser PDFs, dialogs,
 images, restricted pages, and disconnected extensions. The broker then runs the auditable
 five-category heuristic gate, applies per-context Stage 2 cooldowns, and routes only escalated,
-adequate-confidence content to deterministic fake inference. Developer builds expose in-memory
-gate and routing diagnostics. Audio, localization, and real model inference are not implemented.
+adequate-confidence content to Stage 2 inference. The real backend loads one local OpenVINO GenAI
+`LLMPipeline` on CPU, uses bounded prompts and generation, validates JSON with Pydantic, verifies
+quoted evidence, and performs one repair retry before returning `UNCERTAIN`. Developer builds expose
+in-memory gate and routing diagnostics. Audio and localization are not implemented.
 
 The inference socket is created at:
 
@@ -30,21 +32,33 @@ or external network service is used.
 
 - macOS with Xcode
 - Python 3.11
-- A virtual environment at `inference/.venv` with the project development dependencies installed
+- The preconverted OpenVINO model at `models/qwen2.5-1.5b-int4` for real inference
+- A virtual environment at `inference/.venv` with the project dependencies installed
 
 To create the Python environment:
 
 ```bash
 cd inference
 python3.11 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+.venv/bin/pip install -e '.[dev,openvino]'
 ```
 
 ## Run
 
-Running the `ScamTriage` scheme in Xcode starts the local fake-inference sidecar automatically when
-the Debug app first needs analysis. It uses the Python environment at `inference/.venv` and stops
-the process when the app exits.
+Running the `ScamTriage` scheme in Xcode starts the local inference sidecar automatically when the
+Debug app first needs Stage 2 analysis. Fake inference remains the default for deterministic
+development and tests. Select the real backend before launching the app or development script:
+
+```bash
+export SCAM_TRIAGE_MODEL_BACKEND=openvino
+export SCAM_TRIAGE_MODEL_PATH="$PWD/models/qwen2.5-1.5b-int4"
+scripts/run_dev.sh
+```
+
+The model path is configurable so a larger preconverted OpenVINO model can be substituted without
+changing the backend interface. The app shows `Loading local model` until the model is ready. Scam
+Triage never downloads or converts a model at startup; the configured model directory must already
+contain the OpenVINO model and tokenizer artifacts.
 
 Alternatively, run the complete development launcher from a terminal:
 
@@ -59,6 +73,12 @@ reuses that process instead of starting a second one.
 
 ```bash
 scripts/test_all.sh
+```
+
+Benchmark the real backend with a fixed, non-user fixture:
+
+```bash
+PYTHONPATH=inference/src inference/.venv/bin/python scripts/benchmark_model.py --iterations 3
 ```
 
 Manual OCR checks are documented in [`docs/manual-ocr-testing.md`](docs/manual-ocr-testing.md).

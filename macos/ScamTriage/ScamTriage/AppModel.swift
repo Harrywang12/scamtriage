@@ -75,6 +75,14 @@ final class AppModel: ObservableObject {
                 }
             }
         )
+        inferenceSidecar?.modelLoadingHandler = { [weak self] isLoading in
+            guard let self else { return }
+            if isLoading {
+                self.status = .loadingModel
+            } else if self.status == .loadingModel {
+                self.status = .processing
+            }
+        }
         captureCoordinator.eventHandler = { [weak self] event in
             self?.handleCaptureEvent(event)
         }
@@ -115,6 +123,7 @@ final class AppModel: ObservableObject {
     var canAnalyzePaste: Bool {
         !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && status != .processing
+            && status != .loadingModel
     }
 
     func startWatching() async {
@@ -216,7 +225,7 @@ final class AppModel: ObservableObject {
 
     func analyzePastedText() async {
         let text = pasteText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, status != .processing else { return }
+        guard !text.isEmpty, status != .processing, status != .loadingModel else { return }
 
         status = .processing
         errorMessage = nil

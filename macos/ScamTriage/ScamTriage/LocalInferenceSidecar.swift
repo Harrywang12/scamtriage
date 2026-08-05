@@ -3,6 +3,11 @@ import Foundation
 
 @MainActor
 final class LocalInferenceSidecar {
+    enum Backend: String, Sendable {
+        case fake
+        case openvino
+    }
+
     enum StartupError: LocalizedError {
         case missingPython(URL)
         case exitedBeforeReady(Int32)
@@ -15,7 +20,7 @@ final class LocalInferenceSidecar {
             case .exitedBeforeReady(let status):
                 "Local inference exited before it was ready (status \(status))."
             case .timedOut:
-                "Local inference did not become ready within five seconds."
+                "Local inference did not become ready before the startup timeout."
             }
         }
     }
@@ -23,8 +28,12 @@ final class LocalInferenceSidecar {
     let socketURL: URL
     private let pythonURL: URL
     private let inferenceRoot: URL
+    private let backend: Backend
+    private let modelURL: URL
+    private let startupTimeoutSeconds: Double
     private var process: Process?
     private var terminationObserver: NSObjectProtocol?
+    var modelLoadingHandler: ((Bool) -> Void)?
 
     convenience init() {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
@@ -33,17 +42,39 @@ final class LocalInferenceSidecar {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let inferenceRoot = repositoryRoot.appending(path: "inference", directoryHint: .isDirectory)
+        let environment = ProcessInfo.processInfo.environment
+        let backend = Backend(rawValue: environment["SCAM_TRIAGE_MODEL_BACKEND"] ?? "fake") ?? .fake
+        let modelURL = environment["SCAM_TRIAGE_MODEL_PATH"].map {
+            URL(fileURLWithPath: $0)
+        } ?? repositoryRoot
+            .appending(path: "models", directoryHint: .isDirectory)
+            .appending(path: "qwen2.5-1.5b-int4", directoryHint: .isDirectory)
         self.init(
             socketURL: UnixSocketClient.defaultSocketURL(),
             pythonURL: inferenceRoot.appending(path: ".venv/bin/python", directoryHint: .notDirectory),
-            inferenceRoot: inferenceRoot
+            inferenceRoot: inferenceRoot,
+            backend: backend,
+            modelURL: modelURL
         )
     }
 
-    init(socketURL: URL, pythonURL: URL, inferenceRoot: URL) {
+    init(
+        socketURL: URL,
+        pythonURL: URL,
+        inferenceRoot: URL,
+        backend: Backend = .fake,
+        modelURL: URL? = nil,
+        startupTimeoutSeconds: Double = 120
+    ) {
         self.socketURL = socketURL
         self.pythonURL = pythonURL
         self.inferenceRoot = inferenceRoot
+        self.backend = backend
+        self.modelURL = modelURL ?? inferenceRoot
+            .deletingLastPathComponent()
+            .appending(path: "models", directoryHint: .isDirectory)
+            .appending(path: "qwen2.5-1.5b-int4", directoryHint: .isDirectory)
+        self.startupTimeoutSeconds = startupTimeoutSeconds
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil,
@@ -78,7 +109,12 @@ final class LocalInferenceSidecar {
 
         let process = Process()
         process.executableURL = pythonURL
-        process.arguments = ["-m", "scam_triage_inference.server", "--socket", socketURL.path]
+        process.arguments = [
+            "-m", "scam_triage_inference.server",
+            "--socket", socketURL.path,
+            "--backend", backend.rawValue,
+            "--model-path", modelURL.path,
+        ]
         process.currentDirectoryURL = inferenceRoot
         var environment = ProcessInfo.processInfo.environment
         environment["PYTHONPATH"] = inferenceRoot.appending(path: "src", directoryHint: .isDirectory).path
@@ -86,11 +122,21 @@ final class LocalInferenceSidecar {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
 
-        try process.run()
-        self.process = process
+        let reportsModelLoading = backend == .openvino
+        if reportsModelLoading {
+            modelLoadingHandler?(true)
+        }
         do {
+            try process.run()
+            self.process = process
             try await waitUntilReady(process)
+            if reportsModelLoading {
+                modelLoadingHandler?(false)
+            }
         } catch {
+            if reportsModelLoading {
+                modelLoadingHandler?(false)
+            }
             stop()
             throw error
         }
@@ -106,7 +152,8 @@ final class LocalInferenceSidecar {
     }
 
     private func waitUntilReady(_ process: Process) async throws {
-        for _ in 0..<100 {
+        let attempts = max(1, Int(startupTimeoutSeconds / 0.05))
+        for _ in 0..<attempts {
             if UnixSocketClient.isServerReachable(at: socketURL) {
                 return
             }
