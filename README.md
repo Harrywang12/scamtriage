@@ -35,12 +35,18 @@ python3.11 -m venv .venv
 
 ## Run
 
+Running the `ScamTriage` scheme in Xcode starts the local fake-inference sidecar automatically when
+the Debug app first needs analysis. It uses the Python environment at `inference/.venv` and stops
+the process when the app exits.
+
+Alternatively, run the complete development launcher from a terminal:
+
 ```bash
 scripts/run_dev.sh
 ```
 
-The script starts the local inference process, builds the app, launches it, and stops the sidecar
-when the app exits.
+The script starts the local inference process before launching the app. The Debug app detects and
+reuses that process instead of starting a second one.
 
 ## Test
 

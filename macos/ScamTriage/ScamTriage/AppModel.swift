@@ -21,15 +21,23 @@ final class AppModel: ObservableObject {
     private let permission: any ScreenRecordingPermissionProviding
     private let captureCoordinator: any ScreenCaptureCoordinating
     private let ocrService: any OCRServicing
+    private let inferenceSidecar: LocalInferenceSidecar?
+    private var inferenceStartupTask: Task<Void, Error>?
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
 
     convenience init() {
+#if DEBUG
+        let inferenceSidecar = LocalInferenceSidecar()
+#else
+        let inferenceSidecar: LocalInferenceSidecar? = nil
+#endif
         self.init(
             client: UnixSocketClient(),
             permission: ScreenRecordingPermission(),
             captureCoordinator: ScreenCaptureCoordinator(),
-            ocrService: VisionOCRService()
+            ocrService: VisionOCRService(),
+            inferenceSidecar: inferenceSidecar
         )
     }
 
@@ -49,12 +57,14 @@ final class AppModel: ObservableObject {
         client: any AnalysisClient,
         permission: any ScreenRecordingPermissionProviding,
         captureCoordinator: any ScreenCaptureCoordinating,
-        ocrService: any OCRServicing = VisionOCRService()
+        ocrService: any OCRServicing = VisionOCRService(),
+        inferenceSidecar: LocalInferenceSidecar? = nil
     ) {
         self.client = client
         self.permission = permission
         self.captureCoordinator = captureCoordinator
         self.ocrService = ocrService
+        self.inferenceSidecar = inferenceSidecar
         captureCoordinator.eventHandler = { [weak self] event in
             self?.handleCaptureEvent(event)
         }
@@ -187,6 +197,7 @@ final class AppModel: ObservableObject {
         let event = InputEvent(source: .paste, text: text, language: language)
 
         do {
+            try await waitForInferenceStartup()
             let analysis = try await client.analyze(event)
             guard analysis.isValid(for: event) else {
                 throw IPCError.invalidResponse(ValidationError.invalidResult)
@@ -281,6 +292,7 @@ final class AppModel: ObservableObject {
                 language: outputLanguage,
                 metadata: InputMetadata(ocrConfidence: ocr.confidence)
             )
+            try await waitForInferenceStartup()
             let analysis = try await client.analyze(event)
             guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
             guard analysis.isValid(for: event) else {
@@ -306,6 +318,16 @@ final class AppModel: ObservableObject {
         } else {
             status = .stopped
         }
+    }
+
+    private func waitForInferenceStartup() async throws {
+        guard let inferenceSidecar else { return }
+        if inferenceStartupTask == nil {
+            inferenceStartupTask = Task {
+                try await inferenceSidecar.start()
+            }
+        }
+        try await inferenceStartupTask?.value
     }
 
     private func cancelOCR() {

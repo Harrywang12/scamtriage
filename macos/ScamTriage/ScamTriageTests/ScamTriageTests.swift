@@ -218,7 +218,7 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(model.status, .warning)
     }
 
-    func testUnixSocketClientInteroperatesWithPythonServer() async throws {
+    func testAppModelStartsLocalInferenceBeforeAnalysis() async throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -239,34 +239,28 @@ final class ScamTriageTests: XCTestCase {
         )
         let socketURL = directory.appending(path: "inference.sock")
 
-        let process = Process()
-        process.executableURL = pythonURL
-        process.arguments = ["-m", "scam_triage_inference.server", "--socket", socketURL.path]
-        process.currentDirectoryURL = inferenceRoot
-        var environment = ProcessInfo.processInfo.environment
-        environment["PYTHONPATH"] = inferenceRoot.appending(path: "src").path
-        process.environment = environment
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
+        let sidecar = LocalInferenceSidecar(
+            socketURL: socketURL,
+            pythonURL: pythonURL,
+            inferenceRoot: inferenceRoot
+        )
 
         defer {
-            if process.isRunning {
-                process.terminate()
-                process.waitUntilExit()
-            }
+            sidecar.stop()
             try? FileManager.default.removeItem(at: directory)
         }
 
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: socketURL.path) {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: socketURL.path))
-
-        let result = try await UnixSocketClient(socketURL: socketURL).analyze(
-            InputEvent(source: .paste, text: "CRA final notice: pay a fee immediately.")
+        let model = AppModel(
+            client: UnixSocketClient(socketURL: socketURL),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: StubCaptureCoordinator(),
+            inferenceSidecar: sidecar
         )
+        model.pasteText = "CRA final notice: pay a fee immediately."
+        await model.analyzePastedText()
 
+        XCTAssertTrue(UnixSocketClient.isServerReachable(at: socketURL))
+        let result = try XCTUnwrap(model.result)
         XCTAssertEqual(result.verdict, .suspicious)
         XCTAssertEqual(result.source, .paste)
         XCTAssertTrue(result.redFlags.allSatisfy {

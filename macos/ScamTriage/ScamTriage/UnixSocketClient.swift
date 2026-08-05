@@ -50,6 +50,19 @@ struct UnixSocketClient: AnalysisClient {
             .appending(path: "inference.sock", directoryHint: .notDirectory)
     }
 
+    nonisolated static func isServerReachable(at socketURL: URL) -> Bool {
+        let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { return false }
+        defer { Darwin.close(descriptor) }
+
+        do {
+            try connect(descriptor: descriptor, path: socketURL.path)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func analyze(_ event: InputEvent) async throws -> ScamAnalysisResult {
         let socketURL = socketURL
         return try await Task.detached {
