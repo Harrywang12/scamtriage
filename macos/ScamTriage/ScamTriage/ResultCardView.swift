@@ -11,8 +11,13 @@ struct ResultCardView: View {
                     Label(result.verdict.displayName, systemImage: verdictIcon)
                         .font(.title3.weight(.bold))
                         .foregroundStyle(verdictColor)
-                    Text(result.scamType)
-                        .font(.headline)
+                    if let localizedScamType = result.localizedScamType {
+                        Text(localizedScamType)
+                            .font(.headline)
+                    } else {
+                        Text(verbatim: result.scamType)
+                            .font(.headline)
+                    }
                 }
 
                 Spacer()
@@ -76,7 +81,20 @@ struct ResultCardView: View {
         .accessibilityIdentifier("analysisResultCard")
     }
 
-    private func metadata(label: String, value: String) -> some View {
+    private func metadata(label: LocalizedStringResource, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.callout.weight(.medium))
+        }
+    }
+
+    private func metadata(
+        label: LocalizedStringResource,
+        value: LocalizedStringResource
+    ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.caption)

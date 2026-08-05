@@ -18,21 +18,21 @@ enum IPCError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .socketPathTooLong:
-            "The local inference socket path is too long."
+            String(localized: "The local inference socket path is too long.")
         case .connectionFailed(let reason):
-            "Could not connect to local inference: \(reason)"
+            "\(String(localized: "Could not connect to local inference:")) \(reason)"
         case .writeFailed(let reason):
-            "Could not send text to local inference: \(reason)"
+            "\(String(localized: "Could not send text to local inference:")) \(reason)"
         case .requestTooLarge:
-            "The text is too large for local inference."
+            String(localized: "The text is too large for local inference.")
         case .responseTooLarge:
-            "Local inference returned an oversized response."
+            String(localized: "Local inference returned an oversized response.")
         case .incompleteResponse:
-            "Local inference returned an incomplete response."
+            String(localized: "Local inference returned an incomplete response.")
         case .emptyResponse:
-            "Local inference closed without returning a result."
+            String(localized: "Local inference closed without returning a result.")
         case .invalidResponse:
-            "Local inference returned an invalid result."
+            String(localized: "Local inference returned an invalid result.")
         }
     }
 }

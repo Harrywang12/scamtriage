@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import ScamTriage
 
 @MainActor
@@ -183,6 +184,47 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertFalse(model.monitoringSessionActive)
     }
 
+    func testSelectedExplanationLanguagePersistsAndIsSentForAnalysis() async throws {
+        let suiteName = "ScamTriageTests.Language.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let client = RecordingClient()
+        let model = AppModel(
+            client: client,
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: StubCaptureCoordinator(),
+            languageDefaults: defaults
+        )
+
+        XCTAssertEqual(model.outputLanguage, .english)
+        model.outputLanguage = .french
+        model.pasteText = "CRA final notice"
+        await model.analyzePastedText()
+
+        XCTAssertEqual(defaults.string(forKey: AppLanguage.storageKey), "fr")
+        let events = await client.events()
+        XCTAssertEqual(try XCTUnwrap(events.first).language, "fr")
+
+        let restored = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: StubCaptureCoordinator(),
+            languageDefaults: defaults
+        )
+        XCTAssertEqual(restored.outputLanguage, .french)
+    }
+
+    func testInvalidSavedLanguageFallsBackToEnglishAndArabicUsesRTL() throws {
+        let suiteName = "ScamTriageTests.LanguageFallback.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set("unsupported", forKey: AppLanguage.storageKey)
+
+        XCTAssertEqual(AppLanguage.saved(in: defaults), .english)
+        XCTAssertEqual(AppLanguage.arabic.layoutDirection, .rightToLeft)
+        XCTAssertEqual(AppLanguage.french.layoutDirection, .leftToRight)
+    }
+
     func testPasteAnalysisRejectsQuoteThatIsNotInInput() async {
         let invalid = ScamAnalysisResult(
             verdict: .suspicious,
@@ -208,6 +250,9 @@ final class ScamTriageTests: XCTestCase {
     }
 
     func testChangedRegionOCRIsSentToFakeInferenceAsScreenText() async throws {
+        let suiteName = "ScamTriageTests.OCRLanguage.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
         let coordinator = StubCaptureCoordinator()
         let client = RecordingClient()
         let ocrResult = VisionOCRResult(
@@ -227,8 +272,10 @@ final class ScamTriageTests: XCTestCase {
             client: client,
             permission: StubPermission(hasAccess: true),
             captureCoordinator: coordinator,
-            ocrService: StubOCRService(result: ocrResult)
+            ocrService: StubOCRService(result: ocrResult),
+            languageDefaults: defaults
         )
+        model.outputLanguage = .simplifiedChinese
         await model.startWatching()
         await model.confirmCaptureSelection()
 
@@ -256,6 +303,7 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(event.applicationBundleID, "com.apple.mail")
         XCTAssertEqual(event.windowID, "42")
         XCTAssertEqual(event.metadata.ocrConfidence, 0.91)
+        XCTAssertEqual(event.language, "zh-Hans")
         XCTAssertEqual(model.status, .warning)
     }
 

@@ -13,6 +13,10 @@ await Promise.all([
   cp(resolve(extensionRoot, "safari-manifest.json"), resolve(resources, "manifest.json")),
 ]);
 
+const localeDestination = resolve(resources, "_locales");
+await rm(localeDestination, { recursive: true, force: true });
+await cp(resolve(extensionRoot, "_locales"), localeDestination, { recursive: true });
+
 const assetDestination = resolve(resources, "assets");
 await rm(assetDestination, { recursive: true, force: true });
 await cp(resolve(dist, "assets"), assetDestination, { recursive: true });

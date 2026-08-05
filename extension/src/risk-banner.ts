@@ -1,6 +1,14 @@
 import type { ScamAnalysisResultPayload } from "./protocol";
+import { browserUILanguage, directionForLanguage, message, type MessageKey } from "./i18n";
 
 const HOST_ID = "scam-triage-risk-banner-host";
+
+const verdictMessage: Record<ScamAnalysisResultPayload["verdict"], MessageKey> = {
+  SCAM: "verdict_scam",
+  SUSPICIOUS: "verdict_suspicious",
+  SAFE: "verdict_safe",
+  UNCERTAIN: "verdict_uncertain",
+};
 
 function shortReason(result: ScamAnalysisResultPayload): string {
   const reason = result.red_flags[0]?.reason || result.scam_type || result.next_step;
@@ -18,6 +26,9 @@ export class RiskBannerController {
     const host = this.document.createElement("div");
     host.id = HOST_ID;
     host.setAttribute("data-scam-triage-owned", "true");
+    const uiLanguage = browserUILanguage();
+    host.lang = uiLanguage;
+    host.dir = directionForLanguage(uiLanguage);
     const shadow = host.attachShadow({ mode: this.shadowMode });
 
     const style = this.document.createElement("style");
@@ -31,6 +42,7 @@ export class RiskBannerController {
         box-shadow: 0 18px 50px rgba(8,24,18,.28);
         font: 500 13px/1.42 "Avenir Next", Avenir, sans-serif;
       }
+      :host([dir="rtl"]) aside { inset: 18px auto auto 18px; direction: rtl; }
       .top { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
       .pip { width: 8px; height: 8px; border-radius: 50%; background: #ee9c53; box-shadow: 0 0 0 4px rgba(238,156,83,.18); }
       strong { font: 700 11px/1.2 "Avenir Next", Avenir, sans-serif; letter-spacing: .11em; text-transform: uppercase; }
@@ -55,7 +67,7 @@ export class RiskBannerController {
     pip.className = "pip";
     pip.setAttribute("aria-hidden", "true");
     const level = this.document.createElement("strong");
-    level.textContent = `${result.verdict} · Scam Triage`;
+    level.textContent = `${message(verdictMessage[result.verdict])} · ${message("extension_name")}`;
     top.append(pip, level);
 
     const reason = this.document.createElement("p");
@@ -65,12 +77,12 @@ export class RiskBannerController {
     const open = this.document.createElement("button");
     open.className = "open";
     open.type = "button";
-    open.textContent = "Open Full Explanation";
+    open.textContent = message("open_full_explanation");
     open.addEventListener("click", openFullExplanation);
     const dismiss = this.document.createElement("button");
     dismiss.className = "dismiss";
     dismiss.type = "button";
-    dismiss.textContent = "Dismiss";
+    dismiss.textContent = message("dismiss");
     dismiss.addEventListener("click", () => this.dismiss());
     actions.append(open, dismiss);
     banner.append(top, reason, actions);

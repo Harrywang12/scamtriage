@@ -26,6 +26,7 @@ def make_event(
     text: str,
     categories: list[str] | None = None,
     evidence: dict[str, list[str]] | None = None,
+    language: str = "auto",
 ) -> InputEvent:
     return InputEvent(
         request_id=uuid4(),
@@ -33,6 +34,7 @@ def make_event(
         captured_at=datetime.now(UTC),
         text=text,
         normalized_text=" ".join(text.split()),
+        language=language,
         metadata=InputMetadata(
             categories_from_gate=categories or [],
             gate_evidence=evidence or {},
@@ -44,14 +46,17 @@ def valid_generated_json(
     *,
     quote: str = "CRA",
     verdict: str = "SUSPICIOUS",
+    language: str = "en",
+    reason: str = "It claims to represent the CRA.",
+    next_step: str = "Contact the CRA through its official website.",
 ) -> str:
     return json.dumps(
         {
             "verdict": verdict,
             "scam_type": "government impersonation",
-            "red_flags": [{"quote": quote, "reason": "It claims to represent the CRA."}],
-            "next_step": "Contact the CRA through its official website.",
-            "language": "en",
+            "red_flags": [{"quote": quote, "reason": reason}],
+            "next_step": next_step,
+            "language": language,
             "confidence": 0.82,
         }
     )
@@ -176,6 +181,53 @@ def test_openvino_backend_validates_and_maps_model_output() -> None:
     assert result.source is event.source
     assert result.gate_categories == ["money", "urgency", "authority"]
     assert len(engine.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("language", "reason", "next_step"),
+    [
+        ("en", "It claims to represent the CRA.", "Contact the CRA independently."),
+        ("fr", "Le message prétend représenter l’ARC.", "Contactez l’ARC séparément."),
+        ("zh-Hans", "该消息声称代表加拿大税务局。", "请通过官方渠道联系加拿大税务局。"),
+        ("ar", "تدّعي الرسالة أنها من وكالة الإيرادات الكندية.", "اتصل بالوكالة عبر قناة رسمية."),
+        ("pa", "ਸੁਨੇਹਾ CRA ਵੱਲੋਂ ਹੋਣ ਦਾ ਦਾਅਵਾ ਕਰਦਾ ਹੈ।", "ਅਧਿਕਾਰਤ ਸਾਧਨ ਰਾਹੀਂ CRA ਨਾਲ ਸੰਪਰਕ ਕਰੋ।"),
+    ],
+)
+def test_openvino_backend_requests_and_validates_initial_explanation_languages(
+    language: str,
+    reason: str,
+    next_step: str,
+) -> None:
+    engine = StubGenerationEngine(
+        [
+            valid_generated_json(
+                language=language,
+                reason=reason,
+                next_step=next_step,
+            )
+        ]
+    )
+    backend = OpenVINOModelBackend(Path("unused"), engine=engine)
+
+    result = backend.analyze(make_event("CRA final notice: pay now.", language=language))
+
+    request = json.loads(engine.calls[0][0][1]["content"])
+    assert request["output_language"] == language
+    assert result.language == language
+    assert result.red_flags[0].reason == reason
+    assert result.next_step == next_step
+
+
+def test_openvino_backend_retries_output_in_the_wrong_language() -> None:
+    engine = StubGenerationEngine(
+        [valid_generated_json(language="en"), valid_generated_json(language="fr")]
+    )
+    backend = OpenVINOModelBackend(Path("unused"), engine=engine)
+
+    result = backend.analyze(make_event("CRA final notice: pay now.", language="fr"))
+
+    assert result.language == "fr"
+    assert len(engine.calls) == 2
 
 
 def test_openvino_backend_requires_preinstalled_model_artifacts(tmp_path: Path) -> None:

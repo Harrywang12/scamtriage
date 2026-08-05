@@ -61,14 +61,19 @@ final class SafariIntegrationTests: XCTestCase {
     }
 
     func testValidSafariEventFlowsThroughInputBrokerAndReturnsStructuredResult() async throws {
+        let suiteName = "SafariIntegrationTests.Language.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
         let client = SafariRecordingClient()
         let broker = InputBroker(stage2Client: client)
         let model = AppModel(
             client: client,
             permission: SafariStubPermission(),
             captureCoordinator: SafariStubCaptureCoordinator(),
-            inputBroker: broker
+            inputBroker: broker,
+            languageDefaults: defaults
         )
+        model.outputLanguage = .arabic
         let envelope = validEnvelope()
         let request = SafariBridgeRequest(
             schemaVersion: envelope.schemaVersion,
@@ -95,6 +100,7 @@ final class SafariIntegrationTests: XCTestCase {
         XCTAssertEqual(event.url, "https://fixture.example.test/message")
         XCTAssertEqual(event.metadata.browserContentKind, .visiblePage)
         XCTAssertEqual(event.metadata.browserExtensionConnection, .connected)
+        XCTAssertEqual(event.language, "ar")
     }
 
     func testChromeEventPreservesChromeApplicationIdentity() async throws {

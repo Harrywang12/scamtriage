@@ -59,6 +59,26 @@ final class VisionOCRServiceTests: XCTestCase {
         XCTAssertEqual(result.language, "zh-Hans")
     }
 
+    func testArabicFixture() async throws {
+        let fixture = OCRFixture(
+            language: "ar-SA",
+            selectedText: "إشعار نهائي: ادفع 500 دولار الآن"
+        )
+
+        let result = try await VisionOCRService().recognizeText(
+            in: fixture.image,
+            changedRectangles: [fixture.fullRectangle],
+            recognitionLanguages: [fixture.language]
+        )
+
+        XCTAssertTrue(result.recognizedText.contains("500"))
+        XCTAssertTrue(
+            result.recognizedText.contains("ادفع")
+                || result.recognizedText.contains("نهائي")
+        )
+        XCTAssertEqual(result.language, "ar-SA")
+    }
+
     func testNormalizationPreservesSafetyRelevantFormatting() {
         let input = "  Pay\tCA$1,250.00  at\nhttps://example.ca/a?b=1,  or call +1 (416) 555-0123! "
 

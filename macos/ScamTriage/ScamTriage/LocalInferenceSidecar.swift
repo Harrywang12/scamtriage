@@ -16,11 +16,11 @@ final class LocalInferenceSidecar {
         var errorDescription: String? {
             switch self {
             case .missingPython(let url):
-                "Local inference is not installed. Create the Python environment at \(url.deletingLastPathComponent().deletingLastPathComponent().path)."
+                "\(String(localized: "Local inference is not installed. Create the Python environment at:")) \(url.deletingLastPathComponent().deletingLastPathComponent().path)."
             case .exitedBeforeReady(let status):
-                "Local inference exited before it was ready (status \(status))."
+                "\(String(localized: "Local inference exited before it was ready. Status:")) \(status)."
             case .timedOut:
-                "Local inference did not become ready before the startup timeout."
+                String(localized: "Local inference did not become ready before the startup timeout.")
             }
         }
     }

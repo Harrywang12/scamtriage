@@ -32,7 +32,7 @@ describe("RiskBannerController", () => {
     expect(document.querySelector("#message")).toBe(originalMessage);
     expect(originalLink?.href).toBe("https://example.test/pay");
     const host = document.querySelector<HTMLElement>("[data-scam-triage-owned='true']")!;
-    expect(host.shadowRoot?.textContent).toContain("SUSPICIOUS · Scam Triage");
+    expect(host.shadowRoot?.textContent).toContain("Suspicious · Scam Triage");
     expect(host.shadowRoot?.textContent).toContain("Open Full Explanation");
     const buttons = host.shadowRoot?.querySelectorAll("button");
     (buttons?.[0] as HTMLButtonElement).click();
@@ -53,5 +53,23 @@ describe("RiskBannerController", () => {
 
     expect(document.querySelectorAll("[data-scam-triage-owned='true']")).toHaveLength(1);
     expect(document.querySelector("main")?.textContent).toBe("Untouched host page");
+  });
+
+  it("marks the injected Arabic interface as right-to-left", () => {
+    vi.stubGlobal("chrome", {
+      i18n: {
+        getUILanguage: () => "ar",
+        getMessage: () => "",
+      },
+    });
+    const document = new JSDOM("<main>Original page</main>").window.document;
+    const controller = new RiskBannerController(document, "open");
+
+    controller.show(result, vi.fn());
+
+    const host = document.querySelector<HTMLElement>("[data-scam-triage-owned='true']")!;
+    expect(host.dir).toBe("rtl");
+    expect(host.lang).toBe("ar");
+    vi.unstubAllGlobals();
   });
 });

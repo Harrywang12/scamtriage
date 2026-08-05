@@ -212,7 +212,7 @@ class OpenVINOModelBackend:
                 output = self._engine.generate(messages, self.max_output_tokens)
                 try:
                     generated = GeneratedAnalysis.model_validate_json(output)
-                    self._verify_quotes(generated, event.text)
+                    self._verify_generated_analysis(generated, event)
                 except (ValidationError, ValueError):
                     continue
                 succeeded = True
@@ -268,9 +268,18 @@ class OpenVINOModelBackend:
         ]
 
     @staticmethod
-    def _verify_quotes(generated: GeneratedAnalysis, input_text: str) -> None:
-        if any(flag.quote not in input_text for flag in generated.red_flags):
+    def _verify_generated_analysis(
+        generated: GeneratedAnalysis,
+        event: InputEvent,
+    ) -> None:
+        if any(flag.quote not in event.text for flag in generated.red_flags):
             raise ValueError("model returned a quote absent from the input")
+        expected_language = OpenVINOModelBackend._safe_language(
+            event.language,
+            auto_default="en",
+        )
+        if generated.language != expected_language:
+            raise ValueError("model returned an unexpected explanation language")
 
     @staticmethod
     def _result(generated: GeneratedAnalysis, event: InputEvent) -> ScamAnalysisResult:

@@ -17,7 +17,12 @@ five-category heuristic gate, applies per-context Stage 2 cooldowns, and routes 
 adequate-confidence content to Stage 2 inference. The real backend loads one local OpenVINO GenAI
 `LLMPipeline` on CPU, uses bounded prompts and generation, validates JSON with Pydantic, verifies
 quoted evidence, and performs one repair retry before returning `UNCERTAIN`. Developer builds expose
-in-memory gate and routing diagnostics. Audio and localization are not implemented.
+in-memory gate, routing, and localization diagnostics. Native and browser-extension interfaces have
+complete String Catalog and `_locales` resources for English, French, Simplified Chinese, Arabic,
+and Punjabi. The selected explanation language is stored locally and passed to inference, and Arabic
+uses right-to-left layout. These languages remain validation targets rather than claimed support:
+native-speaker review is pending, and this macOS Vision runtime does not advertise Punjabi OCR.
+Audio is not implemented.
 
 The inference socket is created at:
 

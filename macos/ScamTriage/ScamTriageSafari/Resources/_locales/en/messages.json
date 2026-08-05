@@ -1,10 +1,28 @@
 {
-    "extension_name": {
-        "message": "Scam Triage",
-        "description": "The display name for the extension."
-    },
-    "extension_description": {
-        "message": "Privately analyzes permitted visible webpage content using the local Scam Triage app.",
-        "description": "Description of what the extension does."
-    }
+  "extension_name": { "message": "Scam Triage", "description": "Extension name." },
+  "extension_description": { "message": "Privately analyzes permitted visible webpage content using the local Scam Triage app.", "description": "Extension description." },
+  "action_title": { "message": "Open Scam Triage", "description": "Toolbar action title." },
+  "private_page_scanner": { "message": "Private page scanner" },
+  "checking_this_page": { "message": "Checking this page…" },
+  "no_page_content_leaves": { "message": "No page content leaves your device." },
+  "scan_this_page": { "message": "Scan this page" },
+  "pause_on_website": { "message": "Pause on this website" },
+  "resume_on_website": { "message": "Resume on this website" },
+  "open_scam_triage": { "message": "Open Scam Triage" },
+  "visible_content_only": { "message": "Visible content only · processed locally" },
+  "unavailable_on_page": { "message": "Unavailable on this page" },
+  "scam_triage_connected": { "message": "Scam Triage connected" },
+  "scam_triage_not_running": { "message": "Scam Triage is not running" },
+  "local_connection_unavailable": { "message": "Local connection unavailable" },
+  "scanning_paused_detail": { "message": "Scanning is paused for this website." },
+  "connected_detail": { "message": "Connected to Scam Triage for private local analysis." },
+  "open_app_then_scan_detail": { "message": "Open Scam Triage, then scan this page again." },
+  "connection_unavailable_detail": { "message": "The local app connection is currently unavailable." },
+  "regular_webpage_detail": { "message": "Open a regular webpage to scan visible content." },
+  "open_full_explanation": { "message": "Open Full Explanation" },
+  "dismiss": { "message": "Dismiss" },
+  "verdict_scam": { "message": "Scam" },
+  "verdict_suspicious": { "message": "Suspicious" },
+  "verdict_safe": { "message": "Safe" },
+  "verdict_uncertain": { "message": "Uncertain" }
 }

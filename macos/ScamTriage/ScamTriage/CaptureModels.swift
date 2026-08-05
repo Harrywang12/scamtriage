@@ -9,7 +9,7 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .applications: "Applications"
         case .windows: "Windows"
@@ -112,11 +112,11 @@ enum CaptureCoordinatorError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noDisplaysSelected:
-            "Select at least one display."
+            String(localized: "Select at least one display.")
         case .selectedContentUnavailable:
-            "The selected screen content is no longer available."
+            String(localized: "The selected screen content is no longer available.")
         case .unsupportedPickerMode:
-            "This capture mode is not available in the system picker."
+            String(localized: "This capture mode is not available in the system picker.")
         }
     }
 }

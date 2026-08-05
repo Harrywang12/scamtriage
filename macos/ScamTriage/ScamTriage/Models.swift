@@ -10,7 +10,7 @@ enum AppStatus: String, CaseIterable, Sendable {
     case warning
     case error
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .stopped: "Stopped"
         case .requestingPermission: "Screen Recording permission needed"
@@ -32,7 +32,7 @@ nonisolated enum InputSource: String, Codable, Sendable {
     case browserDOMReservedForFutureUse = "browser_dom_reserved_for_future_use"
     case audioTranscriptReservedForFutureUse = "audio_transcript_reserved_for_future_use"
 
-    var displayName: String {
+    var displayName: LocalizedStringResource {
         switch self {
         case .pastedText: "Pasted text"
         case .accessibilityText: "Accessibility text"
@@ -252,7 +252,14 @@ nonisolated enum Verdict: String, Codable, Sendable {
     case safe = "SAFE"
     case uncertain = "UNCERTAIN"
 
-    var displayName: String { rawValue.capitalized }
+    var displayName: LocalizedStringResource {
+        switch self {
+        case .scam: "Scam"
+        case .suspicious: "Suspicious"
+        case .safe: "Safe"
+        case .uncertain: "Uncertain"
+        }
+    }
 }
 
 nonisolated struct RedFlag: Codable, Equatable, Identifiable, Sendable {
@@ -302,5 +309,38 @@ nonisolated struct ScamAnalysisResult: Codable, Equatable, Sendable {
         case confidence
         case source
         case gateCategories = "gate_categories"
+    }
+
+    var localizedScamType: LocalizedStringResource? {
+        switch scamType.lowercased() {
+        case "government impersonation", "authority impersonation":
+            "Government impersonation"
+        case "immigration fraud":
+            "Immigration fraud"
+        case "banking fraud":
+            "Banking fraud"
+        case "job fraud":
+            "Job fraud"
+        case "rental fraud":
+            "Rental fraud"
+        case "phishing or credential theft", "credential theft":
+            "Phishing or credential theft"
+        case "payment scam":
+            "Payment scam"
+        case "other scam":
+            "Other scam"
+        case "suspicious message":
+            "Suspicious message"
+        case "no strong scam indicators", "no specific scam pattern detected":
+            "No strong scam indicators"
+        case "insufficient evidence":
+            "Insufficient evidence"
+        case "low-confidence ocr":
+            "Low-confidence OCR"
+        case "limited warning context":
+            "Limited warning context"
+        default:
+            nil
+        }
     }
 }

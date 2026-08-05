@@ -13,10 +13,7 @@ struct PermissionView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Allow Screen Recording")
                     .font(.headline)
-                Text(
-                    "macOS requires Screen Recording access before watching can start. "
-                        + "Scam Triage will process future captures locally."
-                )
+                Text("macOS requires Screen Recording access before watching can start. Scam Triage will process future captures locally.")
                 .foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {

@@ -48,7 +48,7 @@ struct ChangedRegionOverlay: View {
 }
 
 private extension ChangeKind {
-    var label: String {
+    var label: LocalizedStringResource {
         switch self {
         case .baseline: "baseline"
         case .unchanged: "unchanged"

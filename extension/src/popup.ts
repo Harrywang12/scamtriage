@@ -1,4 +1,7 @@
 import type { BackgroundMessage, ContentCommand, PageStatus } from "./protocol";
+import { localizeDocument, message } from "./i18n";
+
+localizeDocument(document);
 
 const scanButton = document.querySelector<HTMLButtonElement>("#scan-page");
 const pauseButton = document.querySelector<HTMLButtonElement>("#pause-site");
@@ -38,28 +41,30 @@ function render(): void {
   statusDot?.classList.toggle("is-connected", nativeConnected);
   if (statusText) {
     statusText.textContent = !pageConnected
-      ? "Unavailable on this page"
+      ? message("unavailable_on_page")
       : nativeConnected
-        ? "Scam Triage connected"
+        ? message("scam_triage_connected")
         : pageStatus?.nativeConnection === "app_not_running"
-          ? "Scam Triage is not running"
-          : "Local connection unavailable";
+          ? message("scam_triage_not_running")
+          : message("local_connection_unavailable");
   }
   if (pageDetail) {
     pageDetail.textContent = pageConnected
       ? pageStatus?.paused
-        ? "Scanning is paused for this website."
+        ? message("scanning_paused_detail")
         : pageStatus?.nativeConnection === "connected"
-          ? "Connected to Scam Triage for private local analysis."
+          ? message("connected_detail")
           : pageStatus?.nativeConnection === "app_not_running"
-            ? "Open Scam Triage, then scan this page again."
-            : "The local app connection is currently unavailable."
-      : "Open a regular webpage to scan visible content.";
+            ? message("open_app_then_scan_detail")
+            : message("connection_unavailable_detail")
+      : message("regular_webpage_detail");
   }
   if (scanButton) scanButton.disabled = !pageConnected || pageStatus?.paused === true;
   if (pauseButton) {
     pauseButton.disabled = !pageConnected;
-    pauseButton.textContent = pageStatus?.paused ? "Resume on this website" : "Pause on this website";
+    pauseButton.textContent = pageStatus?.paused
+      ? message("resume_on_website")
+      : message("pause_on_website");
   }
 }
 

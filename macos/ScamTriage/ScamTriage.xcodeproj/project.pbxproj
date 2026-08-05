@@ -287,6 +287,10 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				fr,
+				"zh-Hans",
+				ar,
+				pa,
 				Base,
 			);
 			mainGroup = A58273523022935000602A31;

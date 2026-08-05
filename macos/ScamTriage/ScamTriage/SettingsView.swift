@@ -1,19 +1,25 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("outputLanguage") private var outputLanguage = "auto"
+    @ObservedObject var model: AppModel
     #if DEBUG
     @AppStorage("showChangedRegions") private var showChangedRegions = false
+    @State private var showsLocalizationDiagnostics = false
     #endif
 
     var body: some View {
         Form {
             Section("Analysis") {
-                Picker("Output language", selection: $outputLanguage) {
-                    Text("Automatic").tag("auto")
-                    Text("English").tag("en")
+                Picker("Explanation language", selection: $model.outputLanguage) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.displayName).tag(language)
+                    }
                 }
                 .pickerStyle(.menu)
+
+                Text("Explanations request this language from the local model. Validation status is available in developer diagnostics.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Privacy") {
@@ -26,11 +32,19 @@ struct SettingsView: View {
             #if DEBUG
             Section("Developer") {
                 Toggle("Show changed-region overlay", isOn: $showChangedRegions)
+                Button("Localization Diagnostics…") {
+                    showsLocalizationDiagnostics = true
+                }
             }
             #endif
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 340)
         .navigationTitle("Settings")
+        #if DEBUG
+        .sheet(isPresented: $showsLocalizationDiagnostics) {
+            LocalizationDiagnosticsView()
+        }
+        #endif
     }
 }

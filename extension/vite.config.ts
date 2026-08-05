@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, cp, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin, type UserConfig } from "vite";
 
@@ -11,6 +11,10 @@ function copyManifest(): Plugin {
     async closeBundle() {
       await mkdir(outputDirectory, { recursive: true });
       await copyFile(resolve(root, "manifest.json"), resolve(outputDirectory, "manifest.json"));
+      await rm(resolve(outputDirectory, "_locales"), { recursive: true, force: true });
+      await cp(resolve(root, "_locales"), resolve(outputDirectory, "_locales"), {
+        recursive: true,
+      });
     },
   };
 }

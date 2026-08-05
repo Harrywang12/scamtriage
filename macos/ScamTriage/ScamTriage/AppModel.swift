@@ -18,11 +18,17 @@ final class AppModel: ObservableObject {
     @Published var showsCaptureSelection = false
     @Published var captureMode: CaptureMode = .applications
     @Published var selectedDisplayIDs: Set<CGDirectDisplayID> = []
+    @Published var outputLanguage: AppLanguage {
+        didSet {
+            languageDefaults.set(outputLanguage.rawValue, forKey: AppLanguage.storageKey)
+        }
+    }
 
     private let inputBroker: any InputBrokering
     private let permission: any ScreenRecordingPermissionProviding
     private let captureCoordinator: any ScreenCaptureCoordinating
     private let ocrService: any OCRServicing
+    private let languageDefaults: UserDefaults
     private var browserBridgeServices: [SafariAppBridgeService] = []
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
@@ -62,8 +68,11 @@ final class AppModel: ObservableObject {
         ocrService: any OCRServicing = VisionOCRService(),
         inferenceSidecar: LocalInferenceSidecar? = nil,
         inputBroker: (any InputBrokering)? = nil,
-        enableSafariBridge: Bool = false
+        enableSafariBridge: Bool = false,
+        languageDefaults: UserDefaults = .standard
     ) {
+        self.languageDefaults = languageDefaults
+        outputLanguage = AppLanguage.saved(in: languageDefaults)
         self.permission = permission
         self.captureCoordinator = captureCoordinator
         self.ocrService = ocrService
@@ -158,7 +167,10 @@ final class AppModel: ObservableObject {
             showsCaptureSelection = true
             errorMessage = nil
         } else {
-            errorMessage = "Screen Recording permission was denied. Allow Scam Triage in System Settings, then try again."
+            errorMessage = String(
+                localized: "Screen Recording permission was denied. Allow Scam Triage in System Settings, then try again.",
+                locale: outputLanguage.locale
+            )
         }
     }
 
@@ -231,8 +243,11 @@ final class AppModel: ObservableObject {
         errorMessage = nil
         result = nil
 
-        let language = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
-        let event = InputEvent(source: .pastedText, text: text, language: language)
+        let event = InputEvent(
+            source: .pastedText,
+            text: text,
+            language: outputLanguage.rawValue
+        )
 
         do {
             let outcome = try await inputBroker.submit(event)
@@ -288,7 +303,6 @@ final class AppModel: ObservableObject {
         }
 
         let page = request.pageState
-        let outputLanguage = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
         let event = InputEvent(
             requestID: requestID,
             source: .browserDOMReservedForFutureUse,
@@ -299,7 +313,7 @@ final class AppModel: ObservableObject {
             browserTabID: request.tabId,
             url: page.url,
             text: page.analysisText,
-            language: outputLanguage,
+            language: outputLanguage.rawValue,
             metadata: InputMetadata(
                 browserContentKind: .visiblePage,
                 browserExtensionConnection: .connected,
@@ -405,7 +419,6 @@ final class AppModel: ObservableObject {
             guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
             guard !ocr.recognizedText.isEmpty else { return }
 
-            let outputLanguage = UserDefaults.standard.string(forKey: "outputLanguage") ?? "auto"
             let event = InputEvent(
                 source: .screenOCR,
                 applicationBundleID: frame.applicationBundleID,
@@ -413,7 +426,7 @@ final class AppModel: ObservableObject {
                 windowTitle: frame.windowTitle,
                 displayID: frame.displayID,
                 text: ocr.recognizedText,
-                language: outputLanguage,
+                language: outputLanguage.rawValue,
                 metadata: InputMetadata(
                     ocrConfidence: ocr.confidence,
                     sourceSpecific: [

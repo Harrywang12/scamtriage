@@ -94,7 +94,7 @@ struct ContentView: View {
                 Task { await model.startWatching() }
             } label: {
                 Label(
-                    model.capturePaused ? "Resume" : "Start Watching",
+                    startWatchingLabel,
                     systemImage: model.capturePaused ? "play.fill" : "eye.fill"
                 )
             }
@@ -199,5 +199,9 @@ struct ContentView: View {
         case .warning, .error: .red
         case .stopped: .secondary
         }
+    }
+
+    private var startWatchingLabel: LocalizedStringResource {
+        model.capturePaused ? "Resume" : "Start Watching"
     }
 }

@@ -7,17 +7,23 @@ struct ScamTriageApp: App {
     var body: some Scene {
         WindowGroup("Scam Triage", id: "main") {
             ContentView(model: model)
+                .environment(\.locale, model.outputLanguage.locale)
+                .environment(\.layoutDirection, model.outputLanguage.layoutDirection)
         }
         .defaultSize(width: 820, height: 680)
 
         MenuBarExtra {
             MenuBarView(model: model)
+                .environment(\.locale, model.outputLanguage.locale)
+                .environment(\.layoutDirection, model.outputLanguage.layoutDirection)
         } label: {
             Label("Scam Triage", systemImage: menuBarIcon)
         }
 
         Settings {
-            SettingsView()
+            SettingsView(model: model)
+                .environment(\.locale, model.outputLanguage.locale)
+                .environment(\.layoutDirection, model.outputLanguage.layoutDirection)
         }
     }
 

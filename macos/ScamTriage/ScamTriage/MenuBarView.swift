@@ -17,7 +17,7 @@ struct MenuBarView: View {
                 showMainWindow()
             } label: {
                 Label(
-                    model.capturePaused ? "Resume" : "Start Watching",
+                    startWatchingLabel,
                     systemImage: model.capturePaused ? "play.fill" : "eye.fill"
                 )
             }
@@ -68,5 +68,9 @@ struct MenuBarView: View {
     private func showMainWindow() {
         openWindow(id: "main")
         NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
+    private var startWatchingLabel: LocalizedStringResource {
+        model.capturePaused ? "Resume" : "Start Watching"
     }
 }

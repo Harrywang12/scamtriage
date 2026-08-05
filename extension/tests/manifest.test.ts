@@ -17,6 +17,7 @@ describe("extension privacy boundary", () => {
     };
 
     expect(manifest.manifest_version).toBe(3);
+    expect((manifest as { default_locale?: string }).default_locale).toBe("en");
     expect(manifest.permissions).toEqual(["activeTab", "storage", "nativeMessaging"]);
     expect(manifest.permissions).not.toEqual(
       expect.arrayContaining(["cookies", "history"]),
