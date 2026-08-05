@@ -279,15 +279,47 @@ def test_openvino_backend_reuses_pipeline_requests_timestamps_and_preserves_lang
     assert second.timestamp_availability is True
 
 
-def test_failure_cleans_session() -> None:
-    service = manager(FakeASRBackend(failure=RuntimeError("synthetic failure")))
+def test_failure_preserves_safe_diagnostics_and_cleans_session(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    private_failure_detail = "private backend failure detail 9f7a"
+    service = manager(FakeASRBackend(failure=RuntimeError(private_failure_detail)))
     request_id, session_id, owner_id = started_session(service)
     service.add_chunk(chunk_message(request_id, session_id, [0.25] * 1_600), owner_id)
+
+    with caplog.at_level(logging.ERROR), pytest.raises(ASRSessionError) as captured:
+        service.finish(session_id, request_id, owner_id)
+
+    assert captured.value.code == "asr_backend_runtime_failure"
+    assert captured.value.safe_message == "offline speech recognition runtime failed"
+    assert captured.value.diagnostics is not None
+    assert captured.value.diagnostics.audio_duration_seconds == 0.1
+    assert captured.value.diagnostics.chunk_count == 1
+    assert captured.value.diagnostics.transcription_seconds is not None
+    assert "failure_category=asr_backend_runtime_failure" in caplog.text
+    assert "failure_type=RuntimeError" in caplog.text
+    assert private_failure_detail not in caplog.text
+    assert service.active_session_count == 0
+
+
+@pytest.mark.parametrize("invalid_sample", [float("nan"), float("inf"), 1.01, -1.01])
+def test_invalid_pcm_samples_are_rejected_before_backend(invalid_sample: float) -> None:
+    backend = FakeASRBackend(failure=AssertionError("backend must not receive invalid PCM"))
+    service = manager(backend)
+    request_id, session_id, owner_id = started_session(service)
+    samples = [0.25] * 1_600
+    samples[800] = invalid_sample
+    service.add_chunk(chunk_message(request_id, session_id, samples), owner_id)
 
     with pytest.raises(ASRSessionError) as captured:
         service.finish(session_id, request_id, owner_id)
 
-    assert captured.value.code == "transcription_failed"
+    assert captured.value.code == "invalid_audio_samples"
+    assert captured.value.diagnostics is not None
+    assert captured.value.diagnostics.audio_duration_seconds == 0.1
+    assert captured.value.diagnostics.chunk_count == 1
+    assert captured.value.diagnostics.transcription_seconds is not None
+    assert backend.lifecycle_state.value == "ready"
     assert service.active_session_count == 0
 
 

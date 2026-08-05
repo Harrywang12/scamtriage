@@ -424,6 +424,16 @@ class ASRSessionManager:
 
         started = time.perf_counter()
         try:
+            if not _samples_are_normalized_finite_pcm(samples):
+                raise ASRSessionError(
+                    "invalid_audio_samples",
+                    "decoded audio samples are invalid",
+                    diagnostics=self._diagnostics(
+                        session,
+                        lifecycle_state=ASRLifecycleState.FAILED,
+                        transcription_seconds=time.perf_counter() - started,
+                    ),
+                )
             if _is_mostly_silence(samples):
                 result = BackendTranscription(segments=[], timestamp_availability=False)
                 uncertainty_reasons = ["mostly_silence"]
@@ -533,6 +543,7 @@ class ASRSessionManager:
         session: _AudioSession,
         samples: Sequence[float],
     ) -> BackendTranscription:
+        started = time.perf_counter()
         outcomes: queue.Queue[BackendTranscription | BaseException] = queue.Queue(maxsize=1)
 
         def work() -> None:
@@ -558,6 +569,7 @@ class ASRSessionManager:
                     diagnostics=self._diagnostics(
                         session,
                         lifecycle_state=ASRLifecycleState.CANCELLED,
+                        transcription_seconds=time.perf_counter() - started,
                         cancelled=True,
                     ),
                 )
@@ -570,6 +582,7 @@ class ASRSessionManager:
                     diagnostics=self._diagnostics(
                         session,
                         lifecycle_state=ASRLifecycleState.FAILED,
+                        transcription_seconds=time.perf_counter() - started,
                         timed_out=True,
                     ),
                 )
@@ -578,15 +591,42 @@ class ASRSessionManager:
             except queue.Empty:
                 continue
             if isinstance(outcome, BaseException):
+                transcription_seconds = time.perf_counter() - started
                 if isinstance(outcome, ASRCancelledError):
                     raise ASRSessionError(
                         "cancelled",
                         "audio transcription was cancelled",
                         lifecycle_state=ASRLifecycleState.CANCELLED,
+                        diagnostics=self._diagnostics(
+                            session,
+                            lifecycle_state=ASRLifecycleState.CANCELLED,
+                            transcription_seconds=transcription_seconds,
+                            cancelled=True,
+                        ),
                     ) from outcome
+                code, message = _classify_backend_failure(outcome)
+                diagnostics = self._diagnostics(
+                    session,
+                    lifecycle_state=ASRLifecycleState.FAILED,
+                    transcription_seconds=transcription_seconds,
+                )
+                LOGGER.error(
+                    "ASR failed backend=%s state=failed failure_category=%s "
+                    "failure_type=%s model_load_seconds=%s transcription_seconds=%.3f "
+                    "audio_duration_seconds=%.3f chunk_count=%d cancelled=false "
+                    "timed_out=false",
+                    self.backend.name,
+                    code,
+                    type(outcome).__name__,
+                    self.backend.model_load_seconds,
+                    transcription_seconds,
+                    session.duration_seconds,
+                    session.chunk_count,
+                )
                 raise ASRSessionError(
-                    "transcription_failed",
-                    "offline speech recognition failed",
+                    code,
+                    message,
+                    diagnostics=diagnostics,
                 ) from outcome
             return outcome
 
@@ -655,6 +695,26 @@ def _is_mostly_silence(samples: Sequence[float]) -> bool:
         return True
     active = sum(1 for sample in samples if abs(float(sample)) >= 0.01)
     return active / len(samples) < 0.02
+
+
+def _samples_are_normalized_finite_pcm(samples: Sequence[float]) -> bool:
+    for sample in samples:
+        value = float(sample)
+        if not math.isfinite(value) or value < -1.0 or value > 1.0:
+            return False
+    return True
+
+
+def _classify_backend_failure(error: BaseException) -> tuple[str, str]:
+    if isinstance(error, FileNotFoundError):
+        return "asr_model_unavailable", "offline speech recognition model is unavailable"
+    if isinstance(error, ImportError):
+        return "asr_runtime_unavailable", "offline speech recognition runtime is unavailable"
+    if isinstance(error, (TypeError, ValueError)):
+        return "asr_backend_rejected_audio", "offline speech recognition rejected the audio"
+    if isinstance(error, RuntimeError):
+        return "asr_backend_runtime_failure", "offline speech recognition runtime failed"
+    return "transcription_failed", "offline speech recognition failed"
 
 
 def _validate_transcription(
