@@ -16,7 +16,14 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .backend import FakeModelBackend, ModelBackend, OpenVINOModelBackend
-from .models import InputEvent, InputMetadata, InputSource, ScamAnalysisResult, Verdict
+from .models import (
+    InputEvent,
+    InputMetadata,
+    InputSource,
+    ScamAnalysisResult,
+    Verdict,
+    VishingCategory,
+)
 
 
 class SourceType(StrEnum):
@@ -25,6 +32,7 @@ class SourceType(StrEnum):
     BROWSER_URL_METADATA = "browser_url_metadata"
     BROWSER_OCR_ONLY = "browser_ocr_only"
     AUDIO_FILE = "audio_file"
+    MICROPHONE = "microphone"
 
 
 class ExampleProvenance(StrEnum):
@@ -34,17 +42,18 @@ class ExampleProvenance(StrEnum):
 
 class AudioQuality(StrEnum):
     CLEAR = "clear"
-    NOISY = "noisy"
+    BACKGROUND_NOISE = "background_noise"
+    LOW_VOLUME = "low_volume"
+    TRUNCATED_PHRASE = "truncated_phrase"
+    LONG_SILENCE = "long_silence"
     OVERLAPPING_SPEECH = "overlapping_speech"
-    LOW_CONFIDENCE = "low_confidence"
 
 
-class AudioEvaluationMetadata(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-    fixture_path: str = Field(min_length=1, max_length=1_000)
-    quality: AudioQuality
-    expected_vishing_categories: list[str] = Field(max_length=8)
+class AudioFixtureProvenance(StrEnum):
+    SELF_CREATED = "self_created"
+    GENERATED = "generated"
+    RECONSTRUCTED = "reconstructed"
+    PROPERLY_LICENSED = "properly_licensed"
 
 
 class EvaluationExample(BaseModel):
@@ -60,12 +69,28 @@ class EvaluationExample(BaseModel):
     source_type: SourceType
     synthetic_or_reconstructed: ExampleProvenance
     notes: str = Field(min_length=1, max_length=1_000)
-    audio: AudioEvaluationMetadata | None = None
+    audio_fixture: str | None = Field(default=None, min_length=1, max_length=1_000)
+    reference_transcript: str | None = Field(default=None, min_length=1, max_length=50_000)
+    expected_language: str | None = Field(default=None, min_length=1, max_length=32)
+    expected_vishing_categories: list[VishingCategory] | None = Field(default=None, max_length=8)
+    expected_warning: bool | None = None
+    audio_quality: AudioQuality | None = None
+    self_created_or_reconstructed: AudioFixtureProvenance | None = None
 
     @model_validator(mode="after")
-    def audio_metadata_matches_source(self) -> EvaluationExample:
-        if (self.source_type is SourceType.AUDIO_FILE) != (self.audio is not None):
-            raise ValueError("audio metadata is required only for audio_file examples")
+    def audio_fields_match_source(self) -> EvaluationExample:
+        is_audio = self.source_type in {SourceType.AUDIO_FILE, SourceType.MICROPHONE}
+        audio_fields = (
+            self.audio_fixture,
+            self.reference_transcript,
+            self.expected_language,
+            self.expected_vishing_categories,
+            self.expected_warning,
+            self.audio_quality,
+            self.self_created_or_reconstructed,
+        )
+        if not is_audio and any(value is not None for value in audio_fields):
+            raise ValueError("optional audio fields are only valid for audio examples")
         return self
 
 
@@ -194,6 +219,7 @@ def build_report(
     screen_benchmarks: dict[str, Any],
     backend_name: str,
     dataset_path: Path,
+    audio_evaluation: dict[str, Any] | None = None,
     generated_at: datetime | None = None,
 ) -> dict[str, Any]:
     generated = generated_at or datetime.now(UTC)
@@ -207,8 +233,8 @@ def build_report(
         for example, prediction in zip(examples, final, strict=True)
     ]
 
-    return {
-        "schema_version": 1,
+    report: dict[str, Any] = {
+        "schema_version": 2,
         "generated_at": generated.isoformat(),
         "dataset": str(Path("evaluation") / dataset_path.name),
         "dataset_size": len(examples),
@@ -244,6 +270,19 @@ def build_report(
             "UNCERTAIN and ERROR are treated as negative for binary scam-detection metrics.",
         ],
     }
+    if audio_evaluation is not None:
+        report["audio_evaluation"] = audio_evaluation
+        report["limitations"].extend(
+            [
+                "Audio fixtures use generated macOS system voices and self-authored or "
+                "reconstructed scripts; they are not native-speaker validation.",
+                "Only languages listed in each audio result's tested-language groups were "
+                "evaluated; no broader ASR language support is claimed.",
+                "Warning latency is a fixture-pipeline measurement, not a human-call or "
+                "end-to-end UI latency measurement.",
+            ]
+        )
+    return report
 
 
 def write_reports(report: dict[str, Any], output_directory: Path) -> tuple[Path, Path]:
@@ -326,6 +365,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         displayed = _percentage(value) if key.endswith("_rate") else _display(value)
         lines.append(f"| {key.replace('_', ' ')} | {displayed} |")
 
+    if "audio_evaluation" in report:
+        lines.extend(_audio_markdown(report["audio_evaluation"]))
+
     lines.extend(
         [
             "",
@@ -390,6 +432,176 @@ def _input_event(example: EvaluationExample, gate: Stage1Prediction) -> InputEve
             gate_evidence=gate.category_evidence,
         ),
     )
+
+
+def _audio_markdown(audio: dict[str, Any]) -> list[str]:
+    lines = [
+        "",
+        "## Audio and vishing evaluation",
+        "",
+        "> Reports contain fixture identifiers and aggregate measurements only. Full "
+        "transcripts and raw audio are excluded.",
+    ]
+    for key, title in (
+        ("deterministic_fixture_results", "Deterministic fixture results"),
+        ("real_openvino_model_results", "Real OpenVINO ASR results"),
+    ):
+        section = audio[key]
+        lines.extend(["", f"### {title}", ""])
+        if section["status"] != "completed":
+            lines.append(f"Status: `{section['status']}` — {section['reason']}")
+            continue
+        lines.extend(
+            [
+                f"ASR backend: `{section['asr_backend']}`",
+                f"Samples: {section['sample_count']} "
+                f"({section['failed_sample_count']} failed)",
+                "",
+                "#### ASR metrics",
+                "",
+                _audio_asr_table(section["asr"]),
+                "",
+                "#### Vishing metrics",
+                "",
+                _audio_vishing_table(section["vishing"]),
+                "",
+                "#### Final-verdict confusion matrix",
+                "",
+                _multiclass_confusion_table(section["vishing"]["verdict_confusion_matrix"]),
+            ]
+        )
+        for group_key, group_title in (
+            ("by_language", "tested language"),
+            ("by_scam_type", "scam type"),
+            ("by_audio_quality", "audio quality"),
+            ("by_source_type", "imported file versus microphone fixture"),
+        ):
+            lines.extend(
+                [
+                    "",
+                    f"#### By {group_title}",
+                    "",
+                    _audio_group_table(section[group_key]),
+                ]
+            )
+        lines.extend(
+            [
+                "",
+                "#### All audio samples (including failures)",
+                "",
+                "| Status | ID | Provenance | Language | Scam type | Quality | Source | "
+                "Expected warning | Warning | Expected verdict | Verdict | WER | JSON valid |",
+                "|---|---|---|---|---|---|---|---:|---:|---|---|---:|---:|",
+            ]
+        )
+        for row in section["samples"]:
+            lines.append(
+                "| "
+                + " | ".join(
+                    _escape_markdown(str(value))
+                    for value in (
+                        row["status"],
+                        row["id"],
+                        row["provenance"],
+                        row["expected_language"],
+                        row["scam_type"],
+                        row["audio_quality"],
+                        row["source_type"],
+                        row["expected_warning"],
+                        row["warning_surfaced"],
+                        row["expected_verdict"],
+                        row["predicted_verdict"],
+                        _display(row["word_error_rate"]),
+                        row["json_valid"],
+                    )
+                )
+                + " |"
+            )
+    return lines
+
+
+def _audio_asr_table(metrics: dict[str, Any]) -> str:
+    return "\n".join(
+        [
+            "| N | WER | Median transcription ms | p95 transcription ms | Audio seconds | "
+            "RTF | Timestamps | Empty output | Uncertain | Failed | Timed out |",
+            "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| "
+            + " | ".join(
+                [
+                    str(metrics["sample_count"]),
+                    _percentage(metrics["word_error_rate"]),
+                    _milliseconds(metrics["median_transcription_latency_ms"]),
+                    _milliseconds(metrics["p95_transcription_latency_ms"]),
+                    _display(metrics["total_audio_duration_seconds"]),
+                    _display(metrics["real_time_factor"]),
+                    _percentage(metrics["timestamp_availability_rate"]),
+                    _percentage(metrics["empty_output_rate"]),
+                    _percentage(metrics["uncertainty_rate"]),
+                    _percentage(metrics["failure_rate"]),
+                    _percentage(metrics["timeout_rate"]),
+                ]
+            )
+            + " |",
+        ]
+    )
+
+
+def _audio_vishing_table(metrics: dict[str, Any]) -> str:
+    return "\n".join(
+        [
+            "| Category precision | Category recall | Category F1 | Warning precision | "
+            "Warning recall | Warning F1 | Legitimate-call FPR | JSON validity | "
+            "Median warning ms | p95 warning ms |",
+            "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| "
+            + " | ".join(
+                [
+                    _percentage(metrics["category_precision"]),
+                    _percentage(metrics["category_recall"]),
+                    _percentage(metrics["category_f1"]),
+                    _percentage(metrics["warning_precision"]),
+                    _percentage(metrics["warning_recall"]),
+                    _percentage(metrics["warning_f1"]),
+                    _percentage(metrics["legitimate_call_false_positive_rate"]),
+                    _percentage(metrics["json_validity_rate"]),
+                    _milliseconds(metrics["median_warning_latency_ms"]),
+                    _milliseconds(metrics["p95_warning_latency_ms"]),
+                ]
+            )
+            + " |",
+        ]
+    )
+
+
+def _audio_group_table(groups: dict[str, dict[str, Any]]) -> str:
+    lines = [
+        "| Group | N | WER | RTF | Empty | Uncertain | Category F1 | Warning F1 | FPR | "
+        "JSON valid |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for group, values in groups.items():
+        asr = values["asr"]
+        vishing = values["vishing"]
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    _escape_markdown(group),
+                    str(values["sample_count"]),
+                    _percentage(asr["word_error_rate"]),
+                    _display(asr["real_time_factor"]),
+                    _percentage(asr["empty_output_rate"]),
+                    _percentage(asr["uncertainty_rate"]),
+                    _percentage(vishing["category_f1"]),
+                    _percentage(vishing["warning_f1"]),
+                    _percentage(vishing["legitimate_call_false_positive_rate"]),
+                    _percentage(vishing["json_validity_rate"]),
+                ]
+            )
+            + " |"
+        )
+    return "\n".join(lines)
 
 
 def _generation_metadata(backend: ModelBackend) -> tuple[bool, int]:
@@ -565,7 +777,7 @@ def _example_details(
         )
         rows.append(
             {
-                **example.model_dump(mode="json"),
+                **example.model_dump(mode="json", exclude_none=True),
                 "stage1_escalated": gate.escalated,
                 "stage1_fired_categories": gate.fired_categories,
                 "stage1_latency_ms": gate.latency_ms,

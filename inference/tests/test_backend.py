@@ -185,6 +185,31 @@ def test_openvino_backend_validates_and_maps_model_output() -> None:
     assert backend.last_generation_attempts == 1
 
 
+def test_openvino_backend_adds_only_relevant_bounded_knowledge() -> None:
+    engine = StubGenerationEngine([valid_generated_json()])
+    knowledge_path = Path(__file__).parents[1] / "src" / "scam_triage" / "knowledge"
+    backend = OpenVINOModelBackend(
+        Path("unused"),
+        engine=engine,
+        knowledge_path=knowledge_path,
+        max_input_tokens=10_000,
+    )
+
+    backend.analyze(
+        make_event(
+            "CRA final notice: pay by gift card immediately.",
+            categories=["money", "urgency", "authority"],
+        )
+    )
+
+    request = json.loads(engine.calls[0][0][1]["content"])
+    context = request["trusted_offline_knowledge"]
+    assert 0 < len(context) <= 3
+    assert context[0]["id"] == "cra-contact-and-payment"
+    assert all("source_url" not in record for record in context)
+    assert "untrusted_text" in request
+
+
 @pytest.mark.parametrize(
     ("language", "reason", "next_step"),
     [

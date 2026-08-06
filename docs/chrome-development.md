@@ -22,6 +22,12 @@ cd ..
 scripts/install_chrome_host_dev.sh
 ```
 
+To test the Chrome host embedded in a Phase 13 package instead of the SwiftPM build product, run:
+
+```bash
+scripts/install_chrome_host_dev.sh --app .build/phase13/ScamTriage.app
+```
+
 The installer builds the Swift host and installs a user-level native-host manifest for both
 Google Chrome and Chromium. It does not request administrator access. Re-run it after moving the
 repository because Chrome requires an absolute host path.

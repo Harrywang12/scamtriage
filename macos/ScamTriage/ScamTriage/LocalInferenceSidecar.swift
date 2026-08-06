@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 
 @MainActor
@@ -9,14 +10,17 @@ final class LocalInferenceSidecar {
     }
 
     enum StartupError: LocalizedError {
-        case missingPython(URL)
+        case missingExecutable(URL)
+        case missingBundledResource(String)
         case exitedBeforeReady(Int32)
         case timedOut
 
         var errorDescription: String? {
             switch self {
-            case .missingPython(let url):
-                "\(String(localized: "Local inference is not installed. Create the Python environment at:")) \(url.deletingLastPathComponent().deletingLastPathComponent().path)."
+            case .missingExecutable(let url):
+                "\(String(localized: "Local inference executable is missing:")) \(url.path)."
+            case .missingBundledResource(let name):
+                "\(String(localized: "A required bundled local resource is missing:")) \(name)."
             case .exitedBeforeReady(let status):
                 "\(String(localized: "Local inference exited before it was ready. Status:")) \(status)."
             case .timedOut:
@@ -25,13 +29,26 @@ final class LocalInferenceSidecar {
         }
     }
 
+    struct LaunchConfiguration: Equatable, Sendable {
+        let executableURL: URL
+        let argumentsPrefix: [String]
+        let workingDirectoryURL: URL
+        let modelURL: URL
+        let asrModelURL: URL
+        let knowledgeURL: URL
+        let isBundled: Bool
+    }
+
     let socketURL: URL
-    private let pythonURL: URL
-    private let inferenceRoot: URL
+    private let executableURL: URL
+    private let argumentsPrefix: [String]
+    private let workingDirectoryURL: URL
+    private let usesBundledResources: Bool
     private let backend: Backend
     private let modelURL: URL
     private let asrBackend: Backend
     private let asrModelURL: URL
+    private let knowledgeURL: URL
     private let startupTimeoutSeconds: Double
     private var process: Process?
     private var stoppingIntentionally = false
@@ -47,39 +64,27 @@ final class LocalInferenceSidecar {
     }
 
     convenience init() {
-        let repositoryRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let inferenceRoot = repositoryRoot.appending(path: "inference", directoryHint: .isDirectory)
         let environment = ProcessInfo.processInfo.environment
-        let backend = Backend(rawValue: environment["SCAM_TRIAGE_MODEL_BACKEND"] ?? "fake") ?? .fake
-        let modelURL = environment["SCAM_TRIAGE_MODEL_PATH"].map {
-            URL(fileURLWithPath: $0)
-        } ?? repositoryRoot
-            .appending(path: "models", directoryHint: .isDirectory)
-            .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
+        let launch = Self.resolveLaunchConfiguration(environment: environment)
+        let backend = Self.resolveTextBackend(environment: environment)
         let asrBackend = Backend(
             rawValue: environment["SCAM_TRIAGE_ASR_BACKEND"] ?? "openvino"
         ) ?? .openvino
-        let asrModelURL = environment["SCAM_TRIAGE_ASR_MODEL_PATH"].map {
-            URL(fileURLWithPath: $0)
-        } ?? repositoryRoot
-            .appending(path: "models", directoryHint: .isDirectory)
-            .appending(path: "whisper-base-fp16-ov", directoryHint: .isDirectory)
         self.init(
             socketURL: UnixSocketClient.defaultSocketURL(),
-            pythonURL: inferenceRoot.appending(path: ".venv/bin/python", directoryHint: .notDirectory),
-            inferenceRoot: inferenceRoot,
+            executableURL: launch.executableURL,
+            argumentsPrefix: launch.argumentsPrefix,
+            workingDirectoryURL: launch.workingDirectoryURL,
+            usesBundledResources: launch.isBundled,
             backend: backend,
-            modelURL: modelURL,
+            modelURL: launch.modelURL,
             asrBackend: asrBackend,
-            asrModelURL: asrModelURL
+            asrModelURL: launch.asrModelURL,
+            knowledgeURL: launch.knowledgeURL
         )
     }
 
-    init(
+    convenience init(
         socketURL: URL,
         pythonURL: URL,
         inferenceRoot: URL,
@@ -87,21 +92,54 @@ final class LocalInferenceSidecar {
         modelURL: URL? = nil,
         asrBackend: Backend = .fake,
         asrModelURL: URL? = nil,
+        knowledgeURL: URL? = nil,
+        startupTimeoutSeconds: Double = 120
+    ) {
+        self.init(
+            socketURL: socketURL,
+            executableURL: pythonURL,
+            argumentsPrefix: ["-m", "scam_triage_inference.server"],
+            workingDirectoryURL: inferenceRoot,
+            usesBundledResources: false,
+            backend: backend,
+            modelURL: modelURL,
+            asrBackend: asrBackend,
+            asrModelURL: asrModelURL,
+            knowledgeURL: knowledgeURL,
+            startupTimeoutSeconds: startupTimeoutSeconds
+        )
+    }
+
+    init(
+        socketURL: URL,
+        executableURL: URL,
+        argumentsPrefix: [String],
+        workingDirectoryURL: URL,
+        usesBundledResources: Bool,
+        backend: Backend = .fake,
+        modelURL: URL? = nil,
+        asrBackend: Backend = .fake,
+        asrModelURL: URL? = nil,
+        knowledgeURL: URL? = nil,
         startupTimeoutSeconds: Double = 120
     ) {
         self.socketURL = socketURL
-        self.pythonURL = pythonURL
-        self.inferenceRoot = inferenceRoot
+        self.executableURL = executableURL
+        self.argumentsPrefix = argumentsPrefix
+        self.workingDirectoryURL = workingDirectoryURL
+        self.usesBundledResources = usesBundledResources
         self.backend = backend
         self.asrBackend = asrBackend
-        self.modelURL = modelURL ?? inferenceRoot
+        self.modelURL = modelURL ?? workingDirectoryURL
             .deletingLastPathComponent()
             .appending(path: "models", directoryHint: .isDirectory)
             .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
-        self.asrModelURL = asrModelURL ?? inferenceRoot
+        self.asrModelURL = asrModelURL ?? workingDirectoryURL
             .deletingLastPathComponent()
             .appending(path: "models", directoryHint: .isDirectory)
             .appending(path: "whisper-base-fp16-ov", directoryHint: .isDirectory)
+        self.knowledgeURL = knowledgeURL ?? workingDirectoryURL
+            .appending(path: "src/scam_triage/knowledge", directoryHint: .isDirectory)
         self.startupTimeoutSeconds = startupTimeoutSeconds
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
@@ -112,6 +150,111 @@ final class LocalInferenceSidecar {
                 self?.stop()
             }
         }
+    }
+
+    nonisolated static func resolveLaunchConfiguration(
+        bundle: Bundle = .main,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        sourceFileURL: URL = URL(fileURLWithPath: #filePath)
+    ) -> LaunchConfiguration {
+        let repositoryRoot = sourceFileURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let developmentInferenceRoot = repositoryRoot
+            .appending(path: "inference", directoryHint: .isDirectory)
+        let developmentModelsRoot = repositoryRoot
+            .appending(path: "models", directoryHint: .isDirectory)
+
+        if let resources = bundle.resourceURL {
+            let packageRoot = resources.absoluteURL.standardizedFileURL
+                .appending(path: "ScamTriage", directoryHint: .isDirectory)
+            let sidecarDirectory = packageRoot
+                .appending(path: "Inference", directoryHint: .isDirectory)
+                .appending(path: "scam-triage-inference", directoryHint: .isDirectory)
+            let sidecar = sidecarDirectory
+                .appending(path: "scam-triage-inference", directoryHint: .notDirectory)
+            if FileManager.default.isExecutableFile(atPath: sidecar.path) {
+                let modelsRoot = packageRoot.appending(path: "Models", directoryHint: .isDirectory)
+                return LaunchConfiguration(
+                    executableURL: sidecar,
+                    argumentsPrefix: [],
+                    workingDirectoryURL: sidecarDirectory,
+                    modelURL: overriddenModelURL(
+                        variable: "SCAM_TRIAGE_MODEL_PATH",
+                        environment: environment,
+                        fallback: modelsRoot.appending(
+                            path: "Qwen2.5-1.5B-Instruct-fp16-ov",
+                            directoryHint: .isDirectory
+                        )
+                    ),
+                    asrModelURL: overriddenModelURL(
+                        variable: "SCAM_TRIAGE_ASR_MODEL_PATH",
+                        environment: environment,
+                        fallback: modelsRoot.appending(
+                            path: "whisper-base-fp16-ov",
+                            directoryHint: .isDirectory
+                        )
+                    ),
+                    knowledgeURL: overriddenModelURL(
+                        variable: "SCAM_TRIAGE_KNOWLEDGE_PATH",
+                        environment: environment,
+                        fallback: packageRoot.appending(
+                            path: "Knowledge",
+                            directoryHint: .isDirectory
+                        )
+                    ),
+                    isBundled: true
+                )
+            }
+        }
+
+        return LaunchConfiguration(
+            executableURL: developmentInferenceRoot
+                .appending(path: ".venv/bin/python", directoryHint: .notDirectory),
+            argumentsPrefix: ["-m", "scam_triage_inference.server"],
+            workingDirectoryURL: developmentInferenceRoot,
+            modelURL: overriddenModelURL(
+                variable: "SCAM_TRIAGE_MODEL_PATH",
+                environment: environment,
+                fallback: developmentModelsRoot.appending(
+                    path: "Qwen2.5-1.5B-Instruct-fp16-ov",
+                    directoryHint: .isDirectory
+                )
+            ),
+            asrModelURL: overriddenModelURL(
+                variable: "SCAM_TRIAGE_ASR_MODEL_PATH",
+                environment: environment,
+                fallback: developmentModelsRoot.appending(
+                    path: "whisper-base-fp16-ov",
+                    directoryHint: .isDirectory
+                )
+            ),
+            knowledgeURL: overriddenModelURL(
+                variable: "SCAM_TRIAGE_KNOWLEDGE_PATH",
+                environment: environment,
+                fallback: developmentInferenceRoot
+                    .appending(path: "src/scam_triage/knowledge", directoryHint: .isDirectory)
+            ),
+            isBundled: false
+        )
+    }
+
+    private nonisolated static func overriddenModelURL(
+        variable: String,
+        environment: [String: String],
+        fallback: URL
+    ) -> URL {
+        guard let value = environment[variable], !value.isEmpty else { return fallback }
+        return URL(fileURLWithPath: value)
+    }
+
+    nonisolated static func resolveTextBackend(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Backend {
+        Backend(rawValue: environment["SCAM_TRIAGE_MODEL_BACKEND"] ?? "openvino")
+            ?? .openvino
     }
 
     deinit {
@@ -131,23 +274,47 @@ final class LocalInferenceSidecar {
             try await waitUntilReady(process)
             return
         }
-        guard FileManager.default.isExecutableFile(atPath: pythonURL.path) else {
-            throw StartupError.missingPython(pythonURL)
+        guard FileManager.default.isExecutableFile(atPath: executableURL.path) else {
+            throw StartupError.missingExecutable(executableURL)
+        }
+        if usesBundledResources {
+            guard modelURL.isFileURL,
+                  FileManager.default.fileExists(atPath: modelURL.path) else {
+                throw StartupError.missingBundledResource("text model")
+            }
+            guard asrModelURL.isFileURL,
+                  FileManager.default.fileExists(atPath: asrModelURL.path) else {
+                throw StartupError.missingBundledResource("speech model")
+            }
+            guard knowledgeURL.isFileURL,
+                  FileManager.default.fileExists(atPath: knowledgeURL.path) else {
+                throw StartupError.missingBundledResource("knowledge pack")
+            }
         }
 
         let process = Process()
-        process.executableURL = pythonURL
-        process.arguments = [
-            "-m", "scam_triage_inference.server",
+        process.executableURL = executableURL
+        process.arguments = argumentsPrefix + [
             "--socket", socketURL.path,
             "--backend", backend.rawValue,
             "--model-path", modelURL.path,
+            "--knowledge-path", knowledgeURL.path,
             "--asr-backend", asrBackend.rawValue,
             "--asr-model-path", asrModelURL.path,
         ]
-        process.currentDirectoryURL = inferenceRoot
+        process.currentDirectoryURL = workingDirectoryURL
         var environment = ProcessInfo.processInfo.environment
-        environment["PYTHONPATH"] = inferenceRoot.appending(path: "src", directoryHint: .isDirectory).path
+        if !usesBundledResources {
+            environment["PYTHONPATH"] = workingDirectoryURL
+                .appending(path: "src", directoryHint: .isDirectory).path
+        } else {
+            environment.removeValue(forKey: "PYTHONPATH")
+        }
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
+        environment["HF_HUB_OFFLINE"] = "1"
+        environment["TRANSFORMERS_OFFLINE"] = "1"
+        environment["OPENVINO_TELEMETRY_OPT_OUT"] = "1"
+        environment["DO_NOT_TRACK"] = "1"
         process.environment = environment
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -184,6 +351,13 @@ final class LocalInferenceSidecar {
         process.terminationHandler = nil
         if process.isRunning {
             process.terminate()
+            let gracefulExitDeadline = Date().addingTimeInterval(1)
+            while process.isRunning, Date() < gracefulExitDeadline {
+                usleep(10_000)
+            }
+            if process.isRunning {
+                Darwin.kill(process.processIdentifier, SIGKILL)
+            }
             process.waitUntilExit()
         }
         self.process = nil

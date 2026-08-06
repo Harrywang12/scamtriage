@@ -184,6 +184,51 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertFalse(model.monitoringSessionActive)
     }
 
+    func testPasteWithInsufficientStageOneSignalsShowsCompletedNotice() async {
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true)
+        )
+        model.pasteText = "Lunch is at noon tomorrow."
+
+        await model.analyzePastedText()
+
+        XCTAssertNil(model.result)
+        XCTAssertEqual(model.latestBrokerRoute, .noAnalysis)
+        XCTAssertEqual(model.analysisNotice?.kind, .noStrongSignals)
+        XCTAssertEqual(model.analysisNotice?.matchedCategories, [])
+        XCTAssertEqual(model.status, .stopped)
+    }
+
+    func testRepeatedPasteKeepsThePreviousResultVisible() async {
+        let expected = ScamAnalysisResult.suspiciousFixture
+        let model = AppModel(
+            client: StubClient(result: expected),
+            permission: StubPermission(hasAccess: true)
+        )
+        model.pasteText = "CRA final notice"
+
+        await model.analyzePastedText()
+        await model.analyzePastedText()
+
+        XCTAssertEqual(model.latestBrokerRoute, .duplicateSuppressed)
+        XCTAssertEqual(model.result, expected)
+        XCTAssertEqual(model.analysisNotice?.kind, .unchanged)
+        XCTAssertEqual(model.status, .warning)
+    }
+
+    func testAnalysisNoticesHaveTextForEveryInterfaceLanguage() {
+        for language in AppLanguage.allCases {
+            let notice = AnalysisNotice(
+                kind: .noStrongSignals,
+                source: .pastedText,
+                matchedCategories: []
+            )
+            XCTAssertFalse(notice.title(for: language).isEmpty)
+            XCTAssertFalse(notice.detail(for: language).isEmpty)
+        }
+    }
+
     func testSelectedExplanationLanguagePersistsAndIsSentForAnalysis() async throws {
         let suiteName = "ScamTriageTests.Language.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -305,6 +350,45 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(event.metadata.ocrConfidence, 0.91)
         XCTAssertEqual(event.language, "zh-Hans")
         XCTAssertEqual(model.status, .warning)
+    }
+
+    func testScreenScanReportsWhenChangedRegionHasNoReadableText() async throws {
+        let coordinator = StubCaptureCoordinator()
+        let ocrResult = VisionOCRResult(
+            recognizedText: "",
+            lines: [],
+            confidence: 0,
+            language: nil,
+            isUncertain: true
+        )
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: coordinator,
+            ocrService: StubOCRService(result: ocrResult)
+        )
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+
+        coordinator.send(
+            .ocrRequested(
+                OCRFrame(
+                    sourceName: "Mail",
+                    image: try makeOnePixelImage(),
+                    changedRectangles: [CGRect(x: 0, y: 0, width: 1, height: 1)],
+                    applicationBundleID: "com.apple.mail",
+                    windowID: "empty",
+                    windowTitle: "Inbox"
+                )
+            )
+        )
+
+        for _ in 0..<100 where model.analysisNotice == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(model.analysisNotice?.kind, .noReadableText)
+        XCTAssertEqual(model.status, .watching)
+        XCTAssertNil(model.result)
     }
 
     func testAppModelStartsLocalInferenceBeforeAnalysis() async throws {
@@ -437,6 +521,7 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertTrue(result.redFlags.allSatisfy { text.contains($0.quote) })
         XCTAssertEqual(model.status, .warning)
     }
+
 }
 
 private actor RecordingClient: AnalysisClient {

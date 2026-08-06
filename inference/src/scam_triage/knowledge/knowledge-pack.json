@@ -1,0 +1,175 @@
+{
+  "version": "1.0.0",
+  "published_at": "2026-08-06",
+  "review_status": "official_sources_verified",
+  "records": [
+    {
+      "id": "cra-contact-and-payment",
+      "source_agency": "Canada Revenue Agency",
+      "topic": "government impersonation and tax scams",
+      "language": "en",
+      "summary": "The CRA does not demand or pressure immediate payment by Interac e-transfer, cryptocurrency, prepaid credit card, or retail gift card; it does not threaten arrest or deportation. Suspicious callers should be disconnected and tax matters verified through an independently located CRA contact channel.",
+      "source_url": "https://www.canada.ca/en/revenue-agency/corporate/scams-fraud/recognize-scam.html",
+      "source_date": "2026-08-06",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["cra", "canada revenue agency", "tax", "refund", "gift card", "cryptocurrency", "arrest"],
+      "gate_categories": ["authority", "money", "urgency", "credential", "link", "impersonation", "threat", "payment"],
+      "trusted_domains": ["canada.ca"],
+      "safe_action_templates": {
+        "en": "Stop. Contact the CRA using contact details you independently find on Canada.ca.",
+        "fr": "Arrêtez. Communiquez avec l’ARC à l’aide des coordonnées que vous trouvez vous-même sur Canada.ca.",
+        "zh-Hans": "请停止操作，并使用您自行在 Canada.ca 上查到的联系方式联系加拿大税务局。",
+        "ar": "توقّف. تواصل مع وكالة الإيرادات الكندية باستخدام معلومات اتصال تبحث عنها بنفسك على Canada.ca.",
+        "pa": "ਰੁਕੋ। Canada.ca ਉੱਤੇ ਖੁਦ ਲੱਭੀ ਸੰਪਰਕ ਜਾਣਕਾਰੀ ਰਾਹੀਂ CRA ਨਾਲ ਸੰਪਰਕ ਕਰੋ।"
+      }
+    },
+    {
+      "id": "government-scam-signals",
+      "source_agency": "Government of Canada",
+      "topic": "common government scam patterns",
+      "language": "en",
+      "summary": "Government impersonation scams commonly use immediate-payment demands, threats, links, requests for personal or financial information, cryptocurrency, or gift cards. A person who is unsure should contact the department independently and report suspected fraud to the Canadian Anti-Fraud Centre.",
+      "source_url": "https://www.canada.ca/en/revenue-agency/campaigns/fraud-scams.html",
+      "source_date": "2026-08-06",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["government", "official", "department", "agency", "gift card", "crypto", "personal information"],
+      "gate_categories": ["authority", "money", "urgency", "credential", "link", "impersonation", "threat", "payment"],
+      "trusted_domains": ["canada.ca"],
+      "safe_action_templates": {
+        "en": "Stop and contact the named department through contact information on Canada.ca.",
+        "fr": "Arrêtez et communiquez avec le ministère nommé en utilisant les coordonnées sur Canada.ca.",
+        "zh-Hans": "请停止操作，并通过 Canada.ca 上的联系方式联系相关政府部门。",
+        "ar": "توقّف وتواصل مع الجهة الحكومية المذكورة عبر معلومات الاتصال الموجودة على Canada.ca.",
+        "pa": "ਰੁਕੋ ਅਤੇ Canada.ca ਉੱਤੇ ਦਿੱਤੀ ਸੰਪਰਕ ਜਾਣਕਾਰੀ ਰਾਹੀਂ ਦੱਸੇ ਗਏ ਸਰਕਾਰੀ ਵਿਭਾਗ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।"
+      }
+    },
+    {
+      "id": "ircc-newcomer-fraud",
+      "source_agency": "Immigration, Refugees and Citizenship Canada",
+      "topic": "immigration and newcomer fraud",
+      "language": "en",
+      "summary": "IRCC does not threaten deportation or arrest over unpaid fees, rush people into immediate payment, request payment through gift cards or money-transfer services, guarantee a visa or job, or promise faster approval for extra money. Caller ID can be spoofed and is not proof that a contact is legitimate.",
+      "source_url": "https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud/newcomers.html",
+      "source_date": "2025-01-14",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["ircc", "immigration", "visa", "permanent residence", "deport", "work permit", "uci"],
+      "gate_categories": ["authority", "money", "urgency", "credential", "impersonation", "threat", "payment"],
+      "trusted_domains": ["canada.ca"],
+      "safe_action_templates": {
+        "en": "Stop and verify the claim through your IRCC account or contact information on Canada.ca.",
+        "fr": "Arrêtez et vérifiez l’affirmation dans votre compte d’IRCC ou au moyen des coordonnées sur Canada.ca.",
+        "zh-Hans": "请停止操作，并通过您的 IRCC 账户或 Canada.ca 上的联系方式核实该说法。",
+        "ar": "توقّف وتحقّق من الادعاء عبر حسابك لدى IRCC أو معلومات الاتصال على Canada.ca.",
+        "pa": "ਰੁਕੋ ਅਤੇ ਆਪਣੇ IRCC ਖਾਤੇ ਜਾਂ Canada.ca ਉੱਤੇ ਦਿੱਤੀ ਸੰਪਰਕ ਜਾਣਕਾਰੀ ਰਾਹੀਂ ਦਾਅਵੇ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ।"
+      }
+    },
+    {
+      "id": "phishing-and-sin-protection",
+      "source_agency": "Employment and Social Development Canada",
+      "topic": "phishing and Social Insurance Number protection",
+      "language": "en",
+      "summary": "A Social Insurance Number is confidential and should be shared only when legally required. Phishing, spoofing, and fake advertisements can be used to steal it. If a SIN may have been exposed, monitor financial and government records and use official Service Canada guidance.",
+      "source_url": "https://www.canada.ca/en/employment-social-development/services/sin/fraud-data-breaches.html",
+      "source_date": "2026-08-06",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["sin", "social insurance number", "password", "passcode", "banking", "identity", "phishing"],
+      "gate_categories": ["credential", "link", "authority", "remote_access"],
+      "trusted_domains": ["canada.ca"],
+      "safe_action_templates": {
+        "en": "Do not provide the requested information; verify the request through the organization’s official website.",
+        "fr": "Ne fournissez pas les renseignements demandés; vérifiez la demande sur le site Web officiel de l’organisation.",
+        "zh-Hans": "请勿提供对方索要的信息；请通过该机构的官方网站核实请求。",
+        "ar": "لا تقدّم المعلومات المطلوبة؛ تحقّق من الطلب عبر الموقع الرسمي للجهة.",
+        "pa": "ਮੰਗੀ ਗਈ ਜਾਣਕਾਰੀ ਨਾ ਦਿਓ; ਸੰਸਥਾ ਦੀ ਅਧਿਕਾਰਤ ਵੈੱਬਸਾਈਟ ਰਾਹੀਂ ਬੇਨਤੀ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ।"
+      }
+    },
+    {
+      "id": "cafc-job-fraud",
+      "source_agency": "Canadian Anti-Fraud Centre",
+      "topic": "job fraud",
+      "language": "en",
+      "summary": "Job fraud can impersonate real Canadian companies, promise easy income, send counterfeit cheques, ask applicants to receive and forward money, or require deposits into cryptocurrency accounts to complete online tasks. Legitimate employment should be verified independently before sending money or financial information.",
+      "source_url": "https://antifraudcentre-centreantifraude.ca/scams-fraudes/job-emploi-eng.htm",
+      "source_date": "2026-08-06",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["job", "employer", "hiring", "interview", "salary", "cheque", "tasks", "commission"],
+      "gate_categories": ["money", "urgency", "credential", "link", "payment", "secrecy"],
+      "trusted_domains": ["antifraudcentre-centreantifraude.ca"],
+      "safe_action_templates": {
+        "en": "Do not send money; contact the employer using contact details obtained independently from its official website.",
+        "fr": "N’envoyez pas d’argent; communiquez avec l’employeur au moyen de coordonnées obtenues séparément sur son site officiel.",
+        "zh-Hans": "请勿汇款；请使用从雇主官方网站独立获取的联系方式与其联系。",
+        "ar": "لا ترسل أموالاً؛ تواصل مع صاحب العمل باستخدام معلومات اتصال تحصل عليها بشكل مستقل من موقعه الرسمي.",
+        "pa": "ਪੈਸੇ ਨਾ ਭੇਜੋ; ਨਿਯੋਗਦਾਤਾ ਦੀ ਅਧਿਕਾਰਤ ਵੈੱਬਸਾਈਟ ਤੋਂ ਖੁਦ ਲੱਭੀ ਸੰਪਰਕ ਜਾਣਕਾਰੀ ਰਾਹੀਂ ਸੰਪਰਕ ਕਰੋ।"
+      }
+    },
+    {
+      "id": "cafc-rental-fraud",
+      "source_agency": "Canadian Anti-Fraud Centre",
+      "topic": "rental fraud",
+      "language": "en",
+      "summary": "Rental fraud commonly uses below-market listings, stolen photos, ideal locations, prompt replies, and pressure to pay quickly to secure a property. A renter should verify that the property and person offering it are legitimate before transferring a deposit or rent.",
+      "source_url": "https://antifraudcentre-centreantifraude.ca/scams-fraudes/merchandise-marchandises-eng.htm",
+      "source_date": "2026-08-06",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["rent", "rental", "landlord", "apartment", "property", "deposit", "lease"],
+      "gate_categories": ["money", "urgency", "link", "payment", "impersonation"],
+      "trusted_domains": ["antifraudcentre-centreantifraude.ca"],
+      "safe_action_templates": {
+        "en": "Do not transfer a deposit until you independently verify the property and the person authorized to rent it.",
+        "fr": "Ne transférez aucun dépôt avant d’avoir vérifié séparément le logement et la personne autorisée à le louer.",
+        "zh-Hans": "在独立核实房产及出租人身份之前，请勿支付押金。",
+        "ar": "لا تحوّل عربوناً قبل أن تتحقّق بشكل مستقل من العقار ومن الشخص المخوّل بتأجيره.",
+        "pa": "ਜਾਇਦਾਦ ਅਤੇ ਉਸਨੂੰ ਕਿਰਾਏ ਉੱਤੇ ਦੇਣ ਲਈ ਅਧਿਕਾਰਤ ਵਿਅਕਤੀ ਦੀ ਖੁਦ ਪੁਸ਼ਟੀ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਡਿਪਾਜ਼ਿਟ ਨਾ ਭੇਜੋ।"
+      }
+    },
+    {
+      "id": "cafc-tech-support",
+      "source_agency": "Canadian Anti-Fraud Centre",
+      "topic": "remote-access and technical-support fraud",
+      "language": "en",
+      "summary": "Technical-support fraud uses alarming pop-ups or unsolicited calls claiming that a computer is infected or hacked, then requests remote access, payment, or online-banking activity. Do not provide remote access or sign in to financial accounts at an unsolicited caller’s direction.",
+      "source_url": "https://antifraudcentre-centreantifraude.ca/scams-fraudes/service-eng.htm",
+      "source_date": "2026-01-16",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["virus", "computer", "technical support", "remote access", "screen sharing", "hacked"],
+      "gate_categories": ["urgency", "credential", "link", "remote_access", "payment"],
+      "trusted_domains": ["antifraudcentre-centreantifraude.ca"],
+      "safe_action_templates": {
+        "en": "End the contact and do not allow remote access; use a trusted local technician or the vendor’s official support channel.",
+        "fr": "Mettez fin au contact et refusez l’accès à distance; utilisez un technicien local fiable ou le soutien officiel du fournisseur.",
+        "zh-Hans": "请结束联系且不要允许远程访问；请咨询可信的本地技术人员或厂商官方支持渠道。",
+        "ar": "أنه الاتصال ولا تسمح بالوصول عن بُعد؛ استخدم فنياً محلياً موثوقاً أو قناة الدعم الرسمية للمورّد.",
+        "pa": "ਸੰਪਰਕ ਖਤਮ ਕਰੋ ਅਤੇ ਰਿਮੋਟ ਪਹੁੰਚ ਨਾ ਦਿਓ; ਭਰੋਸੇਯੋਗ ਸਥਾਨਕ ਟੈਕਨੀਸ਼ੀਅਨ ਜਾਂ ਵਿਕਰੇਤਾ ਦੇ ਅਧਿਕਾਰਤ ਸਹਾਇਤਾ ਚੈਨਲ ਦੀ ਵਰਤੋਂ ਕਰੋ।"
+      }
+    },
+    {
+      "id": "report-fraud-canada",
+      "source_agency": "Competition Bureau Canada and Canadian Anti-Fraud Centre",
+      "topic": "fraud reporting and recovery",
+      "language": "en",
+      "summary": "Suspected fraud can be reported to the Canadian Anti-Fraud Centre. A person who sent money should promptly notify the financial institution that transferred it, and a person who lost money should contact local police. Contact details should come from official banking sources rather than the suspicious message.",
+      "source_url": "https://competition-bureau.canada.ca/en/fraud-and-scams/tips-and-advice/how-report-fraud-and-scams-canada",
+      "source_date": "2026-08-06",
+      "review_date": "2026-08-06",
+      "knowledge_pack_version": "1.0.0",
+      "keywords": ["report", "reported", "lost money", "sent money", "victim", "fraud"],
+      "gate_categories": ["money", "credential", "payment", "impersonation", "threat"],
+      "trusted_domains": ["canada.ca", "antifraudcentre-centreantifraude.ca"],
+      "safe_action_templates": {
+        "en": "If you sent money or information, contact the institution through an official channel and report the incident to the Canadian Anti-Fraud Centre.",
+        "fr": "Si vous avez envoyé de l’argent ou des renseignements, communiquez avec l’institution par un canal officiel et signalez l’incident au Centre antifraude du Canada.",
+        "zh-Hans": "如果您已汇款或提供信息，请通过官方渠道联系相关机构，并向加拿大反欺诈中心报告。",
+        "ar": "إذا أرسلت مالاً أو معلومات، فتواصل مع المؤسسة عبر قناة رسمية وبلّغ المركز الكندي لمكافحة الاحتيال.",
+        "pa": "ਜੇ ਤੁਸੀਂ ਪੈਸੇ ਜਾਂ ਜਾਣਕਾਰੀ ਭੇਜੀ ਹੈ, ਤਾਂ ਅਧਿਕਾਰਤ ਚੈਨਲ ਰਾਹੀਂ ਸੰਸਥਾ ਨਾਲ ਸੰਪਰਕ ਕਰੋ ਅਤੇ ਘਟਨਾ ਦੀ ਰਿਪੋਰਟ ਕੈਨੇਡੀਅਨ ਐਂਟੀ-ਫਰੌਡ ਸੈਂਟਰ ਨੂੰ ਕਰੋ।"
+      }
+    }
+  ]
+}

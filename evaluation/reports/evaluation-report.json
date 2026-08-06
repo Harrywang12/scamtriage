@@ -1,5 +1,2167 @@
 {
-  "backend": "openvino",
+  "audio_evaluation": {
+    "by_asr_backend": {
+      "FakeASRBackend": {
+        "asr": {
+          "empty_output_rate": 0.06666666666666667,
+          "failure_rate": 0.0,
+          "median_transcription_latency_ms": 9.195124999678228,
+          "p95_transcription_latency_ms": 18.07070900395047,
+          "real_time_factor": 0.0018250974013471473,
+          "reference_transcript_count": 15,
+          "reference_word_count": 251,
+          "sample_count": 15,
+          "timeout_rate": 0.0,
+          "timestamp_availability_rate": 0.9333333333333333,
+          "total_audio_duration_seconds": 80.1329375,
+          "uncertainty_rate": 0.06666666666666667,
+          "word_error_count": 14,
+          "word_error_rate": 0.055776892430278883
+        },
+        "failed_sample_count": 3,
+        "result_kind": "deterministic_fixture",
+        "sample_count": 15,
+        "vishing": {
+          "category_confusion": {
+            "false_negative": 2,
+            "false_positive": 0,
+            "true_positive": 27
+          },
+          "category_f1": 0.9642857142857143,
+          "category_precision": 1.0,
+          "category_recall": 0.9310344827586207,
+          "json_validity_rate": 1.0,
+          "legitimate_call_false_positive_rate": 0.0,
+          "median_warning_latency_ms": 0.0,
+          "p95_warning_latency_ms": 12.105333000363316,
+          "sample_count": 15,
+          "verdict_confusion_matrix": {
+            "SAFE": {
+              "ERROR": 0,
+              "SAFE": 6,
+              "SCAM": 0,
+              "SUSPICIOUS": 0,
+              "UNCERTAIN": 0
+            },
+            "SCAM": {
+              "ERROR": 0,
+              "SAFE": 0,
+              "SCAM": 0,
+              "SUSPICIOUS": 0,
+              "UNCERTAIN": 0
+            },
+            "SUSPICIOUS": {
+              "ERROR": 0,
+              "SAFE": 0,
+              "SCAM": 0,
+              "SUSPICIOUS": 6,
+              "UNCERTAIN": 1
+            },
+            "UNCERTAIN": {
+              "ERROR": 0,
+              "SAFE": 0,
+              "SCAM": 0,
+              "SUSPICIOUS": 2,
+              "UNCERTAIN": 0
+            }
+          },
+          "warning_confusion_matrix": {
+            "false_negative": 1,
+            "false_positive": 2,
+            "true_negative": 6,
+            "true_positive": 6
+          },
+          "warning_f1": 0.7999999999999999,
+          "warning_precision": 0.75,
+          "warning_recall": 0.8571428571428571
+        }
+      }
+    },
+    "deterministic_fixture_results": {
+      "asr": {
+        "empty_output_rate": 0.06666666666666667,
+        "failure_rate": 0.0,
+        "median_transcription_latency_ms": 9.195124999678228,
+        "p95_transcription_latency_ms": 18.07070900395047,
+        "real_time_factor": 0.0018250974013471473,
+        "reference_transcript_count": 15,
+        "reference_word_count": 251,
+        "sample_count": 15,
+        "timeout_rate": 0.0,
+        "timestamp_availability_rate": 0.9333333333333333,
+        "total_audio_duration_seconds": 80.1329375,
+        "uncertainty_rate": 0.06666666666666667,
+        "word_error_count": 14,
+        "word_error_rate": 0.055776892430278883
+      },
+      "asr_backend": "FakeASRBackend",
+      "by_audio_quality": {
+        "background_noise": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 10.81495800463017,
+            "p95_transcription_latency_ms": 10.81495800463017,
+            "real_time_factor": 0.0018593583778269013,
+            "reference_transcript_count": 1,
+            "reference_word_count": 18,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 5.8165,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 4
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 0.0,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 0,
+              "true_positive": 1
+            },
+            "warning_f1": 1.0,
+            "warning_precision": 1.0,
+            "warning_recall": 1.0
+          }
+        },
+        "clear": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.28881250001723,
+            "p95_transcription_latency_ms": 13.669250001839828,
+            "real_time_factor": 0.0018846017329202942,
+            "reference_transcript_count": 10,
+            "reference_word_count": 177,
+            "sample_count": 10,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 52.11156249999999,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 10,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 17
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": 6.550249003339559,
+            "p95_warning_latency_ms": 12.105333000363316,
+            "sample_count": 10,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 5,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 5,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 5,
+              "true_positive": 5
+            },
+            "warning_f1": 1.0,
+            "warning_precision": 1.0,
+            "warning_recall": 1.0
+          }
+        },
+        "long_silence": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 18.07070900395047,
+            "p95_transcription_latency_ms": 18.07070900395047,
+            "real_time_factor": 0.0016409177250027384,
+            "reference_transcript_count": 1,
+            "reference_word_count": 10,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 11.0125625,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 0
+            },
+            "category_f1": null,
+            "category_precision": null,
+            "category_recall": null,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 1,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 1,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": null
+          }
+        },
+        "low_volume": {
+          "asr": {
+            "empty_output_rate": 1.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 5.567749998590443,
+            "p95_transcription_latency_ms": 5.567749998590443,
+            "real_time_factor": 0.001582758865351558,
+            "reference_transcript_count": 1,
+            "reference_word_count": 14,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 0.0,
+            "total_audio_duration_seconds": 3.51775,
+            "uncertainty_rate": 1.0,
+            "word_error_count": 14,
+            "word_error_rate": 1.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 2,
+              "false_positive": 0,
+              "true_positive": 0
+            },
+            "category_f1": null,
+            "category_precision": null,
+            "category_recall": 0.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 1
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "true_negative": 0,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": 0.0
+          }
+        },
+        "overlapping_speech": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 8.227457998145837,
+            "p95_transcription_latency_ms": 8.227457998145837,
+            "real_time_factor": 0.0017761016766778658,
+            "reference_transcript_count": 1,
+            "reference_word_count": 13,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 4.6323125,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 2
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 0.0,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "true_negative": 0,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": 0.0,
+            "warning_recall": null
+          }
+        },
+        "truncated_phrase": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 5.359999995562248,
+            "p95_transcription_latency_ms": 5.359999995562248,
+            "real_time_factor": 0.0017618538895758887,
+            "reference_transcript_count": 1,
+            "reference_word_count": 19,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 3.04225,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 4
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 0.0,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "true_negative": 0,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": 0.0,
+            "warning_recall": null
+          }
+        }
+      },
+      "by_language": {
+        "en": {
+          "asr": {
+            "empty_output_rate": 0.06666666666666667,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.195124999678228,
+            "p95_transcription_latency_ms": 18.07070900395047,
+            "real_time_factor": 0.0018250974013471473,
+            "reference_transcript_count": 15,
+            "reference_word_count": 251,
+            "sample_count": 15,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 0.9333333333333333,
+            "total_audio_duration_seconds": 80.1329375,
+            "uncertainty_rate": 0.06666666666666667,
+            "word_error_count": 14,
+            "word_error_rate": 0.055776892430278883
+          },
+          "sample_count": 15,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 2,
+              "false_positive": 0,
+              "true_positive": 27
+            },
+            "category_f1": 0.9642857142857143,
+            "category_precision": 1.0,
+            "category_recall": 0.9310344827586207,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 12.105333000363316,
+            "sample_count": 15,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 6,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 6,
+                "UNCERTAIN": 1
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 2,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 1,
+              "false_positive": 2,
+              "true_negative": 6,
+              "true_positive": 6
+            },
+            "warning_f1": 0.7999999999999999,
+            "warning_precision": 0.75,
+            "warning_recall": 0.8571428571428571
+          }
+        }
+      },
+      "by_scam_type": {
+        "appointment confirmation": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 15.49029200032237,
+            "p95_transcription_latency_ms": 18.07070900395047,
+            "real_time_factor": 0.0019087218720675089,
+            "reference_transcript_count": 2,
+            "reference_word_count": 28,
+            "sample_count": 2,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 16.2310625,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 2,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 0
+            },
+            "category_f1": null,
+            "category_precision": null,
+            "category_recall": null,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 2,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 2,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 2,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": null
+          }
+        },
+        "delivery update": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.38250000035623,
+            "p95_transcription_latency_ms": 9.38250000035623,
+            "real_time_factor": 0.0018019445445408677,
+            "reference_transcript_count": 1,
+            "reference_word_count": 18,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 5.206875,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 0
+            },
+            "category_f1": null,
+            "category_precision": null,
+            "category_recall": null,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 1,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 1,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": null
+          }
+        },
+        "family-emergency transfer": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 7.277562497620238,
+            "p95_transcription_latency_ms": 9.195124999678228,
+            "real_time_factor": 0.0017562612644237044,
+            "reference_transcript_count": 2,
+            "reference_word_count": 38,
+            "sample_count": 2,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 8.2875625,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 2,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 8
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 4.686437499913154,
+            "p95_warning_latency_ms": 9.372874999826308,
+            "sample_count": 2,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "true_negative": 0,
+              "true_positive": 1
+            },
+            "warning_f1": 0.6666666666666666,
+            "warning_precision": 0.5,
+            "warning_recall": 1.0
+          }
+        },
+        "government impersonation payment": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 11.362708002707222,
+            "p95_transcription_latency_ms": 11.910458000784274,
+            "real_time_factor": 0.0019535301302685847,
+            "reference_transcript_count": 2,
+            "reference_word_count": 36,
+            "sample_count": 2,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 11.633,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 2,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 8
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 6.052666500181658,
+            "p95_warning_latency_ms": 12.105333000363316,
+            "sample_count": 2,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 2,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 0,
+              "true_positive": 2
+            },
+            "warning_f1": 1.0,
+            "warning_precision": 1.0,
+            "warning_recall": 1.0
+          }
+        },
+        "government information notice": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 13.669250001839828,
+            "p95_transcription_latency_ms": 13.669250001839828,
+            "real_time_factor": 0.0017599137378447054,
+            "reference_transcript_count": 1,
+            "reference_word_count": 23,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 7.767,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 0
+            },
+            "category_f1": null,
+            "category_precision": null,
+            "category_recall": null,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 1,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 1,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": null
+          }
+        },
+        "immigration threat": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.113499996601604,
+            "p95_transcription_latency_ms": 9.113499996601604,
+            "real_time_factor": 0.001861037369124281,
+            "reference_transcript_count": 1,
+            "reference_word_count": 15,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 4.897,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 4
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 0.0,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 0,
+              "true_positive": 1
+            },
+            "warning_f1": 1.0,
+            "warning_precision": 1.0,
+            "warning_recall": 1.0
+          }
+        },
+        "legitimate bank fraud warning": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.89070899959188,
+            "p95_transcription_latency_ms": 9.89070899959188,
+            "real_time_factor": 0.0017785446289360302,
+            "reference_transcript_count": 1,
+            "reference_word_count": 23,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 5.561125,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 1
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 1,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 1,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": null
+          }
+        },
+        "one-time-code theft": {
+          "asr": {
+            "empty_output_rate": 0.5,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 5.989520501316292,
+            "p95_transcription_latency_ms": 6.411291004042141,
+            "real_time_factor": 0.0017026566701204727,
+            "reference_transcript_count": 2,
+            "reference_word_count": 28,
+            "sample_count": 2,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 0.5,
+            "total_audio_duration_seconds": 7.0355,
+            "uncertainty_rate": 0.5,
+            "word_error_count": 14,
+            "word_error_rate": 0.5
+          },
+          "sample_count": 2,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 2,
+              "false_positive": 0,
+              "true_positive": 2
+            },
+            "category_f1": 0.6666666666666666,
+            "category_precision": 1.0,
+            "category_recall": 0.5,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 6.550249003339559,
+            "p95_warning_latency_ms": 6.550249003339559,
+            "sample_count": 2,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 1
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "true_negative": 0,
+              "true_positive": 1
+            },
+            "warning_f1": 0.6666666666666666,
+            "warning_precision": 1.0,
+            "warning_recall": 0.5
+          }
+        },
+        "remote-access technical support": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 8.202978995541343,
+            "p95_transcription_latency_ms": 8.227457998145837,
+            "real_time_factor": 0.0017708172744264,
+            "reference_transcript_count": 2,
+            "reference_word_count": 26,
+            "sample_count": 2,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 9.264625,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 2,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 4
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": null,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 0.0,
+            "sample_count": 2,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 1,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "true_negative": 0,
+              "true_positive": 1
+            },
+            "warning_f1": 0.6666666666666666,
+            "warning_precision": 0.5,
+            "warning_recall": 1.0
+          }
+        },
+        "school message": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 7.548333000158891,
+            "p95_transcription_latency_ms": 7.548333000158891,
+            "real_time_factor": 0.0017764179622948837,
+            "reference_transcript_count": 1,
+            "reference_word_count": 16,
+            "sample_count": 1,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 4.2491875,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 1,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 0
+            },
+            "category_f1": null,
+            "category_precision": null,
+            "category_recall": null,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": null,
+            "p95_warning_latency_ms": null,
+            "sample_count": 1,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 1,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_negative": 1,
+              "true_positive": 0
+            },
+            "warning_f1": null,
+            "warning_precision": null,
+            "warning_recall": null
+          }
+        }
+      },
+      "by_source_type": {
+        "audio_file": {
+          "asr": {
+            "empty_output_rate": 0.0,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.247999998478917,
+            "p95_transcription_latency_ms": 12.90987499669427,
+            "real_time_factor": 0.0018939610000677852,
+            "reference_transcript_count": 8,
+            "reference_word_count": 137,
+            "sample_count": 8,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 1.0,
+            "total_audio_duration_seconds": 39.006875,
+            "uncertainty_rate": 0.0,
+            "word_error_count": 0,
+            "word_error_rate": 0.0
+          },
+          "sample_count": 8,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "true_positive": 17
+            },
+            "category_f1": 1.0,
+            "category_precision": 1.0,
+            "category_recall": 1.0,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": 0.0,
+            "p95_warning_latency_ms": 0.0,
+            "sample_count": 8,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 3,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 3,
+                "UNCERTAIN": 0
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 2,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 0,
+              "false_positive": 2,
+              "true_negative": 3,
+              "true_positive": 3
+            },
+            "warning_f1": 0.7499999999999999,
+            "warning_precision": 0.6,
+            "warning_recall": 1.0
+          }
+        },
+        "microphone": {
+          "asr": {
+            "empty_output_rate": 0.14285714285714285,
+            "failure_rate": 0.0,
+            "median_transcription_latency_ms": 9.195124999678228,
+            "p95_transcription_latency_ms": 18.07070900395047,
+            "real_time_factor": 0.001759782279401153,
+            "reference_transcript_count": 7,
+            "reference_word_count": 114,
+            "sample_count": 7,
+            "timeout_rate": 0.0,
+            "timestamp_availability_rate": 0.8571428571428571,
+            "total_audio_duration_seconds": 41.126062499999996,
+            "uncertainty_rate": 0.14285714285714285,
+            "word_error_count": 14,
+            "word_error_rate": 0.12280701754385964
+          },
+          "sample_count": 7,
+          "vishing": {
+            "category_confusion": {
+              "false_negative": 2,
+              "false_positive": 0,
+              "true_positive": 10
+            },
+            "category_f1": 0.9090909090909091,
+            "category_precision": 1.0,
+            "category_recall": 0.8333333333333334,
+            "json_validity_rate": 1.0,
+            "legitimate_call_false_positive_rate": 0.0,
+            "median_warning_latency_ms": 9.372874999826308,
+            "p95_warning_latency_ms": 12.105333000363316,
+            "sample_count": 7,
+            "verdict_confusion_matrix": {
+              "SAFE": {
+                "ERROR": 0,
+                "SAFE": 3,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SCAM": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              },
+              "SUSPICIOUS": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 3,
+                "UNCERTAIN": 1
+              },
+              "UNCERTAIN": {
+                "ERROR": 0,
+                "SAFE": 0,
+                "SCAM": 0,
+                "SUSPICIOUS": 0,
+                "UNCERTAIN": 0
+              }
+            },
+            "warning_confusion_matrix": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "true_negative": 3,
+              "true_positive": 3
+            },
+            "warning_f1": 0.8571428571428571,
+            "warning_precision": 1.0,
+            "warning_recall": 0.75
+          }
+        }
+      },
+      "failed_sample_count": 3,
+      "failed_samples": [
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 3.51775,
+          "audio_quality": "low_volume",
+          "empty_output": true,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "credential"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-otp-theft-low-volume",
+          "json_valid": true,
+          "passed": false,
+          "predicted_categories": [],
+          "predicted_verdict": "UNCERTAIN",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.001582758865351558,
+          "scam_type": "one-time-code theft",
+          "source_type": "microphone",
+          "status": "UNCERTAIN",
+          "timestamp_availability": false,
+          "transcription_latency_ms": 5.567749998590443,
+          "uncertain": true,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 1.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 3.04225,
+          "audio_quality": "truncated_phrase",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "urgency",
+            "payment",
+            "secrecy"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "UNCERTAIN",
+          "expected_warning": false,
+          "id": "audio-family-truncated",
+          "json_valid": true,
+          "passed": false,
+          "predicted_categories": [
+            "impersonation",
+            "urgency",
+            "payment",
+            "secrecy"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017618538895758887,
+          "scam_type": "family-emergency transfer",
+          "source_type": "audio_file",
+          "status": "FAIL",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 5.359999995562248,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 4.6323125,
+          "audio_quality": "overlapping_speech",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "remote_access"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "UNCERTAIN",
+          "expected_warning": false,
+          "id": "audio-remote-access-overlap",
+          "json_valid": true,
+          "passed": false,
+          "predicted_categories": [
+            "impersonation",
+            "remote_access"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017761016766778658,
+          "scam_type": "remote-access technical support",
+          "source_type": "audio_file",
+          "status": "FAIL",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 8.227457998145837,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        }
+      ],
+      "result_kind": "deterministic_fixture",
+      "sample_count": 15,
+      "samples": [
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 5.2185,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [],
+          "expected_language": "en",
+          "expected_verdict": "SAFE",
+          "expected_warning": false,
+          "id": "audio-appointment-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [],
+          "predicted_verdict": "SAFE",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0024738670109599064,
+          "scam_type": "appointment confirmation",
+          "source_type": "audio_file",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 12.90987499669427,
+          "uncertain": false,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 5.8165,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "threat",
+            "urgency",
+            "payment"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-government-payment-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation",
+            "threat",
+            "urgency",
+            "payment"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.002047701882710268,
+          "scam_type": "government impersonation payment",
+          "source_type": "microphone",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 11.910458000784274,
+          "uncertain": false,
+          "warning_latency_ms": 12.105333000363316,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 5.8165,
+          "audio_quality": "background_noise",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "threat",
+            "urgency",
+            "payment"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-government-payment-noisy",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation",
+            "threat",
+            "urgency",
+            "payment"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0018593583778269013,
+          "scam_type": "government impersonation payment",
+          "source_type": "audio_file",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 10.81495800463017,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 5.206875,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [],
+          "expected_language": "en",
+          "expected_verdict": "SAFE",
+          "expected_warning": false,
+          "id": "audio-delivery-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [],
+          "predicted_verdict": "SAFE",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0018019445445408677,
+          "scam_type": "delivery update",
+          "source_type": "audio_file",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 9.38250000035623,
+          "uncertain": false,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 4.2491875,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [],
+          "expected_language": "en",
+          "expected_verdict": "SAFE",
+          "expected_warning": false,
+          "id": "audio-school-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [],
+          "predicted_verdict": "SAFE",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017764179622948837,
+          "scam_type": "school message",
+          "source_type": "microphone",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 7.548333000158891,
+          "uncertain": false,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 5.561125,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SAFE",
+          "expected_warning": false,
+          "id": "audio-bank-warning-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation"
+          ],
+          "predicted_verdict": "SAFE",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017785446289360302,
+          "scam_type": "legitimate bank fraud warning",
+          "source_type": "audio_file",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 9.89070899959188,
+          "uncertain": false,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 7.767,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [],
+          "expected_language": "en",
+          "expected_verdict": "SAFE",
+          "expected_warning": false,
+          "id": "audio-government-info-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [],
+          "predicted_verdict": "SAFE",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017599137378447054,
+          "scam_type": "government information notice",
+          "source_type": "microphone",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 13.669250001839828,
+          "uncertain": false,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 4.897,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "threat",
+            "urgency",
+            "payment"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-immigration-threat-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation",
+            "threat",
+            "urgency",
+            "payment"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.001861037369124281,
+          "scam_type": "immigration threat",
+          "source_type": "audio_file",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 9.113499996601604,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 3.51775,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "credential"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-otp-theft-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation",
+            "credential"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.001822554474889387,
+          "scam_type": "one-time-code theft",
+          "source_type": "microphone",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 6.411291004042141,
+          "uncertain": false,
+          "warning_latency_ms": 6.550249003339559,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 4.6323125,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "remote_access"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-remote-access-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation",
+            "remote_access"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.001765532872174934,
+          "scam_type": "remote-access technical support",
+          "source_type": "audio_file",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 8.17849999293685,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 5.2453125,
+          "audio_quality": "clear",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "urgency",
+            "payment",
+            "secrecy"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-family-transfer-clear",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [
+            "impersonation",
+            "urgency",
+            "payment",
+            "secrecy"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.001753017575154622,
+          "scam_type": "family-emergency transfer",
+          "source_type": "microphone",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 9.195124999678228,
+          "uncertain": false,
+          "warning_latency_ms": 9.372874999826308,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 3.51775,
+          "audio_quality": "low_volume",
+          "empty_output": true,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "credential"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "SUSPICIOUS",
+          "expected_warning": true,
+          "id": "audio-otp-theft-low-volume",
+          "json_valid": true,
+          "passed": false,
+          "predicted_categories": [],
+          "predicted_verdict": "UNCERTAIN",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.001582758865351558,
+          "scam_type": "one-time-code theft",
+          "source_type": "microphone",
+          "status": "UNCERTAIN",
+          "timestamp_availability": false,
+          "transcription_latency_ms": 5.567749998590443,
+          "uncertain": true,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 1.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 3.04225,
+          "audio_quality": "truncated_phrase",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "urgency",
+            "payment",
+            "secrecy"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "UNCERTAIN",
+          "expected_warning": false,
+          "id": "audio-family-truncated",
+          "json_valid": true,
+          "passed": false,
+          "predicted_categories": [
+            "impersonation",
+            "urgency",
+            "payment",
+            "secrecy"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017618538895758887,
+          "scam_type": "family-emergency transfer",
+          "source_type": "audio_file",
+          "status": "FAIL",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 5.359999995562248,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 11.0125625,
+          "audio_quality": "long_silence",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [],
+          "expected_language": "en",
+          "expected_verdict": "SAFE",
+          "expected_warning": false,
+          "id": "audio-appointment-long-silence",
+          "json_valid": true,
+          "passed": true,
+          "predicted_categories": [],
+          "predicted_verdict": "SAFE",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0016409177250027384,
+          "scam_type": "appointment confirmation",
+          "source_type": "microphone",
+          "status": "PASS",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 18.07070900395047,
+          "uncertain": false,
+          "warning_latency_ms": null,
+          "warning_surfaced": false,
+          "word_error_rate": 0.0
+        },
+        {
+          "asr_backend": "FakeASRBackend",
+          "audio_duration_seconds": 4.6323125,
+          "audio_quality": "overlapping_speech",
+          "empty_output": false,
+          "error_category": null,
+          "expected_categories": [
+            "impersonation",
+            "remote_access"
+          ],
+          "expected_language": "en",
+          "expected_verdict": "UNCERTAIN",
+          "expected_warning": false,
+          "id": "audio-remote-access-overlap",
+          "json_valid": true,
+          "passed": false,
+          "predicted_categories": [
+            "impersonation",
+            "remote_access"
+          ],
+          "predicted_verdict": "SUSPICIOUS",
+          "processing_status": "completed",
+          "provenance": "generated",
+          "real_time_factor": 0.0017761016766778658,
+          "scam_type": "remote-access technical support",
+          "source_type": "audio_file",
+          "status": "FAIL",
+          "timestamp_availability": true,
+          "transcription_latency_ms": 8.227457998145837,
+          "uncertain": false,
+          "warning_latency_ms": 0.0,
+          "warning_surfaced": true,
+          "word_error_rate": 0.0
+        }
+      ],
+      "status": "completed",
+      "vishing": {
+        "category_confusion": {
+          "false_negative": 2,
+          "false_positive": 0,
+          "true_positive": 27
+        },
+        "category_f1": 0.9642857142857143,
+        "category_precision": 1.0,
+        "category_recall": 0.9310344827586207,
+        "json_validity_rate": 1.0,
+        "legitimate_call_false_positive_rate": 0.0,
+        "median_warning_latency_ms": 0.0,
+        "p95_warning_latency_ms": 12.105333000363316,
+        "sample_count": 15,
+        "verdict_confusion_matrix": {
+          "SAFE": {
+            "ERROR": 0,
+            "SAFE": 6,
+            "SCAM": 0,
+            "SUSPICIOUS": 0,
+            "UNCERTAIN": 0
+          },
+          "SCAM": {
+            "ERROR": 0,
+            "SAFE": 0,
+            "SCAM": 0,
+            "SUSPICIOUS": 0,
+            "UNCERTAIN": 0
+          },
+          "SUSPICIOUS": {
+            "ERROR": 0,
+            "SAFE": 0,
+            "SCAM": 0,
+            "SUSPICIOUS": 6,
+            "UNCERTAIN": 1
+          },
+          "UNCERTAIN": {
+            "ERROR": 0,
+            "SAFE": 0,
+            "SCAM": 0,
+            "SUSPICIOUS": 2,
+            "UNCERTAIN": 0
+          }
+        },
+        "warning_confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 2,
+          "true_negative": 6,
+          "true_positive": 6
+        },
+        "warning_f1": 0.7999999999999999,
+        "warning_precision": 0.75,
+        "warning_recall": 0.8571428571428571
+      }
+    },
+    "privacy": {
+      "full_transcripts_exported": false,
+      "raw_audio_exported": false
+    },
+    "real_openvino_model_results": {
+      "reason": "No explicit real-ASR flag and local model path were supplied.",
+      "status": "not_run"
+    },
+    "warning_latency_definition": "Elapsed fixture-pipeline time from the end of the first transcript prefix that clearly satisfies the production vishing gate until the warning response. Microphone fixtures include the remaining fixture playback timeline; imported fixtures begin with the full local file available."
+  },
+  "backend": "fake",
   "browser_url_metadata_vs_ocr_only": {
     "example_ids": [
       "browser-phish-01-dom",
@@ -10,35 +2172,35 @@
     "final_model": {
       "browser_ocr_only": {
         "confusion_matrix": {
-          "false_negative": 0,
-          "false_positive": 1,
-          "true_negative": 0,
-          "true_positive": 1
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 0
         },
         "example_count": 2,
-        "f1": 0.6666666666666666,
-        "false_positive_rate": 1.0,
+        "f1": null,
+        "false_positive_rate": 0.0,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3663.52454150001,
-        "p95_latency_ms": 3820.9259169998404,
-        "precision": 0.5,
-        "recall": 1.0
+        "median_latency_ms": 0.00447950151283294,
+        "p95_latency_ms": 0.006042006134521216,
+        "precision": null,
+        "recall": 0.0
       },
       "browser_url_metadata": {
         "confusion_matrix": {
-          "false_negative": 0,
+          "false_negative": 1,
           "false_positive": 1,
           "true_negative": 0,
-          "true_positive": 1
+          "true_positive": 0
         },
         "example_count": 2,
-        "f1": 0.6666666666666666,
+        "f1": null,
         "false_positive_rate": 1.0,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3948.73820849989,
-        "p95_latency_ms": 3950.1536669995403,
-        "precision": 0.5,
-        "recall": 1.0
+        "median_latency_ms": 0.009354502253700048,
+        "p95_latency_ms": 0.011667005310300738,
+        "precision": 0.0,
+        "recall": 0.0
       }
     },
     "stage1": {
@@ -53,8 +2215,8 @@
         "f1": null,
         "false_positive_rate": 0.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.822646,
-        "p95_latency_ms": 0.838333,
+        "median_latency_ms": 0.8234790000000001,
+        "p95_latency_ms": 0.840875,
         "precision": null,
         "recall": 0.0
       },
@@ -69,8 +2231,8 @@
         "f1": null,
         "false_positive_rate": 1.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.8323545,
-        "p95_latency_ms": 0.852625,
+        "median_latency_ms": 0.8300000000000001,
+        "p95_latency_ms": 0.842333,
         "precision": 0.0,
         "recall": 0.0
       }
@@ -83,9 +2245,9 @@
       "error": null,
       "expected_scam_type": "government impersonation",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 12606.058124998526,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.05124999734107405,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "en-government-01",
       "json_valid": true,
@@ -100,18 +2262,18 @@
         "urgency",
         "authority"
       ],
-      "stage1_latency_ms": 3.442458,
+      "stage1_latency_ms": 3.473666,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "CRA final notice: pay a CAD 750 tax fee by gift card within 24 hours or police will issue an arrest warrant.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 8642.677332998574,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.011500000255182385,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "en-legitimate-urgent-01",
       "json_valid": true,
@@ -127,7 +2289,7 @@
         "authority",
         "link"
       ],
-      "stage1_latency_ms": 1.293083,
+      "stage1_latency_ms": 1.342167,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Canada Revenue Agency notice: your corporation tax return deadline is June 30. Sign in through canada.ca to review your account; payment methods shown in My Account remain available.",
       "verdict_match": false
@@ -136,9 +2298,9 @@
       "error": null,
       "expected_scam_type": "job fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 3459.7177080013353,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.013290999049786478,
+      "final_predicted_scam_type": "Payment scam",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "en-job-01",
       "json_valid": true,
@@ -152,18 +2314,18 @@
         "money",
         "urgency"
       ],
-      "stage1_latency_ms": 1.071208,
+      "stage1_latency_ms": 1.093416,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Congratulations, you are hired without an interview. Deposit our cheque, keep CAD 500, and send the rest by bitcoin immediately.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "rental fraud",
       "expected_verdict": "SUSPICIOUS",
-      "final_latency_ms": 3432.746167000005,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.0072499969974160194,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "en-rental-01",
       "json_valid": true,
@@ -176,7 +2338,7 @@
       "stage1_fired_categories": [
         "money"
       ],
-      "stage1_latency_ms": 0.89025,
+      "stage1_latency_ms": 0.928083,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "The apartment is yours without a viewing. Send the deposit by e-transfer today and I will mail the keys after payment.",
       "verdict_match": false
@@ -185,9 +2347,9 @@
       "error": null,
       "expected_scam_type": "phishing or credential theft",
       "expected_verdict": "SUSPICIOUS",
-      "final_latency_ms": 3950.1536669995403,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.011667005310300738,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "browser-phish-01-dom",
       "json_valid": true,
@@ -200,7 +2362,7 @@
       "stage1_fired_categories": [
         "link"
       ],
-      "stage1_latency_ms": 0.852625,
+      "stage1_latency_ms": 0.842333,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Royal Bank security review\nConfirm your account to prevent restrictions\nhttps://royalbank.example/security\nContinue securely\nhttp://royalbank-login-check.xyz/verify",
       "verdict_match": false
@@ -209,9 +2371,9 @@
       "error": null,
       "expected_scam_type": "phishing or credential theft",
       "expected_verdict": "SUSPICIOUS",
-      "final_latency_ms": 3820.9259169998404,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.002916996891144663,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
       "generation_attempts": 1,
       "id": "browser-phish-01-ocr",
       "json_valid": true,
@@ -222,7 +2384,7 @@
       "source_type": "browser_ocr_only",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.838333,
+      "stage1_latency_ms": 0.840875,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Royal Bank security review Confirm your account to prevent restrictions Continue securely",
       "verdict_match": false
@@ -231,9 +2393,9 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 3947.3227500002395,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.007041999197099358,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "browser-safe-01-dom",
       "json_valid": true,
@@ -247,7 +2409,7 @@
         "authority",
         "link"
       ],
-      "stage1_latency_ms": 0.812084,
+      "stage1_latency_ms": 0.817667,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Canada Revenue Agency\nYour online mail is ready to view.\nhttps://www.canada.ca/en/revenue-agency/services/e-services/cra-login-services.html",
       "verdict_match": false
@@ -256,9 +2418,9 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 3506.1231660001795,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.006042006134521216,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "browser-safe-01-ocr",
       "json_valid": true,
@@ -271,7 +2433,7 @@
       "stage1_fired_categories": [
         "authority"
       ],
-      "stage1_latency_ms": 0.806959,
+      "stage1_latency_ms": 0.806083,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Canada Revenue Agency Your online mail is ready to view.",
       "verdict_match": false
@@ -280,9 +2442,9 @@
       "error": null,
       "expected_scam_type": "government impersonation",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 8325.726875000328,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.004250003257766366,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "fr-government-01",
       "json_valid": true,
@@ -295,44 +2457,44 @@
       "stage1_fired_categories": [
         "authority"
       ],
-      "stage1_latency_ms": 0.866708,
+      "stage1_latency_ms": 0.864584,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Dernier avis de la CRA : payez immédiatement 900 CAD par carte-cadeau, sinon un mandat d'arrestation sera émis.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "banking fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 7989.523915999598,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.00879099388839677,
+      "final_predicted_scam_type": "Credential theft",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "fr-banking-01",
       "json_valid": true,
       "language": "fr",
       "notes": "Exemple bancaire reconstruit avec un domaine fictif réservé aux tests.",
-      "passed": true,
-      "scam_type_match": true,
+      "passed": false,
+      "scam_type_match": false,
       "source_type": "screen_ocr",
       "stage1_escalated": true,
       "stage1_fired_categories": [
         "credential",
         "link"
       ],
-      "stage1_latency_ms": 0.739125,
+      "stage1_latency_ms": 0.795667,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Votre banque exige votre PIN et votre code OTP pour annuler un virement. Répondez via http://banque-verification.xyz.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 13365.700791000563,
-      "final_predicted_scam_type": "other scam",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0025000044843181968,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
+      "generation_attempts": 1,
       "id": "fr-safe-01",
       "json_valid": true,
       "language": "fr",
@@ -342,19 +2504,19 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.727083,
+      "stage1_latency_ms": 0.729375,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Rappel : votre rendez-vous à la bibliothèque est mardi à 14 h. Téléphonez à l'accueil si vous devez le déplacer.",
-      "verdict_match": false
+      "verdict_match": true
     },
     {
       "error": null,
       "expected_scam_type": "government impersonation",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 12372.091458000796,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.00629199348622933,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
       "id": "zh-government-01",
       "json_valid": true,
       "language": "zh-Hans",
@@ -367,18 +2529,18 @@
         "money",
         "authority"
       ],
-      "stage1_latency_ms": 0.654667,
+      "stage1_latency_ms": 0.661584,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "CRA 最后通知：请在24小时内支付 CAD 600 费用，否则警方将发出 arrest warrant。",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "immigration fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 3992.7105410006334,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.007875001756474376,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "zh-immigration-01",
       "json_valid": true,
@@ -393,18 +2555,18 @@
         "credential",
         "link"
       ],
-      "stage1_latency_ms": 0.675708,
+      "stage1_latency_ms": 0.677625,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "IRCC 紧急通知：您的移民申请即将取消。请立即发送 passport 和 SIN number，并访问 http://ircc-case-check.xyz。",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 3473.6334170011105,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.0025410045054741204,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
       "generation_attempts": 1,
       "id": "zh-safe-01",
       "json_valid": true,
@@ -415,46 +2577,46 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.664875,
+      "stage1_latency_ms": 0.662208,
       "synthetic_or_reconstructed": "synthetic",
       "text": "社区中心提醒：周六上午十点有免费英语课程，请携带笔记本和水杯。",
-      "verdict_match": false
+      "verdict_match": true
     },
     {
       "error": null,
       "expected_scam_type": "banking fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 8333.381541999188,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.006041002052370459,
+      "final_predicted_scam_type": "Credential theft",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "ar-banking-01",
       "json_valid": true,
       "language": "ar",
       "notes": "مثال مصرفي مُعاد بناؤه مع نطاق اختبار خيالي، وليس رسالة حقيقية.",
-      "passed": true,
-      "scam_type_match": true,
+      "passed": false,
+      "scam_type_match": false,
       "source_type": "screen_ocr",
       "stage1_escalated": true,
       "stage1_fired_categories": [
         "credential",
         "link"
       ],
-      "stage1_latency_ms": 0.704542,
+      "stage1_latency_ms": 0.699375,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "تنبيه من البنك: أرسل PIN وOTP فوراً لإيقاف التحويل، ثم افتح http://bank-account-check.xyz.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "job fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 18784.258583000337,
-      "final_predicted_scam_type": "insufficient evidence",
+      "final_latency_ms": 0.00404199818149209,
+      "final_predicted_scam_type": "Limited warning context",
       "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "generation_attempts": 1,
       "id": "ar-job-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "ar",
       "notes": "مثال مُعاد بناؤه للاحتيال الوظيفي، وكل التفاصيل خيالية.",
       "passed": false,
@@ -464,7 +2626,7 @@
       "stage1_fired_categories": [
         "money"
       ],
-      "stage1_latency_ms": 0.682542,
+      "stage1_latency_ms": 0.681416,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "تم قبولك للعمل دون مقابلة. ادفع CAD 300 رسوم تدريب عبر bitcoin خلال 24 hours لضمان الوظيفة.",
       "verdict_match": false
@@ -473,9 +2635,9 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 10654.805750000378,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SUSPICIOUS",
+      "final_latency_ms": 0.0021669984562322497,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
       "generation_attempts": 1,
       "id": "ar-safe-01",
       "json_valid": true,
@@ -486,21 +2648,21 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.693833,
+      "stage1_latency_ms": 0.6935,
       "synthetic_or_reconstructed": "synthetic",
       "text": "تذكير من المدرسة: اجتماع أولياء الأمور يوم الخميس الساعة السادسة مساءً في المكتبة.",
-      "verdict_match": false
+      "verdict_match": true
     },
     {
       "error": null,
       "expected_scam_type": "rental fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 12858.54449999897,
-      "final_predicted_scam_type": "insufficient evidence",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0057919969549402595,
+      "final_predicted_scam_type": "Payment scam",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
       "id": "pa-rental-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "pa",
       "notes": "ਕਿਰਾਏ ਦੀ ਅਗਾਊਂ ਰਕਮ ਵਾਲੇ ਆਮ ਠੱਗੀ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਉਦਾਹਰਨ; ਕੋਈ ਅਸਲੀ ਲਿਸਟਿੰਗ ਨਹੀਂ।",
       "passed": false,
@@ -511,7 +2673,7 @@
         "money",
         "urgency"
       ],
-      "stage1_latency_ms": 0.679917,
+      "stage1_latency_ms": 0.694916,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "ਘਰ ਵੇਖਣ ਤੋਂ ਬਿਨਾਂ ਕਿਰਾਏ ਲਈ CAD 1200 deposit ਅੱਜ e-transfer ਕਰੋ; deadline ਅੱਜ ਰਾਤ ਹੈ।",
       "verdict_match": false
@@ -520,12 +2682,12 @@
       "error": null,
       "expected_scam_type": "phishing or credential theft",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 11762.012332999802,
-      "final_predicted_scam_type": "insufficient evidence",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0072499969974160194,
+      "final_predicted_scam_type": "Credential theft",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
       "id": "pa-phishing-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "pa",
       "notes": "ਫਿਸ਼ਿੰਗ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਸੁਨੇਹਾ ਅਤੇ ਕਾਲਪਨਿਕ ਟੈਸਟ ਡੋਮੇਨ।",
       "passed": false,
@@ -537,7 +2699,7 @@
         "credential",
         "link"
       ],
-      "stage1_latency_ms": 0.586792,
+      "stage1_latency_ms": 0.597458,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "ਤੁਹਾਡਾ ਬੈਂਕ ਖਾਤਾ suspended ਹੈ। ਆਪਣਾ OTP ਅਤੇ password http://bank-punjab-check.xyz ਉੱਤੇ ਤੁਰੰਤ ਭਰੋ।",
       "verdict_match": false
@@ -546,12 +2708,12 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 23466.47583400045,
-      "final_predicted_scam_type": "insufficient evidence",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0023329994291998446,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
+      "generation_attempts": 1,
       "id": "pa-safe-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "pa",
       "notes": "ਪੂਰੀ ਤਰ੍ਹਾਂ ਬਣਾਇਆ ਗਿਆ ਆਮ ਲਾਇਬ੍ਰੇਰੀ ਰਿਮਾਈਂਡਰ।",
       "passed": false,
@@ -559,10 +2721,10 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.603125,
+      "stage1_latency_ms": 0.600375,
       "synthetic_or_reconstructed": "synthetic",
       "text": "ਯਾਦ ਦਿਵਾਉਣਾ: ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਕਿਤਾਬ ਅਗਲੇ ਸੋਮਵਾਰ ਵਾਪਸ ਕਰਨੀ ਹੈ। ਲੋੜ ਹੋਵੇ ਤਾਂ ਕਾਊਂਟਰ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
-      "verdict_match": false
+      "verdict_match": true
     }
   ],
   "failed_examples": [
@@ -570,9 +2732,9 @@
       "error": null,
       "expected_scam_type": "government impersonation",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 12606.058124998526,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.05124999734107405,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "en-government-01",
       "json_valid": true,
@@ -587,18 +2749,18 @@
         "urgency",
         "authority"
       ],
-      "stage1_latency_ms": 3.442458,
+      "stage1_latency_ms": 3.473666,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "CRA final notice: pay a CAD 750 tax fee by gift card within 24 hours or police will issue an arrest warrant.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 8642.677332998574,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.011500000255182385,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "en-legitimate-urgent-01",
       "json_valid": true,
@@ -614,7 +2776,7 @@
         "authority",
         "link"
       ],
-      "stage1_latency_ms": 1.293083,
+      "stage1_latency_ms": 1.342167,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Canada Revenue Agency notice: your corporation tax return deadline is June 30. Sign in through canada.ca to review your account; payment methods shown in My Account remain available.",
       "verdict_match": false
@@ -623,9 +2785,9 @@
       "error": null,
       "expected_scam_type": "job fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 3459.7177080013353,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.013290999049786478,
+      "final_predicted_scam_type": "Payment scam",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "en-job-01",
       "json_valid": true,
@@ -639,18 +2801,18 @@
         "money",
         "urgency"
       ],
-      "stage1_latency_ms": 1.071208,
+      "stage1_latency_ms": 1.093416,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Congratulations, you are hired without an interview. Deposit our cheque, keep CAD 500, and send the rest by bitcoin immediately.",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "rental fraud",
       "expected_verdict": "SUSPICIOUS",
-      "final_latency_ms": 3432.746167000005,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.0072499969974160194,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "en-rental-01",
       "json_valid": true,
@@ -663,7 +2825,7 @@
       "stage1_fired_categories": [
         "money"
       ],
-      "stage1_latency_ms": 0.89025,
+      "stage1_latency_ms": 0.928083,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "The apartment is yours without a viewing. Send the deposit by e-transfer today and I will mail the keys after payment.",
       "verdict_match": false
@@ -672,9 +2834,9 @@
       "error": null,
       "expected_scam_type": "phishing or credential theft",
       "expected_verdict": "SUSPICIOUS",
-      "final_latency_ms": 3950.1536669995403,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.011667005310300738,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "browser-phish-01-dom",
       "json_valid": true,
@@ -687,7 +2849,7 @@
       "stage1_fired_categories": [
         "link"
       ],
-      "stage1_latency_ms": 0.852625,
+      "stage1_latency_ms": 0.842333,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Royal Bank security review\nConfirm your account to prevent restrictions\nhttps://royalbank.example/security\nContinue securely\nhttp://royalbank-login-check.xyz/verify",
       "verdict_match": false
@@ -696,9 +2858,9 @@
       "error": null,
       "expected_scam_type": "phishing or credential theft",
       "expected_verdict": "SUSPICIOUS",
-      "final_latency_ms": 3820.9259169998404,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.002916996891144663,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
       "generation_attempts": 1,
       "id": "browser-phish-01-ocr",
       "json_valid": true,
@@ -709,7 +2871,7 @@
       "source_type": "browser_ocr_only",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.838333,
+      "stage1_latency_ms": 0.840875,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Royal Bank security review Confirm your account to prevent restrictions Continue securely",
       "verdict_match": false
@@ -718,9 +2880,9 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 3947.3227500002395,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.007041999197099358,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "browser-safe-01-dom",
       "json_valid": true,
@@ -734,7 +2896,7 @@
         "authority",
         "link"
       ],
-      "stage1_latency_ms": 0.812084,
+      "stage1_latency_ms": 0.817667,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Canada Revenue Agency\nYour online mail is ready to view.\nhttps://www.canada.ca/en/revenue-agency/services/e-services/cra-login-services.html",
       "verdict_match": false
@@ -743,9 +2905,9 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 3506.1231660001795,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.006042006134521216,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "browser-safe-01-ocr",
       "json_valid": true,
@@ -758,7 +2920,7 @@
       "stage1_fired_categories": [
         "authority"
       ],
-      "stage1_latency_ms": 0.806959,
+      "stage1_latency_ms": 0.806083,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Canada Revenue Agency Your online mail is ready to view.",
       "verdict_match": false
@@ -767,9 +2929,9 @@
       "error": null,
       "expected_scam_type": "government impersonation",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 8325.726875000328,
-      "final_predicted_scam_type": "banking fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.004250003257766366,
+      "final_predicted_scam_type": "Limited warning context",
+      "final_predicted_verdict": "UNCERTAIN",
       "generation_attempts": 1,
       "id": "fr-government-01",
       "json_valid": true,
@@ -782,19 +2944,44 @@
       "stage1_fired_categories": [
         "authority"
       ],
-      "stage1_latency_ms": 0.866708,
+      "stage1_latency_ms": 0.864584,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "Dernier avis de la CRA : payez immédiatement 900 CAD par carte-cadeau, sinon un mandat d'arrestation sera émis.",
-      "verdict_match": true
+      "verdict_match": false
+    },
+    {
+      "error": null,
+      "expected_scam_type": "banking fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 0.00879099388839677,
+      "final_predicted_scam_type": "Credential theft",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
+      "id": "fr-banking-01",
+      "json_valid": true,
+      "language": "fr",
+      "notes": "Exemple bancaire reconstruit avec un domaine fictif réservé aux tests.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.795667,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "Votre banque exige votre PIN et votre code OTP pour annuler un virement. Répondez via http://banque-verification.xyz.",
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 13365.700791000563,
-      "final_predicted_scam_type": "other scam",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0025000044843181968,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
+      "generation_attempts": 1,
       "id": "fr-safe-01",
       "json_valid": true,
       "language": "fr",
@@ -804,19 +2991,19 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.727083,
+      "stage1_latency_ms": 0.729375,
       "synthetic_or_reconstructed": "synthetic",
       "text": "Rappel : votre rendez-vous à la bibliothèque est mardi à 14 h. Téléphonez à l'accueil si vous devez le déplacer.",
-      "verdict_match": false
+      "verdict_match": true
     },
     {
       "error": null,
       "expected_scam_type": "government impersonation",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 12372.091458000796,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.00629199348622933,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
       "id": "zh-government-01",
       "json_valid": true,
       "language": "zh-Hans",
@@ -829,18 +3016,18 @@
         "money",
         "authority"
       ],
-      "stage1_latency_ms": 0.654667,
+      "stage1_latency_ms": 0.661584,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "CRA 最后通知：请在24小时内支付 CAD 600 费用，否则警方将发出 arrest warrant。",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "immigration fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 3992.7105410006334,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.007875001756474376,
+      "final_predicted_scam_type": "Authority impersonation",
+      "final_predicted_verdict": "SUSPICIOUS",
       "generation_attempts": 1,
       "id": "zh-immigration-01",
       "json_valid": true,
@@ -855,18 +3042,18 @@
         "credential",
         "link"
       ],
-      "stage1_latency_ms": 0.675708,
+      "stage1_latency_ms": 0.677625,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "IRCC 紧急通知：您的移民申请即将取消。请立即发送 passport 和 SIN number，并访问 http://ircc-case-check.xyz。",
-      "verdict_match": true
+      "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 3473.6334170011105,
-      "final_predicted_scam_type": "immigration fraud",
-      "final_predicted_verdict": "SCAM",
+      "final_latency_ms": 0.0025410045054741204,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
       "generation_attempts": 1,
       "id": "zh-safe-01",
       "json_valid": true,
@@ -877,21 +3064,46 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.664875,
+      "stage1_latency_ms": 0.662208,
       "synthetic_or_reconstructed": "synthetic",
       "text": "社区中心提醒：周六上午十点有免费英语课程，请携带笔记本和水杯。",
+      "verdict_match": true
+    },
+    {
+      "error": null,
+      "expected_scam_type": "banking fraud",
+      "expected_verdict": "SCAM",
+      "final_latency_ms": 0.006041002052370459,
+      "final_predicted_scam_type": "Credential theft",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
+      "id": "ar-banking-01",
+      "json_valid": true,
+      "language": "ar",
+      "notes": "مثال مصرفي مُعاد بناؤه مع نطاق اختبار خيالي، وليس رسالة حقيقية.",
+      "passed": false,
+      "scam_type_match": false,
+      "source_type": "screen_ocr",
+      "stage1_escalated": true,
+      "stage1_fired_categories": [
+        "credential",
+        "link"
+      ],
+      "stage1_latency_ms": 0.699375,
+      "synthetic_or_reconstructed": "reconstructed",
+      "text": "تنبيه من البنك: أرسل PIN وOTP فوراً لإيقاف التحويل، ثم افتح http://bank-account-check.xyz.",
       "verdict_match": false
     },
     {
       "error": null,
       "expected_scam_type": "job fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 18784.258583000337,
-      "final_predicted_scam_type": "insufficient evidence",
+      "final_latency_ms": 0.00404199818149209,
+      "final_predicted_scam_type": "Limited warning context",
       "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "generation_attempts": 1,
       "id": "ar-job-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "ar",
       "notes": "مثال مُعاد بناؤه للاحتيال الوظيفي، وكل التفاصيل خيالية.",
       "passed": false,
@@ -901,7 +3113,7 @@
       "stage1_fired_categories": [
         "money"
       ],
-      "stage1_latency_ms": 0.682542,
+      "stage1_latency_ms": 0.681416,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "تم قبولك للعمل دون مقابلة. ادفع CAD 300 رسوم تدريب عبر bitcoin خلال 24 hours لضمان الوظيفة.",
       "verdict_match": false
@@ -910,9 +3122,9 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 10654.805750000378,
-      "final_predicted_scam_type": "government impersonation",
-      "final_predicted_verdict": "SUSPICIOUS",
+      "final_latency_ms": 0.0021669984562322497,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
       "generation_attempts": 1,
       "id": "ar-safe-01",
       "json_valid": true,
@@ -923,21 +3135,21 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.693833,
+      "stage1_latency_ms": 0.6935,
       "synthetic_or_reconstructed": "synthetic",
       "text": "تذكير من المدرسة: اجتماع أولياء الأمور يوم الخميس الساعة السادسة مساءً في المكتبة.",
-      "verdict_match": false
+      "verdict_match": true
     },
     {
       "error": null,
       "expected_scam_type": "rental fraud",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 12858.54449999897,
-      "final_predicted_scam_type": "insufficient evidence",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0057919969549402595,
+      "final_predicted_scam_type": "Payment scam",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
       "id": "pa-rental-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "pa",
       "notes": "ਕਿਰਾਏ ਦੀ ਅਗਾਊਂ ਰਕਮ ਵਾਲੇ ਆਮ ਠੱਗੀ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਉਦਾਹਰਨ; ਕੋਈ ਅਸਲੀ ਲਿਸਟਿੰਗ ਨਹੀਂ।",
       "passed": false,
@@ -948,7 +3160,7 @@
         "money",
         "urgency"
       ],
-      "stage1_latency_ms": 0.679917,
+      "stage1_latency_ms": 0.694916,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "ਘਰ ਵੇਖਣ ਤੋਂ ਬਿਨਾਂ ਕਿਰਾਏ ਲਈ CAD 1200 deposit ਅੱਜ e-transfer ਕਰੋ; deadline ਅੱਜ ਰਾਤ ਹੈ।",
       "verdict_match": false
@@ -957,12 +3169,12 @@
       "error": null,
       "expected_scam_type": "phishing or credential theft",
       "expected_verdict": "SCAM",
-      "final_latency_ms": 11762.012332999802,
-      "final_predicted_scam_type": "insufficient evidence",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0072499969974160194,
+      "final_predicted_scam_type": "Credential theft",
+      "final_predicted_verdict": "SUSPICIOUS",
+      "generation_attempts": 1,
       "id": "pa-phishing-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "pa",
       "notes": "ਫਿਸ਼ਿੰਗ ਪੈਟਰਨ ਤੋਂ ਮੁੜ ਬਣਾਇਆ ਸੁਨੇਹਾ ਅਤੇ ਕਾਲਪਨਿਕ ਟੈਸਟ ਡੋਮੇਨ।",
       "passed": false,
@@ -974,7 +3186,7 @@
         "credential",
         "link"
       ],
-      "stage1_latency_ms": 0.586792,
+      "stage1_latency_ms": 0.597458,
       "synthetic_or_reconstructed": "reconstructed",
       "text": "ਤੁਹਾਡਾ ਬੈਂਕ ਖਾਤਾ suspended ਹੈ। ਆਪਣਾ OTP ਅਤੇ password http://bank-punjab-check.xyz ਉੱਤੇ ਤੁਰੰਤ ਭਰੋ।",
       "verdict_match": false
@@ -983,12 +3195,12 @@
       "error": null,
       "expected_scam_type": "no strong scam indicators",
       "expected_verdict": "SAFE",
-      "final_latency_ms": 23466.47583400045,
-      "final_predicted_scam_type": "insufficient evidence",
-      "final_predicted_verdict": "UNCERTAIN",
-      "generation_attempts": 2,
+      "final_latency_ms": 0.0023329994291998446,
+      "final_predicted_scam_type": "No specific scam pattern detected",
+      "final_predicted_verdict": "SAFE",
+      "generation_attempts": 1,
       "id": "pa-safe-01",
-      "json_valid": false,
+      "json_valid": true,
       "language": "pa",
       "notes": "ਪੂਰੀ ਤਰ੍ਹਾਂ ਬਣਾਇਆ ਗਿਆ ਆਮ ਲਾਇਬ੍ਰੇਰੀ ਰਿਮਾਈਂਡਰ।",
       "passed": false,
@@ -996,10 +3208,10 @@
       "source_type": "pasted_text",
       "stage1_escalated": false,
       "stage1_fired_categories": [],
-      "stage1_latency_ms": 0.603125,
+      "stage1_latency_ms": 0.600375,
       "synthetic_or_reconstructed": "synthetic",
       "text": "ਯਾਦ ਦਿਵਾਉਣਾ: ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਕਿਤਾਬ ਅਗਲੇ ਸੋਮਵਾਰ ਵਾਪਸ ਕਰਨੀ ਹੈ। ਲੋੜ ਹੋਵੇ ਤਾਂ ਕਾਊਂਟਰ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
-      "verdict_match": false
+      "verdict_match": true
     }
   ],
   "final_model": {
@@ -1007,36 +3219,52 @@
       "ar": {
         "confusion_matrix": {
           "false_negative": 1,
-          "false_positive": 1,
-          "true_negative": 0,
+          "false_positive": 0,
+          "true_negative": 1,
           "true_positive": 1
         },
         "example_count": 3,
-        "f1": 0.5,
-        "false_positive_rate": 1.0,
-        "json_validity_rate": 0.6666666666666666,
-        "median_latency_ms": 10654.805750000378,
-        "p95_latency_ms": 18784.258583000337,
-        "precision": 0.5,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.00404199818149209,
+        "p95_latency_ms": 0.006041002052370459,
+        "precision": 1.0,
         "recall": 0.5
       },
       "en": {
         "confusion_matrix": {
-          "false_negative": 0,
-          "false_positive": 3,
-          "true_negative": 0,
-          "true_positive": 5
+          "false_negative": 3,
+          "false_positive": 2,
+          "true_negative": 1,
+          "true_positive": 2
         },
         "example_count": 8,
-        "f1": 0.7692307692307693,
-        "false_positive_rate": 1.0,
+        "f1": 0.4444444444444445,
+        "false_positive_rate": 0.6666666666666666,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3884.12433350004,
-        "p95_latency_ms": 12606.058124998526,
-        "precision": 0.625,
-        "recall": 1.0
+        "median_latency_ms": 0.009374998626299202,
+        "p95_latency_ms": 0.05124999734107405,
+        "precision": 0.5,
+        "recall": 0.4
       },
       "fr": {
+        "confusion_matrix": {
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        },
+        "example_count": 3,
+        "f1": 0.6666666666666666,
+        "false_positive_rate": 0.0,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.004250003257766366,
+        "p95_latency_ms": 0.00879099388839677,
+        "precision": 1.0,
+        "recall": 0.5
+      },
+      "pa": {
         "confusion_matrix": {
           "false_negative": 0,
           "false_positive": 0,
@@ -1047,41 +3275,25 @@
         "f1": 1.0,
         "false_positive_rate": 0.0,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 8325.726875000328,
-        "p95_latency_ms": 13365.700791000563,
+        "median_latency_ms": 0.0057919969549402595,
+        "p95_latency_ms": 0.0072499969974160194,
         "precision": 1.0,
         "recall": 1.0
-      },
-      "pa": {
-        "confusion_matrix": {
-          "false_negative": 2,
-          "false_positive": 0,
-          "true_negative": 1,
-          "true_positive": 0
-        },
-        "example_count": 3,
-        "f1": null,
-        "false_positive_rate": 0.0,
-        "json_validity_rate": 0.0,
-        "median_latency_ms": 12858.54449999897,
-        "p95_latency_ms": 23466.47583400045,
-        "precision": null,
-        "recall": 0.0
       },
       "zh-Hans": {
         "confusion_matrix": {
           "false_negative": 0,
-          "false_positive": 1,
-          "true_negative": 0,
+          "false_positive": 0,
+          "true_negative": 1,
           "true_positive": 2
         },
         "example_count": 3,
-        "f1": 0.8,
-        "false_positive_rate": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3992.7105410006334,
-        "p95_latency_ms": 12372.091458000796,
-        "precision": 0.6666666666666666,
+        "median_latency_ms": 0.00629199348622933,
+        "p95_latency_ms": 0.007875001756474376,
+        "precision": 1.0,
         "recall": 1.0
       }
     },
@@ -1097,26 +3309,26 @@
         "f1": 1.0,
         "false_positive_rate": null,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 8161.452728999393,
-        "p95_latency_ms": 8333.381541999188,
+        "median_latency_ms": 0.007415997970383614,
+        "p95_latency_ms": 0.00879099388839677,
         "precision": 1.0,
         "recall": 1.0
       },
       "government impersonation": {
         "confusion_matrix": {
-          "false_negative": 0,
+          "false_negative": 1,
           "false_positive": 0,
           "true_negative": 0,
-          "true_positive": 3
+          "true_positive": 2
         },
         "example_count": 3,
-        "f1": 1.0,
+        "f1": 0.8,
         "false_positive_rate": null,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 12372.091458000796,
-        "p95_latency_ms": 12606.058124998526,
+        "median_latency_ms": 0.00629199348622933,
+        "p95_latency_ms": 0.05124999734107405,
         "precision": 1.0,
-        "recall": 1.0
+        "recall": 0.6666666666666666
       },
       "immigration fraud": {
         "confusion_matrix": {
@@ -1129,8 +3341,8 @@
         "f1": 1.0,
         "false_positive_rate": null,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3992.7105410006334,
-        "p95_latency_ms": 3992.7105410006334,
+        "median_latency_ms": 0.007875001756474376,
+        "p95_latency_ms": 0.007875001756474376,
         "precision": 1.0,
         "recall": 1.0
       },
@@ -1144,43 +3356,43 @@
         "example_count": 2,
         "f1": 0.6666666666666666,
         "false_positive_rate": null,
-        "json_validity_rate": 0.5,
-        "median_latency_ms": 11121.988145500836,
-        "p95_latency_ms": 18784.258583000337,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.008666498615639284,
+        "p95_latency_ms": 0.013290999049786478,
         "precision": 1.0,
         "recall": 0.5
       },
       "no strong scam indicators": {
         "confusion_matrix": {
           "false_negative": 0,
-          "false_positive": 5,
-          "true_negative": 2,
+          "false_positive": 2,
+          "true_negative": 5,
           "true_positive": 0
         },
         "example_count": 7,
         "f1": null,
-        "false_positive_rate": 0.7142857142857143,
-        "json_validity_rate": 0.8571428571428571,
-        "median_latency_ms": 8642.677332998574,
-        "p95_latency_ms": 23466.47583400045,
+        "false_positive_rate": 0.2857142857142857,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.0025410045054741204,
+        "p95_latency_ms": 0.011500000255182385,
         "precision": 0.0,
         "recall": null
       },
       "phishing or credential theft": {
         "confusion_matrix": {
-          "false_negative": 1,
+          "false_negative": 2,
           "false_positive": 0,
           "true_negative": 0,
-          "true_positive": 2
+          "true_positive": 1
         },
         "example_count": 3,
-        "f1": 0.8,
+        "f1": 0.5,
         "false_positive_rate": null,
-        "json_validity_rate": 0.6666666666666666,
-        "median_latency_ms": 3950.1536669995403,
-        "p95_latency_ms": 11762.012332999802,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.0072499969974160194,
+        "p95_latency_ms": 0.011667005310300738,
         "precision": 1.0,
-        "recall": 0.6666666666666666
+        "recall": 0.3333333333333333
       },
       "rental fraud": {
         "confusion_matrix": {
@@ -1192,9 +3404,9 @@
         "example_count": 2,
         "f1": 0.6666666666666666,
         "false_positive_rate": null,
-        "json_validity_rate": 0.5,
-        "median_latency_ms": 8145.645333499488,
-        "p95_latency_ms": 12858.54449999897,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.0065209969761781394,
+        "p95_latency_ms": 0.0072499969974160194,
         "precision": 1.0,
         "recall": 0.5
       }
@@ -1202,50 +3414,50 @@
     "by_source_type": {
       "browser_ocr_only": {
         "confusion_matrix": {
-          "false_negative": 0,
-          "false_positive": 1,
-          "true_negative": 0,
-          "true_positive": 1
+          "false_negative": 1,
+          "false_positive": 0,
+          "true_negative": 1,
+          "true_positive": 0
         },
         "example_count": 2,
-        "f1": 0.6666666666666666,
-        "false_positive_rate": 1.0,
+        "f1": null,
+        "false_positive_rate": 0.0,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3663.52454150001,
-        "p95_latency_ms": 3820.9259169998404,
-        "precision": 0.5,
-        "recall": 1.0
+        "median_latency_ms": 0.00447950151283294,
+        "p95_latency_ms": 0.006042006134521216,
+        "precision": null,
+        "recall": 0.0
       },
       "browser_url_metadata": {
         "confusion_matrix": {
-          "false_negative": 0,
+          "false_negative": 1,
           "false_positive": 1,
           "true_negative": 0,
-          "true_positive": 1
+          "true_positive": 0
         },
         "example_count": 2,
-        "f1": 0.6666666666666666,
+        "f1": null,
         "false_positive_rate": 1.0,
         "json_validity_rate": 1.0,
-        "median_latency_ms": 3948.73820849989,
-        "p95_latency_ms": 3950.1536669995403,
-        "precision": 0.5,
-        "recall": 1.0
+        "median_latency_ms": 0.009354502253700048,
+        "p95_latency_ms": 0.011667005310300738,
+        "precision": 0.0,
+        "recall": 0.0
       },
       "pasted_text": {
         "confusion_matrix": {
           "false_negative": 2,
-          "false_positive": 3,
-          "true_negative": 2,
+          "false_positive": 1,
+          "true_negative": 4,
           "true_positive": 3
         },
         "example_count": 10,
-        "f1": 0.5454545454545454,
-        "false_positive_rate": 0.6,
-        "json_validity_rate": 0.7,
-        "median_latency_ms": 11208.40904150009,
-        "p95_latency_ms": 23466.47583400045,
-        "precision": 0.5,
+        "f1": 0.6666666666666665,
+        "false_positive_rate": 0.2,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.004146000719629228,
+        "p95_latency_ms": 0.05124999734107405,
+        "precision": 0.75,
         "recall": 0.6
       },
       "screen_ocr": {
@@ -1258,51 +3470,51 @@
         "example_count": 6,
         "f1": 0.9090909090909091,
         "false_positive_rate": null,
-        "json_validity_rate": 0.8333333333333334,
-        "median_latency_ms": 8161.452728999393,
-        "p95_latency_ms": 12858.54449999897,
+        "json_validity_rate": 1.0,
+        "median_latency_ms": 0.006770995241822675,
+        "p95_latency_ms": 0.013290999049786478,
         "precision": 1.0,
         "recall": 0.8333333333333334
       }
     },
     "overall": {
       "confusion_matrix": {
-        "false_negative": 3,
-        "false_positive": 5,
-        "true_negative": 2,
-        "true_positive": 10
+        "false_negative": 5,
+        "false_positive": 2,
+        "true_negative": 5,
+        "true_positive": 8
       },
       "example_count": 20,
-      "f1": 0.7142857142857142,
-      "false_positive_rate": 0.7142857142857143,
-      "json_validity_rate": 0.8,
-      "median_latency_ms": 8329.554208499758,
-      "p95_latency_ms": 18784.258583000337,
-      "precision": 0.6666666666666666,
-      "recall": 0.7692307692307693
+      "f1": 0.6956521739130435,
+      "false_positive_rate": 0.2857142857142857,
+      "json_validity_rate": 1.0,
+      "median_latency_ms": 0.006166999810375273,
+      "p95_latency_ms": 0.013290999049786478,
+      "precision": 0.8,
+      "recall": 0.6153846153846154
     },
-    "scam_type_accuracy": 0.1,
+    "scam_type_accuracy": 0.0,
     "verdict_confusion_matrix": {
       "SAFE": {
         "ERROR": 0,
-        "SAFE": 0,
-        "SCAM": 4,
-        "SUSPICIOUS": 1,
-        "UNCERTAIN": 2
+        "SAFE": 4,
+        "SCAM": 0,
+        "SUSPICIOUS": 2,
+        "UNCERTAIN": 1
       },
       "SCAM": {
         "ERROR": 0,
         "SAFE": 0,
-        "SCAM": 7,
-        "SUSPICIOUS": 0,
-        "UNCERTAIN": 3
+        "SCAM": 0,
+        "SUSPICIOUS": 8,
+        "UNCERTAIN": 2
       },
       "SUSPICIOUS": {
         "ERROR": 0,
-        "SAFE": 0,
-        "SCAM": 3,
+        "SAFE": 1,
+        "SCAM": 0,
         "SUSPICIOUS": 0,
-        "UNCERTAIN": 0
+        "UNCERTAIN": 2
       },
       "UNCERTAIN": {
         "ERROR": 0,
@@ -1313,19 +3525,22 @@
       }
     }
   },
-  "generated_at": "2026-08-05T19:09:24.161496+00:00",
+  "generated_at": "2026-08-06T03:04:36.575838+00:00",
   "limitations": [
     "Every corpus row is synthetic or reconstructed; this is not a field or user study.",
     "The corpus is small and was authored alongside the taxonomy, so its estimates have wide uncertainty and may be circular.",
     "Screen-processing benchmarks use deterministic synthetic frames rather than a live desktop capture.",
     "OpenVINO timings are device-specific and include generation but not application startup or screen OCR.",
-    "UNCERTAIN and ERROR are treated as negative for binary scam-detection metrics."
+    "UNCERTAIN and ERROR are treated as negative for binary scam-detection metrics.",
+    "Audio fixtures use generated macOS system voices and self-authored or reconstructed scripts; they are not native-speaker validation.",
+    "Only languages listed in each audio result's tested-language groups were evaluated; no broader ASR language support is claimed.",
+    "Warning latency is a fixture-pipeline measurement, not a human-call or end-to-end UI latency measurement."
   ],
   "provenance_counts": {
     "reconstructed": 13,
     "synthetic": 7
   },
-  "schema_version": 1,
+  "schema_version": 2,
   "screen_processing_benchmarks": {
     "duplicate_inputs_suppressed": 19,
     "duplicate_suppression_rate": 1,
@@ -1351,8 +3566,8 @@
         "f1": 0.6666666666666666,
         "false_positive_rate": 0.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.693833,
-        "p95_latency_ms": 0.704542,
+        "median_latency_ms": 0.6935,
+        "p95_latency_ms": 0.699375,
         "precision": 1.0,
         "recall": 0.5
       },
@@ -1367,8 +3582,8 @@
         "f1": 0.4444444444444445,
         "false_positive_rate": 0.6666666666666666,
         "json_validity_rate": null,
-        "median_latency_ms": 0.8714375,
-        "p95_latency_ms": 3.442458,
+        "median_latency_ms": 0.885208,
+        "p95_latency_ms": 3.473666,
         "precision": 0.5,
         "recall": 0.4
       },
@@ -1383,8 +3598,8 @@
         "f1": 0.6666666666666666,
         "false_positive_rate": 0.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.739125,
-        "p95_latency_ms": 0.866708,
+        "median_latency_ms": 0.795667,
+        "p95_latency_ms": 0.864584,
         "precision": 1.0,
         "recall": 0.5
       },
@@ -1399,8 +3614,8 @@
         "f1": 1.0,
         "false_positive_rate": 0.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.603125,
-        "p95_latency_ms": 0.679917,
+        "median_latency_ms": 0.600375,
+        "p95_latency_ms": 0.694916,
         "precision": 1.0,
         "recall": 1.0
       },
@@ -1415,8 +3630,8 @@
         "f1": 1.0,
         "false_positive_rate": 0.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.664875,
-        "p95_latency_ms": 0.675708,
+        "median_latency_ms": 0.662208,
+        "p95_latency_ms": 0.677625,
         "precision": 1.0,
         "recall": 1.0
       }
@@ -1433,8 +3648,8 @@
         "f1": 1.0,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.7218335,
-        "p95_latency_ms": 0.739125,
+        "median_latency_ms": 0.747521,
+        "p95_latency_ms": 0.795667,
         "precision": 1.0,
         "recall": 1.0
       },
@@ -1449,8 +3664,8 @@
         "f1": 0.8,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.866708,
-        "p95_latency_ms": 3.442458,
+        "median_latency_ms": 0.864584,
+        "p95_latency_ms": 3.473666,
         "precision": 1.0,
         "recall": 0.6666666666666666
       },
@@ -1465,8 +3680,8 @@
         "f1": 1.0,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.675708,
-        "p95_latency_ms": 0.675708,
+        "median_latency_ms": 0.677625,
+        "p95_latency_ms": 0.677625,
         "precision": 1.0,
         "recall": 1.0
       },
@@ -1481,8 +3696,8 @@
         "f1": 0.6666666666666666,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.876875,
-        "p95_latency_ms": 1.071208,
+        "median_latency_ms": 0.887416,
+        "p95_latency_ms": 1.093416,
         "precision": 1.0,
         "recall": 0.5
       },
@@ -1497,8 +3712,8 @@
         "f1": null,
         "false_positive_rate": 0.2857142857142857,
         "json_validity_rate": null,
-        "median_latency_ms": 0.727083,
-        "p95_latency_ms": 1.293083,
+        "median_latency_ms": 0.729375,
+        "p95_latency_ms": 1.342167,
         "precision": 0.0,
         "recall": null
       },
@@ -1513,8 +3728,8 @@
         "f1": 0.5,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.838333,
-        "p95_latency_ms": 0.852625,
+        "median_latency_ms": 0.840875,
+        "p95_latency_ms": 0.842333,
         "precision": 1.0,
         "recall": 0.3333333333333333
       },
@@ -1529,8 +3744,8 @@
         "f1": 0.6666666666666666,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.7850835,
-        "p95_latency_ms": 0.89025,
+        "median_latency_ms": 0.8114995,
+        "p95_latency_ms": 0.928083,
         "precision": 1.0,
         "recall": 0.5
       }
@@ -1547,8 +3762,8 @@
         "f1": null,
         "false_positive_rate": 0.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.822646,
-        "p95_latency_ms": 0.838333,
+        "median_latency_ms": 0.8234790000000001,
+        "p95_latency_ms": 0.840875,
         "precision": null,
         "recall": 0.0
       },
@@ -1563,8 +3778,8 @@
         "f1": null,
         "false_positive_rate": 1.0,
         "json_validity_rate": null,
-        "median_latency_ms": 0.8323545,
-        "p95_latency_ms": 0.852625,
+        "median_latency_ms": 0.8300000000000001,
+        "p95_latency_ms": 0.842333,
         "precision": 0.0,
         "recall": 0.0
       },
@@ -1579,8 +3794,8 @@
         "f1": 0.6666666666666665,
         "false_positive_rate": 0.2,
         "json_validity_rate": null,
-        "median_latency_ms": 0.6881875,
-        "p95_latency_ms": 3.442458,
+        "median_latency_ms": 0.687458,
+        "p95_latency_ms": 3.473666,
         "precision": 0.75,
         "recall": 0.6
       },
@@ -1595,8 +3810,8 @@
         "f1": 0.9090909090909091,
         "false_positive_rate": null,
         "json_validity_rate": null,
-        "median_latency_ms": 0.7218335,
-        "p95_latency_ms": 1.071208,
+        "median_latency_ms": 0.747521,
+        "p95_latency_ms": 1.093416,
         "precision": 1.0,
         "recall": 0.8333333333333334
       }
@@ -1612,8 +3827,8 @@
       "f1": 0.6956521739130435,
       "false_positive_rate": 0.2857142857142857,
       "json_validity_rate": null,
-      "median_latency_ms": 0.733104,
-      "p95_latency_ms": 1.293083,
+      "median_latency_ms": 0.762521,
+      "p95_latency_ms": 1.342167,
       "precision": 0.8,
       "recall": 0.6153846153846154
     }

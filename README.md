@@ -23,14 +23,24 @@ and Punjabi. The selected explanation language is stored locally and passed to i
 uses right-to-left layout. These languages remain validation targets rather than claimed support:
 native-speaker review is pending, and this macOS Vision runtime does not advertise Punjabi OCR.
 Watching remains off until the user starts it and is then identified by a persistent app and menu-bar
-indicator. Timed, application, website, and stop controls are available; application allow/deny
+indicator. When a screen, accessibility, or browser source produces a scam or suspicious verdict, the
+app posts a local system notification so the warning reaches the user while another application is in
+front. Alert authorization is requested only after the user has chosen what to watch. The
+notification carries the verdict and the matched scam category from the app's own String Catalog and
+never captured text, quoted evidence, URLs, or window titles; repeats of the same verdict, category,
+source, and application are throttled for two minutes, and stopping clears delivered alerts. Results
+the user is already looking at in the app — pasted text, manual scans, and audio sessions — do not
+notify. Timed, application, website, and stop controls are available; application allow/deny
 policies include mandatory exclusions for Scam Triage, Keychain Access, and common password
 managers. Locking the Mac pauses capture, and stopping clears capture frames, OCR work, and broker
 hashes. Privacy diagnostics expose capture and retention metadata without displaying captured
 content. Analysis history remains off. Phase 12 adds a strict synthetic/reconstructed JSONL corpus,
 separate production Stage 1 and final-model metrics, browser URL-metadata versus OCR comparisons,
-and synthetic screen-processing benchmarks with Markdown and JSON exports. Audio is not
-implemented.
+and synthetic screen-processing benchmarks with Markdown and JSON exports. Phases 12A–12E add
+imported-audio and deliberately started microphone workflows, offline OpenVINO Whisper ASR,
+vishing transcript analysis, bounded in-memory PCM and transcript retention, immediate stop and
+cleanup controls, privacy audits, and audio evaluation. Voice analysis does not claim speaker or
+emotion identification, age inference, authenticity, or cloned-voice detection.
 
 The inference socket is created at:
 
@@ -40,6 +50,16 @@ The inference socket is created at:
 
 The directory is restricted to the current user (`0700`) and the socket is `0600`. No HTTP server
 or external network service is used.
+
+## Local macOS package
+
+Phase 13 packaging is documented in [`docs/macos-packaging.md`](docs/macos-packaging.md), with the
+Finder-launched offline procedure in
+[`docs/phase13-acceptance.md`](docs/phase13-acceptance.md). The packaged application contains a
+standalone Python/OpenVINO onedir sidecar, both configured OpenVINO model directories, the Safari
+extension, compiled localization and audio UI resources, knowledge data, and a Chrome native host.
+The containing app remains outside App Sandbox because of the documented OpenVINO CPU-JIT sandbox
+limitation; signing, notarization, and App Store submission remain separate release operations.
 
 ## Requirements
 
@@ -54,18 +74,19 @@ To create the Python environment:
 ```bash
 cd inference
 python3.11 -m venv .venv
-.venv/bin/pip install -e '.[dev,openvino]'
+.venv/bin/pip install -e '.[dev,openvino,packaging]'
 ```
 
 ## Run
 
 Running the `ScamTriage` scheme in Xcode starts the local inference sidecar automatically when the
-Debug app first needs Stage 2 analysis. Fake inference remains the default for deterministic
-development and tests. Select the real backend before launching the app or development script:
+app first needs Stage 2 analysis. Normal app and `scripts/run_dev.sh` launches use the real local
+OpenVINO text and speech models. Tests inject fake backends directly; a developer can request the
+deterministic fake text backend explicitly:
 
 ```bash
-export SCAM_TRIAGE_MODEL_BACKEND=openvino
-export SCAM_TRIAGE_MODEL_PATH="$PWD/models/Qwen2.5-1.5B-Instruct-fp16-ov"
+export SCAM_TRIAGE_MODEL_BACKEND=fake
+export SCAM_TRIAGE_ASR_BACKEND=fake
 scripts/run_dev.sh
 ```
 
@@ -73,6 +94,11 @@ The model path is configurable so a larger preconverted OpenVINO model can be su
 changing the backend interface. The app shows `Loading local model` until the model is ready. Scam
 Triage never downloads or converts a model at startup; the configured model directory must already
 contain the OpenVINO model and tokenizer artifacts.
+
+The local model is grounded with the versioned offline Canadian scam guidance in
+`inference/src/scam_triage/knowledge`. `SCAM_TRIAGE_KNOWLEDGE_PATH` can select another validated
+pack for development. The runtime selects at most three relevant records and never updates or
+downloads knowledge at runtime.
 
 Alternatively, run the complete development launcher from a terminal:
 

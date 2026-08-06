@@ -24,32 +24,37 @@ final class ScamTriageUITests: XCTestCase {
 
     @MainActor
     func testMainWindowContainsPhaseOneControls() throws {
+        let app = launchFreshApp()
+
+        let startWatchingButton = app.buttons["startWatchingButton"].firstMatch
+        XCTAssertTrue(startWatchingButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["pasteTextButton"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.buttons["importVoiceMessageButton"].firstMatch.waitForExistence(timeout: 5)
+        )
+        let editor = app.textViews["Text to analyze"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.click()
+        editor.typeText("Lunch is at noon tomorrow.")
+
+        app.buttons["analyzePasteButton"].firstMatch.click()
+
+        let notice = app.descendants(matching: .any)["analysisNotice"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertTrue(notice.exists)
+    }
+
+    @MainActor
+    private func launchFreshApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [
-            "-ApplePersistenceIgnoreState", "YES",
-            "-NSQuitAlwaysKeepsWindows", "NO",
             "-outputLanguage", "en",
         ]
+        app.launchEnvironment["SCAM_TRIAGE_MODEL_BACKEND"] = "fake"
+        app.launchEnvironment["SCAM_TRIAGE_ASR_BACKEND"] = "fake"
         app.launch()
-
-        // Always open a fresh WindowGroup scene. XCUI can briefly expose a
-        // restored window from another full-screen Space while replacing the
-        // prior app process, which makes a conditional existence check racy.
-        // Keyboard navigation avoids clicking an off-screen menu item's frame.
         app.activate()
-        app.menuBars.menuBarItems["File"].click()
-        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
-        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
-
-        let startWatchingButton = app.buttons["startWatchingButton"]
-        XCTAssertTrue(startWatchingButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["pasteTextButton"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["importVoiceMessageButton"].waitForExistence(timeout: 3))
-        XCTAssertTrue(
-            app.descendants(matching: .any)["audioDropZone"].waitForExistence(timeout: 3)
-        )
-        XCTAssertTrue(
-            app.descendants(matching: .any)["statusIndicator"].waitForExistence(timeout: 3)
-        )
+        app.typeKey("n", modifierFlags: .command)
+        return app
     }
 }

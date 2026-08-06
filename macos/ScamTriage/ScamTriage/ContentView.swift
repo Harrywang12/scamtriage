@@ -15,46 +15,60 @@ struct ContentView: View {
                 audioActivityBanner
             }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    controls
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        controls
 
-                    if model.showsPermissionScreen {
-                        PermissionView(model: model)
+                        if model.showsPermissionScreen {
+                            PermissionView(model: model)
+                        }
+
+                        pasteSection
+
+                        if let result = model.result {
+                            ResultCardView(result: result, onDismiss: model.dismissResult)
+                                .id("analysisOutcome")
+                        } else if let notice = model.analysisNotice {
+                            analysisNoticeView(notice)
+                                .id("analysisOutcome")
+                        }
+
+                        callAnalysisSection
+
+                        ImportedAudioView(model: model)
+
+                        if let errorMessage = model.errorMessage {
+                            errorView(errorMessage)
+                        }
+
+                        #if DEBUG
+                        if let diagnostics = model.latestDiagnostics {
+                            DeveloperDiagnosticsView(diagnostics: diagnostics)
+                        }
+
+                        if let diagnostics = model.latestASRDiagnostics {
+                            DeveloperASRDiagnosticsView(diagnostics: diagnostics)
+                        }
+
+                        if UserDefaults.standard.bool(forKey: "showChangedRegions"),
+                           let report = model.latestChangeReport {
+                            ChangedRegionOverlay(report: report)
+                        }
+                        #endif
                     }
-
-                    pasteSection
-
-                    callAnalysisSection
-
-                    ImportedAudioView(model: model)
-
-                    if let result = model.result {
-                        ResultCardView(result: result, onDismiss: model.dismissResult)
-                    }
-
-                    if let errorMessage = model.errorMessage {
-                        errorView(errorMessage)
-                    }
-
-                    #if DEBUG
-                    if let diagnostics = model.latestDiagnostics {
-                        DeveloperDiagnosticsView(diagnostics: diagnostics)
-                    }
-
-                    if let diagnostics = model.latestASRDiagnostics {
-                        DeveloperASRDiagnosticsView(diagnostics: diagnostics)
-                    }
-
-                    if UserDefaults.standard.bool(forKey: "showChangedRegions"),
-                       let report = model.latestChangeReport {
-                        ChangedRegionOverlay(report: report)
-                    }
-                    #endif
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(28)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: 760, alignment: .leading)
-                .padding(28)
-                .frame(maxWidth: .infinity)
+                .onChange(of: model.result) { _, result in
+                    guard result != nil else { return }
+                    withAnimation { proxy.scrollTo("analysisOutcome", anchor: .center) }
+                }
+                .onChange(of: model.analysisNotice) { _, notice in
+                    guard notice != nil else { return }
+                    withAnimation { proxy.scrollTo("analysisOutcome", anchor: .center) }
+                }
             }
         }
         .frame(minWidth: 680, minHeight: 560)
@@ -95,6 +109,7 @@ struct ContentView: View {
             Circle()
                 .fill(statusColor)
                 .frame(width: 9, height: 9)
+                .accessibilityHidden(true)
             Text(model.status.title)
                 .font(.callout.weight(.medium))
         }
@@ -374,6 +389,29 @@ struct ContentView: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    private func analysisNoticeView(_ notice: AnalysisNotice) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(notice.title(for: model.outputLanguage), systemImage: "checkmark.magnifyingglass")
+                .font(.headline)
+            Text(verbatim: notice.detail(for: model.outputLanguage))
+                .foregroundStyle(.secondary)
+            if !notice.matchedCategories.isEmpty {
+                Text(verbatim: "Signals: \(notice.matchedCategories.joined(separator: ", "))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.teal.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.teal.opacity(0.3), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("analysisNotice")
     }
 
     private func pasteFromClipboard() {

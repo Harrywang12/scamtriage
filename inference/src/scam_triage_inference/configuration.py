@@ -24,6 +24,11 @@ DEFAULT_MODEL_PATH = (
     / "models"
     / "Qwen2.5-1.5B-Instruct-fp16-ov"
 )
+DEFAULT_KNOWLEDGE_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "scam_triage"
+    / "knowledge"
+)
 
 
 class BackendKind(StrEnum):
@@ -40,6 +45,7 @@ class ASRBackendKind(StrEnum):
 class InferenceConfiguration:
     backend: BackendKind = BackendKind.FAKE
     model_path: Path = DEFAULT_MODEL_PATH
+    knowledge_path: Path = DEFAULT_KNOWLEDGE_PATH
     max_input_tokens: int = DEFAULT_MAX_INPUT_TOKENS
     max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS
     asr_backend: ASRBackendKind = ASRBackendKind.FAKE
@@ -78,6 +84,9 @@ class InferenceConfiguration:
             backend=BackendKind(os.environ.get("SCAM_TRIAGE_MODEL_BACKEND", "fake")),
             model_path=Path(
                 os.environ.get("SCAM_TRIAGE_MODEL_PATH", str(DEFAULT_MODEL_PATH))
+            ).expanduser(),
+            knowledge_path=Path(
+                os.environ.get("SCAM_TRIAGE_KNOWLEDGE_PATH", str(DEFAULT_KNOWLEDGE_PATH))
             ).expanduser(),
             max_input_tokens=int(
                 os.environ.get("SCAM_TRIAGE_MAX_INPUT_TOKENS", DEFAULT_MAX_INPUT_TOKENS)

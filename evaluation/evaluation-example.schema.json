@@ -23,36 +23,75 @@
     },
     "expected_scam_type": { "type": "string", "minLength": 1, "maxLength": 160 },
     "source_type": {
-      "enum": ["pasted_text", "screen_ocr", "browser_url_metadata", "browser_ocr_only", "audio_file"]
+      "enum": [
+        "pasted_text",
+        "screen_ocr",
+        "browser_url_metadata",
+        "browser_ocr_only",
+        "audio_file",
+        "microphone"
+      ]
     },
     "synthetic_or_reconstructed": {
       "enum": ["synthetic", "reconstructed"]
     },
-    "notes": { "type": "string", "minLength": 1, "maxLength": 1000 },
-    "audio": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["fixture_path", "quality", "expected_vishing_categories"],
-      "properties": {
-        "fixture_path": { "type": "string", "minLength": 1, "maxLength": 1000 },
-        "quality": {
-          "enum": ["clear", "noisy", "overlapping_speech", "low_confidence"]
-        },
-        "expected_vishing_categories": {
-          "type": "array",
-          "maxItems": 8,
-          "items": {
-            "enum": ["impersonation", "threat", "urgency", "payment", "secrecy", "credential", "remote_access", "callback_avoidance"]
-          }
-        }
+    "audio_fixture": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "reference_transcript": { "type": "string", "minLength": 1, "maxLength": 50000 },
+    "expected_language": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "expected_vishing_categories": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "impersonation",
+          "threat",
+          "urgency",
+          "payment",
+          "secrecy",
+          "credential",
+          "remote_access",
+          "callback_avoidance"
+        ]
       }
-    }
+    },
+    "expected_warning": { "type": "boolean" },
+    "audio_quality": {
+      "enum": [
+        "clear",
+        "background_noise",
+        "low_volume",
+        "truncated_phrase",
+        "long_silence",
+        "overlapping_speech"
+      ]
+    },
+    "self_created_or_reconstructed": {
+      "enum": ["self_created", "generated", "reconstructed", "properly_licensed"]
+    },
+    "notes": { "type": "string", "minLength": 1, "maxLength": 1000 }
   },
   "allOf": [
     {
-      "if": { "properties": { "source_type": { "const": "audio_file" } } },
-      "then": { "required": ["audio"] },
-      "else": { "not": { "required": ["audio"] } }
+      "if": {
+        "properties": {
+          "source_type": { "enum": ["pasted_text", "screen_ocr", "browser_url_metadata", "browser_ocr_only"] }
+        },
+        "required": ["source_type"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["audio_fixture"] },
+            { "required": ["reference_transcript"] },
+            { "required": ["expected_language"] },
+            { "required": ["expected_vishing_categories"] },
+            { "required": ["expected_warning"] },
+            { "required": ["audio_quality"] },
+            { "required": ["self_created_or_reconstructed"] }
+          ]
+        }
+      }
     }
   ]
 }

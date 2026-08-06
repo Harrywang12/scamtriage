@@ -63,6 +63,7 @@ def create_backend(configuration: InferenceConfiguration) -> ModelBackend:
         configuration.model_path,
         max_input_tokens=configuration.max_input_tokens,
         max_output_tokens=configuration.max_output_tokens,
+        knowledge_path=configuration.knowledge_path,
     )
 
 
@@ -401,6 +402,7 @@ def main() -> None:
         default=environment.backend,
     )
     parser.add_argument("--model-path", type=Path, default=environment.model_path)
+    parser.add_argument("--knowledge-path", type=Path, default=environment.knowledge_path)
     parser.add_argument(
         "--max-input-tokens", type=int, default=environment.max_input_tokens
     )
@@ -420,6 +422,7 @@ def main() -> None:
     configuration = InferenceConfiguration(
         backend=args.backend,
         model_path=args.model_path,
+        knowledge_path=args.knowledge_path,
         max_input_tokens=args.max_input_tokens,
         max_output_tokens=args.max_output_tokens,
         asr_backend=args.asr_backend,

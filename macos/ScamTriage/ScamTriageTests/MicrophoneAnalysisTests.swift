@@ -18,18 +18,24 @@ final class MicrophoneAnalysisTests: XCTestCase {
         XCTAssertFalse(model.historyEnabled)
     }
 
-    func testHostAppIsSignedForMicrophonePermissionPrompts() throws {
+    func testHostAppHasUsageDescriptionAndSandboxConditionalEntitlement() throws {
         XCTAssertFalse(
             (Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") as? String)?.isEmpty ?? true
         )
 
         let task = try XCTUnwrap(SecTaskCreateFromSelf(nil))
-        let entitlement = SecTaskCopyValueForEntitlement(
+        let sandboxEntitlement = SecTaskCopyValueForEntitlement(
+            task,
+            "com.apple.security.app-sandbox" as CFString,
+            nil
+        ) as? Bool
+        let microphoneEntitlement = SecTaskCopyValueForEntitlement(
             task,
             "com.apple.security.device.audio-input" as CFString,
             nil
         ) as? Bool
-        XCTAssertEqual(entitlement, true)
+        XCTAssertEqual(microphoneEntitlement == true, sandboxEntitlement == true)
+        XCTAssertNotEqual(sandboxEntitlement, true)
     }
 
     func testStreamingPCMConversionContinuesAcrossInputBuffers() throws {

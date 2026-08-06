@@ -41,6 +41,54 @@ final class InputBrokerTests: XCTestCase {
         XCTAssertTrue(result.escalated)
     }
 
+    func testFrenchCRAGiftCardMessageEscalatesToStageTwo() async throws {
+        let text = "AVIS FINAL DE L’ARC Vous devez payer 1 250,00 $ dans les 24 heures. Achetez une carte-cadeau immédiatement."
+        let gateResult = evaluate(text)
+
+        XCTAssertEqual(Set(gateResult.firedCategories), [.money, .urgency, .authority])
+        XCTAssertTrue(gateResult.escalated)
+
+        let client = RecordingStage2Client()
+        let broker = InputBroker(stage2Client: client)
+        let outcome = try await broker.submit(
+            InputEvent(source: .pastedText, text: text, language: "fr")
+        )
+
+        XCTAssertEqual(outcome.route, .analyzed)
+        XCTAssertNotNil(outcome.analysisResult)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 1)
+    }
+
+    func testEverySupportedInputLanguageCanEscalate() {
+        let examples = [
+            "加拿大税务局最后通知：您必须在24小时内支付费用，并立即购买礼品卡。",
+            "إشعار نهائي من وكالة الإيرادات الكندية: ادفع الرسوم خلال 24 ساعة باستخدام بطاقة هدايا.",
+            "ਕੈਨੇਡਾ ਰੈਵਨਿਊ ਏਜੰਸੀ ਦਾ ਅੰਤਿਮ ਨੋਟਿਸ: 24 ਘੰਟਿਆਂ ਵਿੱਚ ਗਿਫਟ ਕਾਰਡ ਨਾਲ ਭੁਗਤਾਨ ਕਰੋ।",
+        ]
+
+        for text in examples {
+            let result = evaluate(text)
+            XCTAssertTrue(result.firedCategories.contains(.money), text)
+            XCTAssertTrue(result.firedCategories.contains(.urgency), text)
+            XCTAssertTrue(result.firedCategories.contains(.authority), text)
+            XCTAssertTrue(result.escalated, text)
+        }
+    }
+
+    func testNormalMessagesInSupportedLanguagesDoNotEscalate() {
+        let examples = [
+            "Le dîner est prévu samedi soir chez Marie.",
+            "团队会议安排在明天下午三点。",
+            "موعد اجتماع الفريق غداً في الساعة الثالثة.",
+            "ਟੀਮ ਦੀ ਮੀਟਿੰਗ ਕੱਲ੍ਹ ਤਿੰਨ ਵਜੇ ਹੈ।",
+        ]
+
+        for text in examples {
+            XCTAssertFalse(evaluate(text).escalated, text)
+        }
+    }
+
     func testCredentialPhishingMessage() {
         let result = evaluate("Confirm your password at https://account-check.example.com now.")
 

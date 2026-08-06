@@ -80,8 +80,14 @@ nonisolated enum HeuristicRules {
         category: .money,
         patterns: [
             HeuristicPattern("currency_amount", #"(?<![\p{L}\p{N}])(?:CA\$|CAD|USD|\$)\s?\d[\d,]*(?:\.\d{1,2})?"#),
+            HeuristicPattern("currency_amount_suffix", #"(?<![\p{L}\p{N}])\d(?:[\d \u00A0\u202F.,]*\d)?\s?(?:CA\$|CAD|USD|\$)(?![\p{L}\p{N}])"#),
             HeuristicPattern("payment_method", #"\b(?:gift\s+cards?|e-?transfers?|interac|bitcoin|cryptocurrency|crypto|wire\s+transfer)\b"#),
             HeuristicPattern("money_request", #"\b(?:pay(?:ment)?|fee|refund|deposit)\b"#),
+            HeuristicPattern("payment_method_fr", #"\b(?:cartes?[- ]cadeaux?|virement(?:s)?(?:\s+Interac)?|bitcoin|cryptomonnaie)\b"#),
+            HeuristicPattern("money_request_fr", #"\b(?:payer|paiement|frais|remboursement|dépôt)\b"#),
+            HeuristicPattern("payment_zh", #"(?:礼品卡|禮品卡|转账|轉帳|比特币|比特幣|加密货币|加密貨幣|付款|支付|费用|費用|退款|押金)"#),
+            HeuristicPattern("payment_ar", #"(?:بطاق(?:ة|ات)\s+هدايا|تحويل\s+(?:بنكي|مالي)|بيتكوين|عمل(?:ة|ات)\s+مشفرة|ادفع|الدفع|رسوم|استرداد|إيداع)"#),
+            HeuristicPattern("payment_pa", #"(?:ਗਿਫਟ\s*ਕਾਰਡ|ਤੋਹਫ਼ਾ\s*ਕਾਰਡ|ਬੈਂਕ\s*ਟ੍ਰਾਂਸਫਰ|ਬਿਟਕੋਇਨ|ਕ੍ਰਿਪਟੋ|ਭੁਗਤਾਨ|ਪੈਸੇ|ਫੀਸ|ਰਿਫੰਡ)"#),
         ]
     )
 
@@ -92,6 +98,11 @@ nonisolated enum HeuristicRules {
             HeuristicPattern("final_notice", #"\bfinal\s+(?:notice|warning|chance)\b"#),
             HeuristicPattern("act_now", #"\bact\s+now\b"#),
             HeuristicPattern("urgent_language", #"\b(?:immediately|urgent|expires?|suspended|deadline)\b"#),
+            HeuristicPattern("deadline_hours_fr", #"\bdans\s+(?:les\s+)?\d+\s+heures?\b"#),
+            HeuristicPattern("urgent_language_fr", #"\b(?:avis\s+final|avertissement\s+final|immédiatement|urgent(?:e)?|expire|suspendu(?:e)?|délai)\b"#),
+            HeuristicPattern("urgent_language_zh", #"(?:\d+\s*小时内|\d+\s*小時內|最后通知|最後通知|立即|马上|馬上|紧急|緊急|暂停|暫停|截止)"#),
+            HeuristicPattern("urgent_language_ar", #"(?:خلال\s+\d+\s+ساعة|إشعار\s+نهائي|تحذير\s+نهائي|فوراً|فورا|عاجل|تعليق|مهلة)"#),
+            HeuristicPattern("urgent_language_pa", #"(?:\d+\s*ਘੰਟਿਆਂ?\s*(?:ਦੇ\s+)?ਵਿੱਚ|ਅੰਤਿਮ\s+ਨੋਟਿਸ|ਤੁਰੰਤ|ਹੁਣੇ|ਜ਼ਰੂਰੀ|ਮੁਅੱਤਲ|ਆਖਰੀ\s+ਮਿਤੀ)"#),
         ]
     )
 
@@ -100,6 +111,12 @@ nonisolated enum HeuristicRules {
         patterns: [
             HeuristicPattern("canadian_agency", #"\b(?:CRA|Canada\s+Revenue\s+Agency|IRCC|Immigration,?\s+Refugees\s+and\s+Citizenship\s+Canada|Service\s+Canada|CBSA|RCMP)\b"#),
             HeuristicPattern("law_enforcement", #"\b(?:police|warrant|arrest|deportation)\b"#),
+            HeuristicPattern("cra_fr", #"\bARC\b"#, caseSensitive: true),
+            HeuristicPattern("canadian_agency_fr", #"\b(?:Agence\s+du\s+revenu\s+du\s+Canada|Immigration,?\s+Réfugiés\s+et\s+Citoyenneté\s+Canada|Service\s+Canada|ASFC|GRC)\b"#),
+            HeuristicPattern("law_enforcement_fr", #"\b(?:police|mandat|arrestation|expulsion)\b"#),
+            HeuristicPattern("authority_zh", #"(?:加拿大税务局|加拿大稅務局|加拿大边境服务局|加拿大邊境服務局|加拿大皇家骑警|加拿大皇家騎警|警察|逮捕|驱逐出境|驅逐出境)"#),
+            HeuristicPattern("authority_ar", #"(?:وكالة\s+الإيرادات\s+الكندية|دائرة\s+الهجرة\s+الكندية|خدمة\s+كندا|الشرطة|مذكرة\s+توقيف|اعتقال|ترحيل)"#),
+            HeuristicPattern("authority_pa", #"(?:ਕੈਨੇਡਾ\s+ਰੈਵਨਿਊ\s+ਏਜੰਸੀ|ਕੈਨੇਡਾ\s+ਇਮੀਗ੍ਰੇਸ਼ਨ|ਸਰਵਿਸ\s+ਕੈਨੇਡਾ|ਪੁਲਿਸ|ਗ੍ਰਿਫ਼ਤਾਰੀ|ਦੇਸ਼\s+ਨਿਕਾਲਾ)"#),
         ]
     )
 
@@ -109,6 +126,10 @@ nonisolated enum HeuristicRules {
             HeuristicPattern("credential_secret", #"\b(?:password|passcode|PIN|verification\s+code|one[- ]time\s+(?:code|password)|OTP)\b"#),
             HeuristicPattern("identity_document", #"\b(?:passport|social\s+insurance\s+number|SIN\s+(?:number|card)|void\s+cheque)\b"#),
             HeuristicPattern("standalone_sin", #"\bSIN\b"#, caseSensitive: true),
+            HeuristicPattern("credential_fr", #"\b(?:mot\s+de\s+passe|code\s+d’accès|NIP|code\s+de\s+vérification|code\s+à\s+usage\s+unique|passeport|numéro\s+d’assurance\s+sociale|NAS)\b"#),
+            HeuristicPattern("credential_zh", #"(?:密码|密碼|验证码|驗證碼|一次性密码|一次性密碼|护照|護照|社会保险号|社會保險號)"#),
+            HeuristicPattern("credential_ar", #"(?:كلمة\s+المرور|رمز\s+التحقق|رمز\s+لمرة\s+واحدة|جواز\s+السفر|رقم\s+التأمين\s+الاجتماعي)"#),
+            HeuristicPattern("credential_pa", #"(?:ਪਾਸਵਰਡ|ਪਿੰਨ|ਤਸਦੀਕ\s+ਕੋਡ|ਇੱਕ\s+ਵਾਰ\s+ਦਾ\s+ਕੋਡ|ਪਾਸਪੋਰਟ|ਸੋਸ਼ਲ\s+ਇੰਸ਼ੋਰੈਂਸ\s+ਨੰਬਰ)"#),
         ]
     )
 

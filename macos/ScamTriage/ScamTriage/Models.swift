@@ -24,6 +24,83 @@ enum AppStatus: String, CaseIterable, Sendable {
     }
 }
 
+nonisolated struct AnalysisNotice: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        case noStrongSignals
+        case noReadableText
+        case unchanged
+        case temporarilyDeferred
+        case higherPrioritySource
+    }
+
+    let kind: Kind
+    let source: InputSource
+    let matchedCategories: [String]
+
+    func title(for language: AppLanguage) -> String {
+        localizedText(for: language).title
+    }
+
+    func detail(for language: AppLanguage) -> String {
+        localizedText(for: language).detail
+    }
+
+    private func localizedText(for language: AppLanguage) -> (title: String, detail: String) {
+        switch (kind, language) {
+        case (.noStrongSignals, .french):
+            ("Vérification terminée", "Aucun ensemble clair de signaux d’arnaque n’a été détecté. Cela ne garantit pas que le contenu est sûr.")
+        case (.noStrongSignals, .simplifiedChinese):
+            ("检查完成", "未检测到明确的诈骗信号组合。这并不保证内容安全。")
+        case (.noStrongSignals, .arabic):
+            ("اكتمل الفحص", "لم يتم اكتشاف مجموعة واضحة من مؤشرات الاحتيال. هذا لا يضمن أن المحتوى آمن.")
+        case (.noStrongSignals, .punjabi):
+            ("ਜਾਂਚ ਪੂਰੀ ਹੋਈ", "ਠੱਗੀ ਦੇ ਸੰਕੇਤਾਂ ਦਾ ਕੋਈ ਸਪਸ਼ਟ ਸਮੂਹ ਨਹੀਂ ਮਿਲਿਆ। ਇਹ ਸਮੱਗਰੀ ਦੇ ਸੁਰੱਖਿਅਤ ਹੋਣ ਦੀ ਗਾਰੰਟੀ ਨਹੀਂ ਹੈ।")
+        case (.noReadableText, .french):
+            ("Aucun texte lisible", "La zone modifiée a été vérifiée, mais Vision n’y a trouvé aucun texte lisible.")
+        case (.noReadableText, .simplifiedChinese):
+            ("未发现可读文字", "已检查变化区域，但 Vision 未找到可读文字。")
+        case (.noReadableText, .arabic):
+            ("لم يتم العثور على نص مقروء", "تم فحص المنطقة المتغيرة، لكن Vision لم يعثر على نص مقروء.")
+        case (.noReadableText, .punjabi):
+            ("ਪੜ੍ਹਨਯੋਗ ਲਿਖਤ ਨਹੀਂ ਮਿਲੀ", "ਬਦਲੇ ਹੋਏ ਖੇਤਰ ਦੀ ਜਾਂਚ ਕੀਤੀ ਗਈ, ਪਰ Vision ਨੂੰ ਪੜ੍ਹਨਯੋਗ ਲਿਖਤ ਨਹੀਂ ਮਿਲੀ।")
+        case (.unchanged, .french):
+            ("Déjà vérifié", "Ce contenu inchangé n’a pas été analysé une seconde fois. Le résultat précédent est conservé.")
+        case (.unchanged, .simplifiedChinese):
+            ("已检查", "相同内容不会被重复分析。之前的结果会继续显示。")
+        case (.unchanged, .arabic):
+            ("تم فحصه مسبقاً", "لم تتم إعادة تحليل المحتوى نفسه. تظل النتيجة السابقة ظاهرة.")
+        case (.unchanged, .punjabi):
+            ("ਪਹਿਲਾਂ ਹੀ ਜਾਂਚਿਆ ਗਿਆ", "ਇੱਕੋ ਸਮੱਗਰੀ ਦਾ ਦੁਬਾਰਾ ਵਿਸ਼ਲੇਸ਼ਣ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਪਿਛਲਾ ਨਤੀਜਾ ਦਿਖਾਈ ਦਿੰਦਾ ਰਹੇਗਾ।")
+        case (.temporarilyDeferred, .french):
+            ("Nouvelle vérification bientôt", "Une analyse récente vient de se terminer. Attendez quelques secondes avant de réessayer.")
+        case (.temporarilyDeferred, .simplifiedChinese):
+            ("请稍后重新检查", "最近一次分析刚完成。请等待几秒后重试。")
+        case (.temporarilyDeferred, .arabic):
+            ("أعد الفحص بعد قليل", "اكتمل تحليل حديث للتو. انتظر بضع ثوانٍ قبل المحاولة مرة أخرى.")
+        case (.temporarilyDeferred, .punjabi):
+            ("ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਮੁੜ ਜਾਂਚੋ", "ਹਾਲ ਹੀ ਦਾ ਵਿਸ਼ਲੇਸ਼ਣ ਹੁਣੇ ਪੂਰਾ ਹੋਇਆ ਹੈ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਕੁਝ ਸਕਿੰਟ ਉਡੀਕੋ।")
+        case (.higherPrioritySource, .french):
+            ("Source plus précise utilisée", "Le même contenu provenant du navigateur a priorité sur l’OCR de l’écran.")
+        case (.higherPrioritySource, .simplifiedChinese):
+            ("已使用更精确的来源", "来自浏览器的相同内容优先于屏幕 OCR。")
+        case (.higherPrioritySource, .arabic):
+            ("تم استخدام مصدر أدق", "المحتوى نفسه من المتصفح له أولوية على التعرف الضوئي لنص الشاشة.")
+        case (.higherPrioritySource, .punjabi):
+            ("ਵਧੇਰੇ ਸਹੀ ਸਰੋਤ ਵਰਤਿਆ ਗਿਆ", "ਬਰਾਊਜ਼ਰ ਤੋਂ ਮਿਲੀ ਇੱਕੋ ਸਮੱਗਰੀ ਨੂੰ ਸਕ੍ਰੀਨ OCR ਉੱਤੇ ਤਰਜੀਹ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ।")
+        case (.noStrongSignals, .english):
+            ("Check complete", "No clear combination of scam signals was detected. This is not a guarantee that the content is safe.")
+        case (.noReadableText, .english):
+            ("No readable text found", "The changed area was checked, but Vision did not find readable text in it.")
+        case (.unchanged, .english):
+            ("Already checked", "The same content was not analyzed twice. The previous result remains visible.")
+        case (.temporarilyDeferred, .english):
+            ("Check again shortly", "A recent analysis just completed. Wait a few seconds before trying again.")
+        case (.higherPrioritySource, .english):
+            ("More precise source used", "Matching browser content takes priority over screen OCR.")
+        }
+    }
+}
+
 nonisolated enum InputSource: String, Codable, Sendable {
     case pastedText = "pasted_text"
     case accessibilityText = "accessibility_text"

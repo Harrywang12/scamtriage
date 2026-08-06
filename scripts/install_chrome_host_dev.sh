@@ -6,7 +6,17 @@ HOST_NAME="com.scamtriage.nativehost"
 HOST_BINARY="$ROOT/.build/release/scam-triage-chrome-host"
 SOURCE_MANIFEST="$ROOT/chrome-host/manifests/com.scamtriage.nativehost.dev.json"
 
-swift build --package-path "$ROOT" --configuration release --product scam-triage-chrome-host
+if [[ $# -gt 2 || ( $# -gt 0 && "$1" != "--app" ) ]]; then
+    echo "Usage: scripts/install_chrome_host_dev.sh [--app /path/to/ScamTriage.app]" >&2
+    exit 2
+fi
+if [[ ${1:-} == "--app" ]]; then
+    [[ $# -eq 2 ]] || { echo "--app requires an application path" >&2; exit 2; }
+    HOST_BINARY="$2/Contents/Helpers/scam-triage-chrome-host"
+    [[ -x "$HOST_BINARY" ]] || { echo "Missing bundled Chrome host: $HOST_BINARY" >&2; exit 1; }
+else
+    swift build --package-path "$ROOT" --configuration release --product scam-triage-chrome-host
+fi
 
 for browser_root in \
     "$HOME/Library/Application Support/Google/Chrome" \
@@ -21,6 +31,5 @@ do
     /bin/chmod 600 "$destination_manifest"
 done
 
-/bin/chmod 755 "$HOST_BINARY"
 echo "Installed $HOST_NAME for Google Chrome and Chromium."
 echo "Allowed extension: chrome-extension://odjlembgkkdahelpkifjkjejpnioicna/"

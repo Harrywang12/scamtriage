@@ -171,6 +171,7 @@
 				A58273573022935000602A31 /* Sources */,
 				A58273583022935000602A31 /* Frameworks */,
 				A58273593022935000602A31 /* Resources */,
+				A5F613003022F01300F61300 /* Package Local Resources */,
 				A5AD15773022D9A200F9FD74 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -338,6 +339,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A5F613003022F01300F61300 /* Package Local Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Package Local Resources";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "set -euo pipefail\nif [[ -z \"${SCAM_TRIAGE_SIDECAR_SOURCE:-}\" ]]; then\n    exit 0\nfi\nPACKAGE_DESTINATION=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ScamTriage\"\n/bin/mkdir -p \"$PACKAGE_DESTINATION/Inference\" \"$PACKAGE_DESTINATION/Models\" \"$PACKAGE_DESTINATION/Knowledge\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers\"\n/usr/bin/ditto \"$SCAM_TRIAGE_SIDECAR_SOURCE\" \"$PACKAGE_DESTINATION/Inference/scam-triage-inference\"\n/bin/cp -cR \"$SCAM_TRIAGE_TEXT_MODEL_SOURCE\" \"$PACKAGE_DESTINATION/Models/Qwen2.5-1.5B-Instruct-fp16-ov\"\n/bin/cp -cR \"$SCAM_TRIAGE_ASR_MODEL_SOURCE\" \"$PACKAGE_DESTINATION/Models/whisper-base-fp16-ov\"\n/usr/bin/ditto \"$SCAM_TRIAGE_KNOWLEDGE_SOURCE\" \"$PACKAGE_DESTINATION/Knowledge\"\n/bin/cp \"$SCAM_TRIAGE_CHROME_HOST_SOURCE\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/scam-triage-chrome-host\"\n/bin/chmod 755 \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/scam-triage-chrome-host\" \"$PACKAGE_DESTINATION/Inference/scam-triage-inference/scam-triage-inference\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A58273573022935000602A31 /* Sources */ = {
@@ -526,8 +550,8 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Scam Triage captures nearby speakerphone audio only after you start Analyze a Call, and processes it locally.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Scam Triage captures nearby speakerphone audio only after you start Analyze a Call, and processes it locally.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -560,8 +584,8 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Scam Triage captures nearby speakerphone audio only after you start Analyze a Call, and processes it locally.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Scam Triage captures nearby speakerphone audio only after you start Analyze a Call, and processes it locally.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

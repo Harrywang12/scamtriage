@@ -12,6 +12,9 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+packaging = [
+    "pyinstaller>=6.15,<7",
+]
 openvino = [
     "openvino-genai>=2025.4,<2027",
 ]

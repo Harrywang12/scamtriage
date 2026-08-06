@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var pauseReason: CapturePauseReason?
     @Published private(set) var screenLocked = false
     @Published private(set) var result: ScamAnalysisResult?
+    @Published private(set) var analysisNotice: AnalysisNotice?
     @Published private(set) var errorMessage: String?
     @Published private(set) var availableDisplays: [CaptureDisplayOption] = []
     @Published private(set) var latestChangeReport: ChangedRegionReport?
@@ -99,11 +100,7 @@ final class AppModel: ObservableObject {
             audioLimits: audioLimits,
             audioCredentialStore: audioCredentials
         )
-#if DEBUG
         let inferenceSidecar = LocalInferenceSidecar()
-#else
-        let inferenceSidecar: LocalInferenceSidecar? = nil
-#endif
         self.init(
             client: UnixSocketClient(),
             audioClient: audioSocket,
@@ -230,6 +227,9 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.stopAudioAnalysis()
+                Task { @MainActor [weak self] in
+                    await self?.stop()
+                }
             }
         }
         if enableSafariBridge {
@@ -1142,6 +1142,7 @@ final class AppModel: ObservableObject {
         latestBrokerRoute = nil
         latestDiagnostics = nil
         result = nil
+        analysisNotice = nil
         currentApplicationBundleID = nil
         currentApplicationName = nil
         currentWebsiteOrigin = nil
@@ -1188,7 +1189,7 @@ final class AppModel: ObservableObject {
 
         status = .processing
         errorMessage = nil
-        result = nil
+        analysisNotice = nil
 
         let event = InputEvent(
             source: .pastedText,
@@ -1201,6 +1202,8 @@ final class AppModel: ObservableObject {
             try handleBrokerOutcome(outcome)
         } catch {
             status = .error
+            result = nil
+            analysisNotice = nil
             errorMessage = error.localizedDescription
         }
     }
@@ -1343,6 +1346,7 @@ final class AppModel: ObservableObject {
             monitoringSessionActive = true
             capturePaused = false
             pauseReason = nil
+            analysisNotice = nil
             status = .watching
             retentionState = .transientMemoryOnly
             errorMessage = nil
@@ -1437,7 +1441,16 @@ final class AppModel: ObservableObject {
                 recognitionLanguages: []
             )
             guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
-            guard !ocr.recognizedText.isEmpty else { return }
+            guard !ocr.recognizedText.isEmpty else {
+                if result == nil {
+                    analysisNotice = AnalysisNotice(
+                        kind: .noReadableText,
+                        source: .screenOCR,
+                        matchedCategories: []
+                    )
+                }
+                return
+            }
 
             let event = InputEvent(
                 source: .screenOCR,
@@ -1487,11 +1500,52 @@ final class AppModel: ObservableObject {
                 throw IPCError.invalidResponse(ValidationError.invalidResult)
             }
             result = analysis
+            analysisNotice = nil
             updateStatus(for: analysis)
-        } else if monitoringSessionActive {
-            status = capturePaused ? .paused : .watching
         } else {
-            status = .stopped
+            switch outcome.route {
+            case .noAnalysis:
+                if outcome.event.source == .pastedText {
+                    result = nil
+                }
+                if result == nil {
+                    analysisNotice = AnalysisNotice(
+                        kind: .noStrongSignals,
+                        source: outcome.event.source,
+                        matchedCategories: outcome.gateResult.firedCategories.map(\.rawValue)
+                    )
+                }
+            case .duplicateSuppressed:
+                analysisNotice = AnalysisNotice(
+                    kind: .unchanged,
+                    source: outcome.event.source,
+                    matchedCategories: outcome.gateResult.firedCategories.map(\.rawValue)
+                )
+            case .cooldownPreventedStage2:
+                result = nil
+                analysisNotice = AnalysisNotice(
+                    kind: .temporarilyDeferred,
+                    source: outcome.event.source,
+                    matchedCategories: outcome.gateResult.firedCategories.map(\.rawValue)
+                )
+            case .lowerPrioritySuppressed:
+                if result == nil {
+                    analysisNotice = AnalysisNotice(
+                        kind: .higherPrioritySource,
+                        source: outcome.event.source,
+                        matchedCategories: outcome.gateResult.firedCategories.map(\.rawValue)
+                    )
+                }
+            case .lowConfidenceUncertain, .analyzed:
+                break
+            }
+            if let result {
+                updateStatus(for: result)
+            } else {
+                status = monitoringSessionActive
+                    ? (capturePaused ? .paused : .watching)
+                    : .stopped
+            }
         }
     }
 
