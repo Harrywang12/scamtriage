@@ -6,7 +6,7 @@ The original numbered build plan omitted voice phases before packaging.
 
 - [x] Phase 12A — Imported audio and offline OpenVINO ASR
 - [x] Phase 12B — Vishing transcript analysis
-- [ ] Phase 12C — User-started microphone-assisted call analysis
+- [x] Phase 12C — User-started microphone-assisted call analysis
 - [ ] Phase 12D — Audio privacy and security hardening
 - [ ] Phase 12E — Audio evaluation
 - [ ] Phase 13 — Final macOS packaging
