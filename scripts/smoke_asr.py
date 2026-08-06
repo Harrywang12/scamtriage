@@ -36,15 +36,12 @@ def main() -> None:
         cancellation_event=threading.Event(),
     )
     transcription_seconds = time.perf_counter() - transcription_started
-    preview = " ".join(segment.text for segment in result.segments)[:120]
-    escaped_preview = preview.encode("unicode_escape").decode("ascii")
-
     print(f"model_path={args.model.resolve()}")
     print(f"model_load_seconds={load_seconds:.3f}")
     print(f"transcription_seconds={transcription_seconds:.3f}")
     print(f"detected_language={result.detected_language or 'unavailable'}")
     print(f"timestamp_availability={str(result.timestamp_availability).lower()}")
-    print(f"transcript_preview={escaped_preview}")
+    print(f"segment_count={len(result.segments)}")
 
 
 if __name__ == "__main__":

@@ -39,9 +39,17 @@ enum IPCError: LocalizedError {
 
 struct UnixSocketClient: AnalysisClient {
     let socketURL: URL
+    let audioLimits: AudioPrivacyLimits
+    let audioCredentialStore: AudioSessionCredentialStore
 
-    init(socketURL: URL = Self.defaultSocketURL()) {
+    init(
+        socketURL: URL = Self.defaultSocketURL(),
+        audioLimits: AudioPrivacyLimits = .fromEnvironment(),
+        audioCredentialStore: AudioSessionCredentialStore = AudioSessionCredentialStore()
+    ) {
         self.socketURL = socketURL
+        self.audioLimits = audioLimits
+        self.audioCredentialStore = audioCredentialStore
     }
 
     nonisolated static func defaultSocketURL() -> URL {
@@ -196,5 +204,55 @@ struct UnixSocketClient: AnalysisClient {
 
     nonisolated static func currentError() -> String {
         String(cString: strerror(errno))
+    }
+}
+
+nonisolated final class AudioSessionCredentialStore: @unchecked Sendable {
+    private struct Key: Hashable {
+        let requestID: UUID
+        let sessionID: UUID
+    }
+
+    private var credentials: [Key: UUID] = [:]
+    private var latestBySession: [UUID: Key] = [:]
+    private let lock = NSLock()
+
+    func set(_ token: UUID, requestID: UUID, sessionID: UUID) {
+        lock.lock()
+        let key = Key(requestID: requestID, sessionID: sessionID)
+        if let previous = latestBySession[sessionID], previous != key {
+            credentials.removeValue(forKey: previous)
+        }
+        credentials[key] = token
+        latestBySession[sessionID] = key
+        lock.unlock()
+    }
+
+    func credential(requestID: UUID, sessionID: UUID) -> (requestID: UUID, token: UUID)? {
+        lock.lock(); defer { lock.unlock() }
+        let requested = Key(requestID: requestID, sessionID: sessionID)
+        let key = credentials[requested] == nil ? latestBySession[sessionID] : requested
+        guard let key, let token = credentials[key] else { return nil }
+        return (key.requestID, token)
+    }
+
+    func remove(requestID: UUID, sessionID: UUID) {
+        lock.lock()
+        let requested = Key(requestID: requestID, sessionID: sessionID)
+        let key = credentials[requested] == nil ? latestBySession[sessionID] : requested
+        if let key {
+            credentials.removeValue(forKey: key)
+            if latestBySession[sessionID] == key {
+                latestBySession.removeValue(forKey: sessionID)
+            }
+        }
+        lock.unlock()
+    }
+
+    func removeAll() {
+        lock.lock()
+        credentials.removeAll(keepingCapacity: false)
+        latestBySession.removeAll(keepingCapacity: false)
+        lock.unlock()
     }
 }

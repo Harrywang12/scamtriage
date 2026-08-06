@@ -157,6 +157,7 @@ class ASRMessage(ProtocolModel):
     schema_version: int = Field(default=ASR_SCHEMA_VERSION, frozen=True)
     request_id: UUID
     session_id: UUID
+    issued_at_unix_ms: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def supported_asr_schema_version(self) -> ASRMessage:
@@ -176,6 +177,7 @@ class AudioSessionStart(ASRMessage):
 
 class AudioChunk(ASRMessage):
     type: Literal["audio_chunk"]
+    session_token: UUID = UUID(int=0)
     chunk_index: int = Field(ge=0)
     sample_rate: int = Field(ge=1)
     channel_count: int = Field(ge=1)
@@ -187,15 +189,18 @@ class AudioChunk(ASRMessage):
 
 class AudioSessionFinish(ASRMessage):
     type: Literal["audio_session_finish"]
+    session_token: UUID = UUID(int=0)
 
 
 class AudioSessionCancel(ASRMessage):
     type: Literal["audio_session_cancel"]
+    session_token: UUID = UUID(int=0)
 
 
 class AudioSessionAck(ASRMessage):
     type: Literal["audio_session_ack"] = "audio_session_ack"
     lifecycle_state: ASRLifecycleState
+    session_token: UUID = UUID(int=0)
     next_chunk_index: int = Field(ge=0)
 
 
@@ -213,6 +218,7 @@ class ASRDiagnostics(ProtocolModel):
 class TranscriptionResult(ASRMessage):
     type: Literal["transcription_result"] = "transcription_result"
     lifecycle_state: ASRLifecycleState = ASRLifecycleState.COMPLETED
+    session_token: UUID = UUID(int=0)
     segments: list[TranscriptSegment]
     detected_language: str | None = Field(default=None, min_length=1)
     timestamp_availability: bool
@@ -280,6 +286,7 @@ class VishingGateResult(ProtocolModel):
 
 class VishingAnalysisRequest(ASRMessage):
     type: Literal["vishing_analyze"]
+    session_token: UUID = UUID(int=0)
     segments: list[TranscriptSegment]
     language: str = Field(default="auto", min_length=1, max_length=32)
     timestamp_availability: bool

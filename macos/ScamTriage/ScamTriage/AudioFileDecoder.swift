@@ -2,17 +2,24 @@ import AVFoundation
 import Foundation
 
 struct AVAudioFileDecoder: AudioFileDecoding {
+    let limits: AudioPrivacyLimits
+
+    init(limits: AudioPrivacyLimits = .fromEnvironment()) {
+        self.limits = limits
+    }
+
     func decode(
         url: URL,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> DecodedAudio {
         try await Task.detached(priority: .userInitiated) {
-            try Self.decodeSynchronously(url: url, progress: progress)
+            try Self.decodeSynchronously(url: url, limits: limits, progress: progress)
         }.value
     }
 
     nonisolated private static func decodeSynchronously(
         url: URL,
+        limits: AudioPrivacyLimits,
         progress: @escaping @Sendable (Double) -> Void
     ) throws -> DecodedAudio {
         let fileExtension = url.pathExtension.lowercased()
@@ -30,7 +37,7 @@ struct AVAudioFileDecoder: AudioFileDecoding {
             guard let fileSize = values.fileSize, fileSize > 0 else {
                 throw AudioImportError.emptyFile
             }
-            guard Int64(fileSize) <= AudioImportLimits.maximumFileBytes else {
+            guard Int64(fileSize) <= limits.maximumImportedFileBytes else {
                 throw AudioImportError.fileTooLarge
             }
         } catch let error as AudioImportError {
@@ -53,7 +60,7 @@ struct AVAudioFileDecoder: AudioFileDecoding {
         guard sourceDuration.isFinite, sourceDuration > 0 else {
             throw AudioImportError.corruptFile
         }
-        guard sourceDuration <= AudioImportLimits.maximumDurationSeconds else {
+        guard sourceDuration <= limits.maximumImportedDurationSeconds else {
             throw AudioImportError.audioTooLong
         }
 
@@ -72,7 +79,7 @@ struct AVAudioFileDecoder: AudioFileDecoding {
         let outputCapacity: AVAudioFrameCount = 4_096
         var samples: [Float] = []
         samples.reserveCapacity(min(
-            AudioImportLimits.maximumSamples,
+            limits.maximumImportedSamples,
             Int(ceil(sourceDuration * Double(AudioImportLimits.sampleRate)))
         ))
         var reachedEnd = false
@@ -138,7 +145,7 @@ struct AVAudioFileDecoder: AudioFileDecoding {
             }
             let produced = Int(outputBuffer.frameLength)
             if produced > 0 {
-                guard samples.count + produced <= AudioImportLimits.maximumSamples else {
+                guard samples.count + produced <= limits.maximumImportedSamples else {
                     throw AudioImportError.audioTooLong
                 }
                 samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: produced))

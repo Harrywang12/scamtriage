@@ -1,8 +1,33 @@
 import AVFoundation
+import AppKit
 import XCTest
 @testable import ScamTriage
 
 final class AudioImportTests: XCTestCase {
+    func testAudioPrivacyLimitsAreConfigurableWithoutPersistence() {
+        let limits = AudioPrivacyLimits.fromEnvironment([
+            "SCAM_TRIAGE_AUDIO_MAX_FILE_BYTES": "2048",
+            "SCAM_TRIAGE_AUDIO_MAX_IMPORTED_SECONDS": "90",
+            "SCAM_TRIAGE_AUDIO_MAX_MICROPHONE_SECONDS": "60",
+            "SCAM_TRIAGE_AUDIO_RING_BUFFER_SAMPLES": "8000",
+            "SCAM_TRIAGE_AUDIO_PCM_CHUNK_BYTES": "4096",
+            "SCAM_TRIAGE_AUDIO_MAX_QUEUED_CHUNKS": "3",
+            "SCAM_TRIAGE_AUDIO_TRANSCRIPT_WINDOW_SECONDS": "20",
+            "SCAM_TRIAGE_AUDIO_MAX_PENDING_ASR": "1",
+            "SCAM_TRIAGE_AUDIO_PROTOCOL_TTL_SECONDS": "10",
+        ])
+
+        XCTAssertEqual(limits.maximumImportedFileBytes, 2048)
+        XCTAssertEqual(limits.maximumImportedDurationSeconds, 90)
+        XCTAssertEqual(limits.maximumMicrophoneDurationSeconds, 60)
+        XCTAssertEqual(limits.ringBufferSamples, 8000)
+        XCTAssertEqual(limits.pcmChunkBytes, 4096)
+        XCTAssertEqual(limits.maximumQueuedChunks, 3)
+        XCTAssertEqual(limits.transcriptWindowSeconds, 20)
+        XCTAssertEqual(limits.maximumPendingASRRequests, 1)
+        XCTAssertEqual(limits.protocolMessageTTLSeconds, 10)
+    }
+
     func testWAVDecodingProducesRequiredPCM() async throws {
         let fixture = try GeneratedAudioFixture(format: .wav, channels: 1, sampleRate: 44_100)
         defer { fixture.remove() }
@@ -91,6 +116,50 @@ final class AudioImportTests: XCTestCase {
         }
     }
 
+    func testOversizedImportedFileIsRejectedByConfiguredLimit() async throws {
+        let fixture = try GeneratedAudioFixture(format: .wav, channels: 1, sampleRate: 44_100)
+        defer { fixture.remove() }
+        let limits = AudioPrivacyLimits(
+            maximumImportedFileBytes: 32,
+            maximumImportedDurationSeconds: 1_800,
+            maximumMicrophoneDurationSeconds: 1_800,
+            ringBufferSamples: 16_000,
+            pcmChunkBytes: 4_096,
+            maximumQueuedChunks: 2,
+            transcriptWindowSeconds: 45,
+            maximumPendingASRRequests: 1,
+            protocolMessageTTLSeconds: 30
+        )
+
+        await XCTAssertThrowsErrorAsync(
+            try await AVAudioFileDecoder(limits: limits).decode(url: fixture.url) { _ in }
+        ) { error in
+            XCTAssertEqual(error as? AudioImportError, .fileTooLarge)
+        }
+    }
+
+    func testExcessiveImportedDurationIsRejectedByConfiguredLimit() async throws {
+        let fixture = try GeneratedAudioFixture(format: .wav, channels: 1, sampleRate: 44_100)
+        defer { fixture.remove() }
+        let limits = AudioPrivacyLimits(
+            maximumImportedFileBytes: 10 * 1_024 * 1_024,
+            maximumImportedDurationSeconds: 0.1,
+            maximumMicrophoneDurationSeconds: 1_800,
+            ringBufferSamples: 16_000,
+            pcmChunkBytes: 4_096,
+            maximumQueuedChunks: 2,
+            transcriptWindowSeconds: 45,
+            maximumPendingASRRequests: 1,
+            protocolMessageTTLSeconds: 30
+        )
+
+        await XCTAssertThrowsErrorAsync(
+            try await AVAudioFileDecoder(limits: limits).decode(url: fixture.url) { _ in }
+        ) { error in
+            XCTAssertEqual(error as? AudioImportError, .audioTooLong)
+        }
+    }
+
     @MainActor
     func testSwiftClientUsesExistingSocketWithFakeASRAndBoundedChunks() async throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
@@ -171,6 +240,22 @@ final class AudioImportTests: XCTestCase {
     }
 
     @MainActor
+    func testSidecarRestartClearsCompletedImportedSession() async throws {
+        let model = makeModel(
+            decoder: ImmediateAudioDecoder(),
+            audioClient: SuccessfulAudioClient()
+        )
+        model.importAudio(from: URL(fileURLWithPath: "/generated/voice.wav"))
+        try await waitUntil { model.audioLifecycleState == .completed }
+
+        model.handleAudioSidecarInterruption()
+
+        XCTAssertNil(model.importedAudioSession)
+        XCTAssertEqual(model.audioLifecycleState, .failed)
+        XCTAssertFalse(model.isAudioSessionActive)
+    }
+
+    @MainActor
     func testCleanupAfterSuccessCloseAndLocalTranscriptEditing() async throws {
         let model = makeModel(
             decoder: ImmediateAudioDecoder(),
@@ -187,6 +272,44 @@ final class AudioImportTests: XCTestCase {
         XCTAssertNil(model.importedAudioSession)
         XCTAssertNil(model.latestASRDiagnostics)
         XCTAssertEqual(model.audioLifecycleState, .unloaded)
+    }
+
+    @MainActor
+    func testAppTerminationClearsImportedSession() async throws {
+        let model = makeModel(
+            decoder: ImmediateAudioDecoder(),
+            audioClient: SuccessfulAudioClient()
+        )
+        model.importAudio(from: URL(fileURLWithPath: "/generated/voice.wav"))
+        try await waitUntil { model.audioLifecycleState == .completed }
+        XCTAssertNotNil(model.importedAudioSession)
+
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil)
+
+        try await waitUntil { model.importedAudioSession == nil }
+        XCTAssertFalse(model.isAudioSessionActive)
+    }
+
+    @MainActor
+    func testApplicationCreatesNoTemporaryAudioFiles() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let audit = DevelopmentAudioFileCreationAudit(roots: [root])
+        let model = makeModel(
+            decoder: ImmediateAudioDecoder(),
+            audioClient: SuccessfulAudioClient(),
+            audioFileCreationAudit: audit
+        )
+
+        model.importAudio(from: URL(fileURLWithPath: "/generated/voice.wav"))
+        try await waitUntil { model.audioLifecycleState == .completed }
+        model.closeAudioSession()
+
+        let contents = try FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: nil
+        )
+        XCTAssertTrue(contents.isEmpty)
     }
 
     @MainActor
@@ -219,7 +342,8 @@ final class AudioImportTests: XCTestCase {
     private func makeModel(
         decoder: any AudioFileDecoding,
         audioClient: any AudioTranscriptionClient,
-        vishingClient: (any AudioVishingClient)? = nil
+        vishingClient: (any AudioVishingClient)? = nil,
+        audioFileCreationAudit: (any AudioFileCreationAuditing)? = nil
     ) -> AppModel {
         AppModel(
             client: AudioAnalysisStub(),
@@ -227,7 +351,8 @@ final class AudioImportTests: XCTestCase {
             vishingClient: vishingClient,
             audioDecoder: decoder,
             permission: AudioPermissionStub(),
-            captureCoordinator: AudioCaptureCoordinatorStub()
+            captureCoordinator: AudioCaptureCoordinatorStub(),
+            audioFileCreationAudit: audioFileCreationAudit
         )
     }
 
@@ -406,6 +531,7 @@ private struct SuccessfulAudioClient: AudioTranscriptionClient {
             type: "transcription_result",
             requestID: requestID,
             sessionID: sessionID,
+            sessionToken: UUID(),
             lifecycleState: .completed,
             segments: [
                 ASRTranscriptSegment(

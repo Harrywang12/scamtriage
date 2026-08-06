@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from .models import (
     ASRDiagnostics,
@@ -293,6 +293,7 @@ class _AudioSession:
     request_id: UUID
     session_id: UUID
     owner_id: UUID
+    session_token: UUID
     total_samples: int
     duration_seconds: float
     samples: array[float] = field(default_factory=lambda: array("f"))
@@ -312,13 +313,22 @@ class ASRSessionManager:
         max_duration_seconds: float,
         session_timeout_seconds: float,
         transcription_timeout_seconds: float,
+        max_pending_requests: int = 2,
+        max_decoded_chunk_bytes: int = MAX_DECODED_CHUNK_BYTES,
     ) -> None:
         self.backend = backend
         self.max_duration_seconds = max_duration_seconds
         self.max_total_samples = math.floor(max_duration_seconds * ASR_SAMPLE_RATE)
         self.session_timeout_seconds = session_timeout_seconds
         self.transcription_timeout_seconds = transcription_timeout_seconds
+        if max_pending_requests <= 0:
+            raise ValueError("maximum pending ASR requests must be positive")
+        self.max_pending_requests = max_pending_requests
+        if not 0 < max_decoded_chunk_bytes <= MAX_DECODED_CHUNK_BYTES:
+            raise ValueError("decoded PCM chunk limit is outside the protocol limit")
+        self.max_decoded_chunk_bytes = max_decoded_chunk_bytes
         self._sessions: dict[UUID, _AudioSession] = {}
+        self._authorizations: dict[UUID, tuple[UUID, UUID, float]] = {}
         self._lock = threading.Lock()
 
     @property
@@ -344,22 +354,30 @@ class ASRSessionManager:
         with self._lock:
             if message.session_id in self._sessions:
                 raise ASRSessionError("duplicate_session", "audio session already exists")
+            if len(self._sessions) >= self.max_pending_requests:
+                raise ASRSessionError(
+                    "queue_backpressure",
+                    "pending speech recognition request limit reached",
+                )
+            session_token = uuid4()
             self._sessions[message.session_id] = _AudioSession(
                 request_id=message.request_id,
                 session_id=message.session_id,
                 owner_id=owner_id,
+                session_token=session_token,
                 total_samples=message.total_samples,
                 duration_seconds=message.duration_seconds,
             )
         return AudioSessionAck(
             request_id=message.request_id,
             session_id=message.session_id,
+            session_token=session_token,
             lifecycle_state=ASRLifecycleState.TRANSFERRING,
             next_chunk_index=0,
         )
 
     def add_chunk(self, message: AudioChunk, owner_id: UUID) -> AudioSessionAck:
-        if message.decoded_byte_count > MAX_DECODED_CHUNK_BYTES:
+        if message.decoded_byte_count > self.max_decoded_chunk_bytes:
             raise ASRSessionError("oversized_chunk", "audio chunk exceeds the decoded limit")
         if len(message.payload) > 65_536:
             raise ASRSessionError("oversized_chunk", "audio chunk exceeds the encoded limit")
@@ -375,7 +393,12 @@ class ASRSessionManager:
             raise ASRSessionError("invalid_chunk_size", "decoded audio chunk size is inconsistent")
 
         with self._lock:
-            session = self._required_session(message.session_id, message.request_id, owner_id)
+            session = self._required_session(
+                message.session_id,
+                message.request_id,
+                owner_id,
+                message.session_token,
+            )
             self._ensure_not_expired(session)
             if session.received_final_chunk:
                 raise ASRSessionError(
@@ -406,13 +429,20 @@ class ASRSessionManager:
         return AudioSessionAck(
             request_id=message.request_id,
             session_id=message.session_id,
+            session_token=session.session_token,
             lifecycle_state=ASRLifecycleState.TRANSFERRING,
             next_chunk_index=next_index,
         )
 
-    def finish(self, session_id: UUID, request_id: UUID, owner_id: UUID) -> TranscriptionResult:
+    def finish(
+        self,
+        session_id: UUID,
+        request_id: UUID,
+        owner_id: UUID,
+        session_token: UUID = UUID(int=0),
+    ) -> TranscriptionResult:
         with self._lock:
-            session = self._required_session(session_id, request_id, owner_id)
+            session = self._required_session(session_id, request_id, owner_id, session_token)
             self._ensure_not_expired(session)
             if not session.received_final_chunk:
                 raise ASRSessionError("missing_final_chunk", "audio transfer is incomplete")
@@ -443,6 +473,8 @@ class ASRSessionManager:
         except BaseException:
             self._remove_session(session_id)
             raise
+        finally:
+            _wipe_float_array(samples)
         transcription_seconds = time.perf_counter() - started
         diagnostics = self._diagnostics(
             session,
@@ -452,6 +484,7 @@ class ASRSessionManager:
         response = TranscriptionResult(
             request_id=request_id,
             session_id=session_id,
+            session_token=session.session_token,
             segments=result.segments,
             detected_language=result.detected_language,
             timestamp_availability=result.timestamp_availability,
@@ -459,6 +492,7 @@ class ASRSessionManager:
             uncertainty_reasons=uncertainty_reasons,
             diagnostics=diagnostics,
         )
+        self._authorize_completed_session(session)
         self._remove_session(session_id)
         LOGGER.info(
             "ASR completed backend=%s state=completed model_load_seconds=%s "
@@ -473,12 +507,33 @@ class ASRSessionManager:
         )
         return response
 
-    def cancel(self, session_id: UUID, request_id: UUID) -> ASRDiagnostics:
+    def cancel(
+        self,
+        session_id: UUID,
+        request_id: UUID,
+        session_token: UUID = UUID(int=0),
+    ) -> ASRDiagnostics:
         with self._lock:
             session = self._sessions.get(session_id)
-            if session is None or session.request_id != request_id:
-                raise ASRSessionError("unknown_session", "audio session does not exist")
+            if session is None:
+                authorization = self._authorizations.get(session_id)
+                if authorization is None or authorization[:2] != (request_id, session_token):
+                    raise ASRSessionError("unknown_session", "audio session does not exist")
+                self._authorizations.pop(session_id, None)
+                return ASRDiagnostics(
+                    backend=self.backend.name,
+                    lifecycle_state=ASRLifecycleState.CANCELLED,
+                    model_load_seconds=self.backend.model_load_seconds,
+                    audio_duration_seconds=0,
+                    chunk_count=0,
+                    cancelled=True,
+                )
+            if session.request_id != request_id or (
+                session_token.int != 0 and session.session_token != session_token
+            ):
+                raise ASRSessionError("session_mismatch", "audio session context does not match")
             session.cancellation_event.set()
+            _wipe_float_array(session.samples)
             session.samples = array("f")
             session.state = ASRLifecycleState.CANCELLED
             diagnostics = self._diagnostics(
@@ -506,7 +561,22 @@ class ASRSessionManager:
             for session_id in session_ids:
                 session = self._sessions.pop(session_id)
                 session.cancellation_event.set()
+                _wipe_float_array(session.samples)
                 session.samples = array("f")
+
+    def authorizes(self, session_id: UUID, session_token: UUID) -> bool:
+        self._purge_expired()
+        with self._lock:
+            authorization = self._authorizations.get(session_id)
+            if authorization is not None and authorization[1] == session_token:
+                self._authorizations[session_id] = (
+                    authorization[0],
+                    authorization[1],
+                    time.monotonic(),
+                )
+                return True
+            session = self._sessions.get(session_id)
+            return session is not None and session.session_token == session_token
 
     def diagnostics_for_error(
         self,
@@ -635,17 +705,23 @@ class ASRSessionManager:
         session_id: UUID,
         request_id: UUID,
         owner_id: UUID,
+        session_token: UUID,
     ) -> _AudioSession:
         session = self._sessions.get(session_id)
         if session is None:
             raise ASRSessionError("unknown_session", "audio session does not exist")
-        if session.request_id != request_id or session.owner_id != owner_id:
+        if (
+            session.request_id != request_id
+            or session.owner_id != owner_id
+            or (session_token.int != 0 and session.session_token != session_token)
+        ):
             raise ASRSessionError("session_mismatch", "audio session context does not match")
         return session
 
     def _ensure_not_expired(self, session: _AudioSession) -> None:
         if time.monotonic() - session.last_activity > self.session_timeout_seconds:
             session.cancellation_event.set()
+            _wipe_float_array(session.samples)
             session.samples = array("f")
             self._sessions.pop(session.session_id, None)
             raise ASRSessionError("session_timeout", "audio session timed out")
@@ -661,13 +737,52 @@ class ASRSessionManager:
             for session_id in expired:
                 session = self._sessions.pop(session_id)
                 session.cancellation_event.set()
+                _wipe_float_array(session.samples)
                 session.samples = array("f")
+            expired_authorizations = [
+                session_id
+                for session_id, (_, _, last_activity) in self._authorizations.items()
+                if now - last_activity > self.session_timeout_seconds
+            ]
+            for session_id in expired_authorizations:
+                self._authorizations.pop(session_id, None)
 
     def _remove_session(self, session_id: UUID) -> None:
         with self._lock:
             session = self._sessions.pop(session_id, None)
             if session is not None:
+                _wipe_float_array(session.samples)
                 session.samples = array("f")
+
+    def fail_and_remove_authorized(
+        self,
+        session_id: UUID,
+        request_id: UUID,
+        session_token: UUID | None,
+        owner_id: UUID,
+    ) -> None:
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session is None:
+                return
+            if (
+                session.request_id != request_id
+                or session.owner_id != owner_id
+                or session_token != session.session_token
+            ):
+                return
+            self._sessions.pop(session_id, None)
+            session.cancellation_event.set()
+            _wipe_float_array(session.samples)
+            session.samples = array("f")
+
+    def _authorize_completed_session(self, session: _AudioSession) -> None:
+        with self._lock:
+            self._authorizations[session.session_id] = (
+                session.request_id,
+                session.session_token,
+                time.monotonic(),
+            )
 
     def _diagnostics(
         self,
@@ -695,6 +810,11 @@ def _is_mostly_silence(samples: Sequence[float]) -> bool:
         return True
     active = sum(1 for sample in samples if abs(float(sample)) >= 0.01)
     return active / len(samples) < 0.02
+
+
+def _wipe_float_array(samples: array[float]) -> None:
+    for index in range(len(samples)):
+        samples[index] = 0.0
 
 
 def _samples_are_normalized_finite_pcm(samples: Sequence[float]) -> bool:

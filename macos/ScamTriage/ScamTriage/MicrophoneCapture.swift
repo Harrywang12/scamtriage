@@ -73,6 +73,7 @@ final class SystemMicrophonePermission: MicrophonePermissionProviding {
 }
 
 protocol MicrophoneCapturing: AnyObject {
+    var isCapturing: Bool { get }
     var inputDescription: MicrophoneInputDescription { get }
     var onPCMBuffer: (@Sendable ([Float]) -> Void)? { get set }
     var onFailure: (@Sendable (MicrophoneCaptureError) -> Void)? { get set }
@@ -88,6 +89,7 @@ final class AVAudioEngineMicrophoneCapture: MicrophoneCapturing {
 
     var onPCMBuffer: (@Sendable ([Float]) -> Void)?
     var onFailure: (@Sendable (MicrophoneCaptureError) -> Void)?
+    var isCapturing: Bool { isRunning }
 
     var inputDescription: MicrophoneInputDescription {
         let format = engine.inputNode.inputFormat(forBus: 0)
@@ -211,25 +213,51 @@ final class MicrophonePCMConverter {
     }
 }
 
-final class PCM16KRingBuffer: @unchecked Sendable {
+nonisolated final class PCM16KRingBuffer: @unchecked Sendable {
+    enum AppendResult: Equatable, Sendable {
+        case accepted
+        case rejectedBackpressure(droppedSamples: Int)
+    }
+
     private let capacity: Int
+    private let chunkSamples: Int
+    private let maximumQueuedChunks: Int
     private var storage: [Float] = []
+    private var rejectedSamples = 0
     private let lock = NSLock()
 
-    init(capacity: Int = AudioImportLimits.microphoneRingBufferSamples) {
+    init(
+        capacity: Int = AudioImportLimits.microphoneRingBufferSamples,
+        chunkSamples: Int = AudioImportLimits.maximumDecodedChunkBytes / MemoryLayout<Float>.size,
+        maximumQueuedChunks: Int = 4
+    ) {
         self.capacity = max(1, capacity)
+        self.chunkSamples = max(1, chunkSamples)
+        self.maximumQueuedChunks = max(1, maximumQueuedChunks)
         storage.reserveCapacity(self.capacity)
     }
 
     var count: Int { lock.withLock { storage.count } }
-
-    func append(_ samples: [Float]) {
-        guard !samples.isEmpty else { return }
+    var queuedChunkCount: Int {
         lock.withLock {
-            storage.append(contentsOf: samples)
-            if storage.count > capacity {
-                storage.removeFirst(storage.count - capacity)
+            guard !storage.isEmpty else { return 0 }
+            return Int(ceil(Double(storage.count) / Double(chunkSamples)))
+        }
+    }
+    var rejectedSampleCount: Int { lock.withLock { rejectedSamples } }
+
+    @discardableResult
+    func append(_ samples: [Float]) -> AppendResult {
+        guard !samples.isEmpty else { return .accepted }
+        return lock.withLock {
+            let queueCapacity = chunkSamples * maximumQueuedChunks
+            let available = min(capacity, queueCapacity) - storage.count
+            guard samples.count <= available else {
+                rejectedSamples += samples.count
+                return .rejectedBackpressure(droppedSamples: samples.count)
             }
+            storage.append(contentsOf: samples)
+            return .accepted
         }
     }
 
@@ -243,10 +271,16 @@ final class PCM16KRingBuffer: @unchecked Sendable {
         }
     }
 
-    func clear() { lock.withLock { storage.removeAll(keepingCapacity: false) } }
+    func clear() {
+        lock.withLock {
+            for index in storage.indices { storage[index] = 0 }
+            storage.removeAll(keepingCapacity: false)
+            rejectedSamples = 0
+        }
+    }
 }
 
-private extension NSLock {
+nonisolated private extension NSLock {
     func withLock<T>(_ body: () -> T) -> T {
         lock(); defer { unlock() }
         return body()

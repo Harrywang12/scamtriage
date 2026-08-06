@@ -15,6 +15,10 @@ DEFAULT_ASR_MODEL_PATH = (
 DEFAULT_ASR_MAX_DURATION_SECONDS = 1_800.0
 DEFAULT_ASR_SESSION_TIMEOUT_SECONDS = 120.0
 DEFAULT_ASR_TRANSCRIPTION_TIMEOUT_SECONDS = 1_800.0
+DEFAULT_ASR_MAX_PENDING_REQUESTS = 2
+DEFAULT_AUDIO_PCM_CHUNK_BYTES = 49_152
+DEFAULT_AUDIO_PROTOCOL_TTL_SECONDS = 30.0
+DEFAULT_AUDIO_TRANSCRIPT_WINDOW_SECONDS = 45.0
 DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[3]
     / "models"
@@ -43,6 +47,10 @@ class InferenceConfiguration:
     asr_max_duration_seconds: float = DEFAULT_ASR_MAX_DURATION_SECONDS
     asr_session_timeout_seconds: float = DEFAULT_ASR_SESSION_TIMEOUT_SECONDS
     asr_transcription_timeout_seconds: float = DEFAULT_ASR_TRANSCRIPTION_TIMEOUT_SECONDS
+    asr_max_pending_requests: int = DEFAULT_ASR_MAX_PENDING_REQUESTS
+    audio_pcm_chunk_bytes: int = DEFAULT_AUDIO_PCM_CHUNK_BYTES
+    audio_protocol_ttl_seconds: float = DEFAULT_AUDIO_PROTOCOL_TTL_SECONDS
+    audio_transcript_window_seconds: float = DEFAULT_AUDIO_TRANSCRIPT_WINDOW_SECONDS
 
     def __post_init__(self) -> None:
         if self.max_input_tokens <= 0:
@@ -55,6 +63,14 @@ class InferenceConfiguration:
             raise ValueError("asr_session_timeout_seconds must be positive")
         if self.asr_transcription_timeout_seconds <= 0:
             raise ValueError("asr_transcription_timeout_seconds must be positive")
+        if self.asr_max_pending_requests <= 0:
+            raise ValueError("asr_max_pending_requests must be positive")
+        if not 0 < self.audio_pcm_chunk_bytes <= DEFAULT_AUDIO_PCM_CHUNK_BYTES:
+            raise ValueError("audio_pcm_chunk_bytes is outside the protocol limit")
+        if self.audio_protocol_ttl_seconds <= 0:
+            raise ValueError("audio_protocol_ttl_seconds must be positive")
+        if self.audio_transcript_window_seconds <= 0:
+            raise ValueError("audio_transcript_window_seconds must be positive")
 
     @classmethod
     def from_environment(cls) -> InferenceConfiguration:
@@ -91,6 +107,30 @@ class InferenceConfiguration:
                 os.environ.get(
                     "SCAM_TRIAGE_ASR_TRANSCRIPTION_TIMEOUT_SECONDS",
                     DEFAULT_ASR_TRANSCRIPTION_TIMEOUT_SECONDS,
+                )
+            ),
+            asr_max_pending_requests=int(
+                os.environ.get(
+                    "SCAM_TRIAGE_AUDIO_MAX_PENDING_ASR",
+                    DEFAULT_ASR_MAX_PENDING_REQUESTS,
+                )
+            ),
+            audio_pcm_chunk_bytes=int(
+                os.environ.get(
+                    "SCAM_TRIAGE_AUDIO_PCM_CHUNK_BYTES",
+                    DEFAULT_AUDIO_PCM_CHUNK_BYTES,
+                )
+            ),
+            audio_protocol_ttl_seconds=float(
+                os.environ.get(
+                    "SCAM_TRIAGE_AUDIO_PROTOCOL_TTL_SECONDS",
+                    DEFAULT_AUDIO_PROTOCOL_TTL_SECONDS,
+                )
+            ),
+            audio_transcript_window_seconds=float(
+                os.environ.get(
+                    "SCAM_TRIAGE_AUDIO_TRANSCRIPT_WINDOW_SECONDS",
+                    DEFAULT_AUDIO_TRANSCRIPT_WINDOW_SECONDS,
                 )
             ),
         )

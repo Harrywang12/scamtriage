@@ -11,6 +11,9 @@ struct ContentView: View {
             if model.monitoringSessionActive {
                 monitoringBanner
             }
+            if model.isAudioSessionActive {
+                audioActivityBanner
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -190,6 +193,48 @@ struct ContentView: View {
         .background(model.capturePaused ? Color.orange : Color.red)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("persistentWatchingIndicator")
+    }
+
+    private var audioActivityBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: model.audioPrivacyDiagnostics.microphoneActive
+                  ? "mic.circle.fill" : "waveform.circle.fill")
+                .font(.title2)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 10) {
+                    Text(audioSourceStatus)
+                        .font(.headline.weight(.heavy))
+                    Text(model.isLocalASRActive ? "LOCAL ASR ACTIVE" : "LOCAL ASR IDLE")
+                        .font(.caption.weight(.semibold))
+                    Text(model.isLocalVishingAnalysisActive ? "LOCAL VISHING ANALYSIS ACTIVE" : "LOCAL VISHING ANALYSIS IDLE")
+                        .font(.caption.weight(.semibold))
+                }
+                Text("Local only • \(formatTime(model.audioPrivacyDiagnostics.durationSeconds))")
+                    .font(.caption.monospacedDigit())
+            }
+            Spacer()
+            Button("Stop Audio Analysis", role: .destructive) {
+                model.stopAudioAnalysis()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.white.opacity(0.24))
+            .accessibilityIdentifier("stopAudioAnalysisButton")
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 11)
+        .background(model.audioPrivacyDiagnostics.microphoneActive ? Color.red : Color.indigo)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("persistentAudioIndicator")
+    }
+
+    private var audioSourceStatus: String {
+        if model.audioSourceType == .microphone {
+            return model.audioPrivacyDiagnostics.microphoneActive
+                ? "MICROPHONE ACTIVE" : "MICROPHONE INACTIVE"
+        }
+        return model.isAudioBusy || model.isAnalyzingTranscript
+            ? "IMPORTED AUDIO PROCESSING" : "IMPORTED AUDIO SESSION ACTIVE"
     }
 
     private var pasteSection: some View {

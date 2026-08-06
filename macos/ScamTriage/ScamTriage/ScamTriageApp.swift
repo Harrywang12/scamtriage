@@ -32,6 +32,12 @@ struct ScamTriageApp: App {
     }
 
     private var menuBarIcon: String {
+        if model.isMicrophoneActive {
+            return "mic.circle.fill"
+        }
+        if model.isAudioSessionActive {
+            return "waveform.circle.fill"
+        }
         if model.isWatchingActive {
             return "eye.circle.fill"
         }
@@ -42,6 +48,8 @@ struct ScamTriageApp: App {
     }
 
     private var menuBarTitle: LocalizedStringResource {
+        if model.isMicrophoneActive { return "MICROPHONE ACTIVE" }
+        if model.isAudioSessionActive { return "AUDIO ANALYSIS ACTIVE" }
         if model.isWatchingActive { return "WATCHING" }
         if model.capturePaused { return "WATCHING PAUSED" }
         return "Scam Triage"

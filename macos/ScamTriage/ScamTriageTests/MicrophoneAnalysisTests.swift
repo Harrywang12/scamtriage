@@ -7,6 +7,17 @@ import XCTest
 
 @MainActor
 final class MicrophoneAnalysisTests: XCTestCase {
+    func testMicrophoneIsOffByDefaultAndHistoryIsDisabled() {
+        let (model, permission, capture) = makeModel()
+
+        XCTAssertEqual(model.microphoneState, .idle)
+        XCTAssertFalse(model.isMicrophoneActive)
+        XCTAssertFalse(capture.isCapturing)
+        XCTAssertEqual(capture.startCount, 0)
+        XCTAssertEqual(permission.requestCount, 0)
+        XCTAssertFalse(model.historyEnabled)
+    }
+
     func testHostAppIsSignedForMicrophonePermissionPrompts() throws {
         XCTAssertFalse(
             (Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") as? String)?.isEmpty ?? true
@@ -191,13 +202,24 @@ final class MicrophoneAnalysisTests: XCTestCase {
     }
 
     func testRingBufferCapacityAndCleanup() {
-        let ring = PCM16KRingBuffer(capacity: 4)
-        ring.append([1, 2, 3, 4, 5, 6])
-        XCTAssertEqual(ring.count, 4)
-        XCTAssertEqual(ring.drain(maxSamples: 10), [3, 4, 5, 6])
+        let ring = PCM16KRingBuffer(capacity: 4, chunkSamples: 2, maximumQueuedChunks: 2)
+        XCTAssertEqual(
+            ring.append([1, 2, 3, 4, 5, 6]),
+            .rejectedBackpressure(droppedSamples: 6)
+        )
+        XCTAssertEqual(ring.count, 0)
+        XCTAssertEqual(ring.rejectedSampleCount, 6)
+        XCTAssertEqual(ring.append([1, 2, 3, 4]), .accepted)
+        XCTAssertEqual(ring.queuedChunkCount, 2)
+        XCTAssertEqual(
+            ring.append([5]),
+            .rejectedBackpressure(droppedSamples: 1)
+        )
+        XCTAssertEqual(ring.drain(maxSamples: 10), [1, 2, 3, 4])
         ring.append([1, 2])
         ring.clear()
         XCTAssertEqual(ring.count, 0)
+        XCTAssertEqual(ring.rejectedSampleCount, 0)
     }
 
     func testOverlappingPartialTranscriptSegmentsAreDeduplicated() {
@@ -241,6 +263,37 @@ final class MicrophoneAnalysisTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(model.microphoneRiskState, "No risk signals yet")
         model.stopMicrophoneAnalysis()
+    }
+
+    func testPermissionRestorationDoesNotAutomaticallyRestartMicrophone() async throws {
+        let (model, permission, capture) = makeModel()
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+        permission.status = .denied
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(model.microphoneState, .failed)
+        XCTAssertFalse(capture.isCapturing)
+        let startsBeforeRestoration = capture.startCount
+
+        permission.status = .authorized
+        try await Task.sleep(for: .milliseconds(350))
+
+        XCTAssertEqual(capture.startCount, startsBeforeRestoration)
+        XCTAssertFalse(capture.isCapturing)
+    }
+
+    func testSidecarRestartClearsSessionWithoutRestartingMicrophone() async {
+        let (model, _, capture) = makeModel()
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+        XCTAssertTrue(capture.isCapturing)
+
+        model.handleAudioSidecarInterruption()
+
+        XCTAssertEqual(model.microphoneState, .failed)
+        XCTAssertFalse(capture.isCapturing)
+        XCTAssertTrue(model.microphoneTranscript.isEmpty)
+        XCTAssertEqual(capture.startCount, 1)
     }
 
     private func makeModel(
@@ -301,6 +354,7 @@ private final class FakeMicrophoneCapture: MicrophoneCapturing {
     var stopCount = 0
     var receivedByTest: [Float] = []
     var onStart: (() -> Void)?
+    var isCapturing: Bool { startCount > stopCount }
     init(description: MicrophoneInputDescription) { inputDescription = description }
     func start() throws {
         onStart?()

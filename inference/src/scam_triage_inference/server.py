@@ -8,6 +8,7 @@ import signal
 import socket
 import stat
 import threading
+import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -38,7 +39,7 @@ from .models import (
     VishingAnalysisRequest,
     VishingAnalysisResponse,
 )
-from .vishing import VishingAnalyzer
+from .vishing import VishingAnalyzer, VishingGate, VishingGateConfiguration
 
 MAX_MESSAGE_BYTES = 1_048_576
 MAX_SOCKET_PATH_BYTES = 103
@@ -82,6 +83,10 @@ class InferenceServer:
         asr_session_timeout_seconds: float = 120,
         asr_transcription_timeout_seconds: float = 1_800,
         vishing_model_timeout_seconds: float = 120,
+        asr_max_pending_requests: int = 2,
+        audio_pcm_chunk_bytes: int = 49_152,
+        audio_protocol_ttl_seconds: float = 30,
+        audio_transcript_window_seconds: float = 45,
     ) -> None:
         self.socket_path = socket_path
         self.backend = backend or FakeModelBackend()
@@ -90,11 +95,21 @@ class InferenceServer:
             max_duration_seconds=asr_max_duration_seconds,
             session_timeout_seconds=asr_session_timeout_seconds,
             transcription_timeout_seconds=asr_transcription_timeout_seconds,
+            max_pending_requests=asr_max_pending_requests,
+            max_decoded_chunk_bytes=audio_pcm_chunk_bytes,
         )
         self.vishing_analyzer = VishingAnalyzer(
             self.backend,
+            gate=VishingGate(
+                VishingGateConfiguration(window_seconds=audio_transcript_window_seconds)
+            ),
             model_timeout_seconds=vishing_model_timeout_seconds,
         )
+        if audio_protocol_ttl_seconds <= 0:
+            raise ValueError("audio protocol TTL must be positive")
+        self.audio_protocol_ttl_seconds = audio_protocol_ttl_seconds
+        self._seen_audio_messages: dict[tuple[object, ...], float] = {}
+        self._seen_audio_messages_lock = threading.Lock()
         self._socket: socket.socket | None = None
         self._connection_threads: set[threading.Thread] = set()
         self._connection_threads_lock = threading.Lock()
@@ -206,6 +221,9 @@ class InferenceServer:
             return self.backend.analyze(event)
         if len(line) > MAX_ASR_MESSAGE_BYTES:
             return self._asr_error(envelope, "message_too_large", "ASR message exceeds the limit")
+        freshness_error = self._audio_freshness_error(envelope)
+        if freshness_error is not None:
+            return self._asr_error(envelope, freshness_error[0], freshness_error[1])
 
         message: (
             AudioSessionStart
@@ -233,17 +251,33 @@ class InferenceServer:
                 )
         except ValidationError:
             return self._asr_error(envelope, "malformed_message", "ASR message is invalid")
+        if not isinstance(message, AudioSessionStart) and message.session_token.int == 0:
+            return self._asr_error(envelope, "malformed_message", "ASR message is invalid")
 
         try:
             if isinstance(message, VishingAnalysisRequest):
+                if not self.asr_manager.authorizes(message.session_id, message.session_token):
+                    raise ASRSessionError(
+                        "session_mismatch",
+                        "audio session context does not match",
+                    )
                 return self.vishing_analyzer.analyze(message)
             if isinstance(message, AudioSessionStart):
                 return self.asr_manager.start(message, owner_id)
             if isinstance(message, AudioChunk):
                 return self.asr_manager.add_chunk(message, owner_id)
             if isinstance(message, AudioSessionFinish):
-                return self.asr_manager.finish(message.session_id, message.request_id, owner_id)
-            diagnostics = self.asr_manager.cancel(message.session_id, message.request_id)
+                return self.asr_manager.finish(
+                    message.session_id,
+                    message.request_id,
+                    owner_id,
+                    message.session_token,
+                )
+            diagnostics = self.asr_manager.cancel(
+                message.session_id,
+                message.request_id,
+                message.session_token,
+            )
             return TranscriptionError(
                 request_id=message.request_id,
                 session_id=message.session_id,
@@ -259,7 +293,12 @@ class InferenceServer:
                 cancelled=error.lifecycle_state is ASRLifecycleState.CANCELLED,
                 timed_out="timeout" in error.code,
             )
-            self.asr_manager.fail_and_remove(message.session_id)
+            self.asr_manager.fail_and_remove_authorized(
+                message.session_id,
+                message.request_id,
+                getattr(message, "session_token", None),
+                owner_id,
+            )
             return TranscriptionError(
                 request_id=message.request_id,
                 session_id=message.session_id,
@@ -268,6 +307,42 @@ class InferenceServer:
                 message=error.safe_message,
                 diagnostics=diagnostics,
             )
+
+    def _audio_freshness_error(
+        self,
+        envelope: dict[str, object],
+    ) -> tuple[str, str] | None:
+        issued_at = envelope.get("issued_at_unix_ms")
+        if not isinstance(issued_at, int) or isinstance(issued_at, bool):
+            return "malformed_message", "ASR message is invalid"
+        now_ms = time.time() * 1_000
+        ttl_ms = self.audio_protocol_ttl_seconds * 1_000
+        if issued_at < now_ms - ttl_ms or issued_at > now_ms + min(ttl_ms, 5_000):
+            return "expired_request", "ASR message has expired"
+        if envelope.get("type") != "audio_session_start" and "session_token" not in envelope:
+            return "malformed_message", "ASR message is invalid"
+        key = (
+            envelope.get("type"),
+            envelope.get("request_id"),
+            envelope.get("session_id"),
+            envelope.get("chunk_index"),
+            envelope.get("session_token"),
+        )
+        expiry = time.monotonic() + self.audio_protocol_ttl_seconds
+        with self._seen_audio_messages_lock:
+            now = time.monotonic()
+            self._seen_audio_messages = {
+                item: deadline
+                for item, deadline in self._seen_audio_messages.items()
+                if deadline >= now
+            }
+            if key in self._seen_audio_messages:
+                return "replayed_message", "ASR message was already processed"
+            if len(self._seen_audio_messages) >= 4_096:
+                oldest = min(self._seen_audio_messages, key=self._seen_audio_messages.__getitem__)
+                self._seen_audio_messages.pop(oldest, None)
+            self._seen_audio_messages[key] = expiry
+        return None
 
     def _asr_error(
         self,
@@ -373,6 +448,10 @@ def main() -> None:
         asr_max_duration_seconds=configuration.asr_max_duration_seconds,
         asr_session_timeout_seconds=configuration.asr_session_timeout_seconds,
         asr_transcription_timeout_seconds=configuration.asr_transcription_timeout_seconds,
+        asr_max_pending_requests=configuration.asr_max_pending_requests,
+        audio_pcm_chunk_bytes=configuration.audio_pcm_chunk_bytes,
+        audio_protocol_ttl_seconds=configuration.audio_protocol_ttl_seconds,
+        audio_transcript_window_seconds=configuration.audio_transcript_window_seconds,
     )
     server.prepare()
     print(f"Scam Triage inference ready at {args.socket}", flush=True)

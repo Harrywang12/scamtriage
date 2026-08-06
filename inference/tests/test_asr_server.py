@@ -8,6 +8,7 @@ import socket
 import struct
 import tempfile
 import threading
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -50,6 +51,7 @@ def test_server_transfers_bounded_pcm_and_returns_fake_transcript() -> None:
                         "type": "audio_session_start",
                         "request_id": request_id,
                         "session_id": session_id,
+                        "issued_at_unix_ms": int(time.time() * 1_000),
                         "sample_rate": 16_000,
                         "channel_count": 1,
                         "sample_format": "float32_le",
@@ -65,6 +67,8 @@ def test_server_transfers_bounded_pcm_and_returns_fake_transcript() -> None:
                         "type": "audio_chunk",
                         "request_id": request_id,
                         "session_id": session_id,
+                        "session_token": start["session_token"],
+                        "issued_at_unix_ms": int(time.time() * 1_000),
                         "chunk_index": 0,
                         "sample_rate": 16_000,
                         "channel_count": 1,
@@ -82,6 +86,8 @@ def test_server_transfers_bounded_pcm_and_returns_fake_transcript() -> None:
                         "type": "audio_session_finish",
                         "request_id": request_id,
                         "session_id": session_id,
+                        "session_token": start["session_token"],
+                        "issued_at_unix_ms": int(time.time() * 1_000),
                     },
                 )
                 assert result["type"] == "transcription_result"
@@ -106,6 +112,7 @@ def test_server_rejects_malformed_audio_message_without_path_fields(tmp_path: Pa
                 "type": "audio_session_start",
                 "request_id": request_id,
                 "session_id": session_id,
+                "issued_at_unix_ms": int(time.time() * 1_000),
                 "path": "/private/user-recording.wav",
             }
         ).encode()
@@ -133,6 +140,7 @@ def test_server_preserves_failure_diagnostics_after_session_cleanup(tmp_path: Pa
                 "type": "audio_session_start",
                 "request_id": request_id,
                 "session_id": session_id,
+                "issued_at_unix_ms": int(time.time() * 1_000),
                 "sample_rate": 16_000,
                 "channel_count": 1,
                 "sample_format": "float32_le",
@@ -150,6 +158,8 @@ def test_server_preserves_failure_diagnostics_after_session_cleanup(tmp_path: Pa
                 "type": "audio_chunk",
                 "request_id": request_id,
                 "session_id": session_id,
+                "session_token": str(start.session_token),
+                "issued_at_unix_ms": int(time.time() * 1_000),
                 "chunk_index": 0,
                 "sample_rate": 16_000,
                 "channel_count": 1,
@@ -169,6 +179,8 @@ def test_server_preserves_failure_diagnostics_after_session_cleanup(tmp_path: Pa
                 "type": "audio_session_finish",
                 "request_id": request_id,
                 "session_id": session_id,
+                "session_token": str(start.session_token),
+                "issued_at_unix_ms": int(time.time() * 1_000),
             }
         ),
         owner_id,
@@ -222,6 +234,7 @@ def test_real_openvino_asr_over_unix_socket_when_local_model_is_available() -> N
                         "type": "audio_session_start",
                         "request_id": request_id,
                         "session_id": session_id,
+                        "issued_at_unix_ms": int(time.time() * 1_000),
                         "sample_rate": 16_000,
                         "channel_count": 1,
                         "sample_format": "float32_le",
@@ -238,6 +251,8 @@ def test_real_openvino_asr_over_unix_socket_when_local_model_is_available() -> N
                             "type": "audio_chunk",
                             "request_id": request_id,
                             "session_id": session_id,
+                            "session_token": start["session_token"],
+                            "issued_at_unix_ms": int(time.time() * 1_000),
                             "chunk_index": index,
                             "sample_rate": 16_000,
                             "channel_count": 1,
@@ -255,6 +270,8 @@ def test_real_openvino_asr_over_unix_socket_when_local_model_is_available() -> N
                         "type": "audio_session_finish",
                         "request_id": request_id,
                         "session_id": session_id,
+                        "session_token": start["session_token"],
+                        "issued_at_unix_ms": int(time.time() * 1_000),
                     },
                 )
 

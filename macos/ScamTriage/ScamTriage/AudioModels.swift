@@ -46,11 +46,123 @@ nonisolated enum AudioImportLimits {
     static let microphoneMaximumDurationSeconds: Double = 1_800
 }
 
+nonisolated struct AudioPrivacyLimits: Equatable, Sendable {
+    let maximumImportedFileBytes: Int64
+    let maximumImportedDurationSeconds: Double
+    let maximumMicrophoneDurationSeconds: Double
+    let ringBufferSamples: Int
+    let pcmChunkBytes: Int
+    let maximumQueuedChunks: Int
+    let transcriptWindowSeconds: Double
+    let maximumPendingASRRequests: Int
+    let protocolMessageTTLSeconds: Double
+
+    static let `default` = AudioPrivacyLimits(
+        maximumImportedFileBytes: AudioImportLimits.maximumFileBytes,
+        maximumImportedDurationSeconds: AudioImportLimits.maximumDurationSeconds,
+        maximumMicrophoneDurationSeconds: AudioImportLimits.microphoneMaximumDurationSeconds,
+        ringBufferSamples: AudioImportLimits.microphoneRingBufferSamples,
+        pcmChunkBytes: AudioImportLimits.maximumDecodedChunkBytes,
+        maximumQueuedChunks: 8,
+        transcriptWindowSeconds: 45,
+        maximumPendingASRRequests: 2,
+        protocolMessageTTLSeconds: 30
+    )
+
+    static func fromEnvironment(
+        _ environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> AudioPrivacyLimits {
+        let defaults = AudioPrivacyLimits.default
+        return AudioPrivacyLimits(
+            maximumImportedFileBytes: positiveInt64(
+                environment["SCAM_TRIAGE_AUDIO_MAX_FILE_BYTES"]
+            ) ?? defaults.maximumImportedFileBytes,
+            maximumImportedDurationSeconds: positiveDouble(
+                environment["SCAM_TRIAGE_AUDIO_MAX_IMPORTED_SECONDS"]
+            ) ?? defaults.maximumImportedDurationSeconds,
+            maximumMicrophoneDurationSeconds: positiveDouble(
+                environment["SCAM_TRIAGE_AUDIO_MAX_MICROPHONE_SECONDS"]
+            ) ?? defaults.maximumMicrophoneDurationSeconds,
+            ringBufferSamples: positiveInt(
+                environment["SCAM_TRIAGE_AUDIO_RING_BUFFER_SAMPLES"]
+            ) ?? defaults.ringBufferSamples,
+            pcmChunkBytes: min(
+                AudioImportLimits.maximumDecodedChunkBytes,
+                positiveInt(environment["SCAM_TRIAGE_AUDIO_PCM_CHUNK_BYTES"])
+                    ?? defaults.pcmChunkBytes
+            ),
+            maximumQueuedChunks: positiveInt(
+                environment["SCAM_TRIAGE_AUDIO_MAX_QUEUED_CHUNKS"]
+            ) ?? defaults.maximumQueuedChunks,
+            transcriptWindowSeconds: positiveDouble(
+                environment["SCAM_TRIAGE_AUDIO_TRANSCRIPT_WINDOW_SECONDS"]
+            ) ?? defaults.transcriptWindowSeconds,
+            maximumPendingASRRequests: positiveInt(
+                environment["SCAM_TRIAGE_AUDIO_MAX_PENDING_ASR"]
+            ) ?? defaults.maximumPendingASRRequests,
+            protocolMessageTTLSeconds: positiveDouble(
+                environment["SCAM_TRIAGE_AUDIO_PROTOCOL_TTL_SECONDS"]
+            ) ?? defaults.protocolMessageTTLSeconds
+        )
+    }
+
+    var maximumImportedSamples: Int {
+        Int(maximumImportedDurationSeconds * Double(AudioImportLimits.sampleRate))
+    }
+
+    var pcmChunkSamples: Int {
+        max(1, pcmChunkBytes / MemoryLayout<Float>.size)
+    }
+
+    var effectiveRingBufferSamples: Int {
+        min(ringBufferSamples, pcmChunkSamples * maximumQueuedChunks)
+    }
+
+    private static func positiveInt(_ value: String?) -> Int? {
+        guard let value, let parsed = Int(value), parsed > 0 else { return nil }
+        return parsed
+    }
+
+    private static func positiveInt64(_ value: String?) -> Int64? {
+        guard let value, let parsed = Int64(value), parsed > 0 else { return nil }
+        return parsed
+    }
+
+    private static func positiveDouble(_ value: String?) -> Double? {
+        guard let value, let parsed = Double(value), parsed.isFinite, parsed > 0 else {
+            return nil
+        }
+        return parsed
+    }
+}
+
 nonisolated struct DecodedAudio: Sendable {
-    let samples: [Float]
+    var samples: [Float]
     let durationSeconds: Double
     let sampleRate: Int
     let channelCount: Int
+
+    mutating func clear() {
+        for index in samples.indices { samples[index] = 0 }
+        samples.removeAll(keepingCapacity: false)
+    }
+}
+
+nonisolated enum AudioSourceType: String, Sendable {
+    case none
+    case importedAudio = "imported_audio"
+    case microphone
+}
+
+nonisolated struct AudioPrivacyDiagnostics: Equatable, Sendable {
+    let sourceType: AudioSourceType
+    let sessionActive: Bool
+    let microphoneActive: Bool
+    let durationSeconds: Double
+    let chunkCount: Int
+    let limits: AudioPrivacyLimits
+    let backend: String
+    let localOnly: Bool
 }
 
 nonisolated struct ASRTranscriptSegment: Codable, Equatable, Sendable {
@@ -175,6 +287,7 @@ nonisolated struct TranscriptionResult: Codable, Equatable, Sendable {
     let type: String
     let requestID: UUID
     let sessionID: UUID
+    let sessionToken: UUID
     let lifecycleState: ASRLifecycleState
     let segments: [ASRTranscriptSegment]
     let detectedLanguage: String?
@@ -188,6 +301,7 @@ nonisolated struct TranscriptionResult: Codable, Equatable, Sendable {
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case sessionToken = "session_token"
         case lifecycleState = "lifecycle_state"
         case segments
         case detectedLanguage = "detected_language"
@@ -251,6 +365,8 @@ nonisolated protocol AudioFileDecoding: Sendable {
 }
 
 nonisolated protocol AudioTranscriptionClient: Sendable {
+    var isBackendReachable: Bool { get }
+
     func transcribe(
         _ audio: DecodedAudio,
         requestID: UUID,
@@ -259,6 +375,12 @@ nonisolated protocol AudioTranscriptionClient: Sendable {
     ) async throws -> TranscriptionResult
 
     func cancel(requestID: UUID, sessionID: UUID) async
+    func clearSessionCredentials()
+}
+
+nonisolated extension AudioTranscriptionClient {
+    var isBackendReachable: Bool { true }
+    func clearSessionCredentials() {}
 }
 
 nonisolated protocol LiveAudioTranscriptionClient: Sendable {
@@ -334,17 +456,43 @@ nonisolated struct VishingAnalysisRequest: Encodable, Sendable {
     let type = "vishing_analyze"
     let requestID: UUID
     let sessionID: UUID
+    var sessionToken: UUID?
+    let issuedAtUnixMilliseconds: Int64
     let segments: [ASRTranscriptSegment]
     let language: String
     let timestampAvailability: Bool
     let transcriptComplete: Bool
     let transcriptQuality: Double?
 
+    init(
+        requestID: UUID,
+        sessionID: UUID,
+        sessionToken: UUID? = nil,
+        issuedAtUnixMilliseconds: Int64 = Int64(Date().timeIntervalSince1970 * 1_000),
+        segments: [ASRTranscriptSegment],
+        language: String,
+        timestampAvailability: Bool,
+        transcriptComplete: Bool,
+        transcriptQuality: Double?
+    ) {
+        self.requestID = requestID
+        self.sessionID = sessionID
+        self.sessionToken = sessionToken
+        self.issuedAtUnixMilliseconds = issuedAtUnixMilliseconds
+        self.segments = segments
+        self.language = language
+        self.timestampAvailability = timestampAvailability
+        self.transcriptComplete = transcriptComplete
+        self.transcriptQuality = transcriptQuality
+    }
+
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case sessionToken = "session_token"
+        case issuedAtUnixMilliseconds = "issued_at_unix_ms"
         case segments, language
         case timestampAvailability = "timestamp_availability"
         case transcriptComplete = "transcript_complete"
@@ -387,10 +535,10 @@ enum AudioImportError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unsupportedFormat: String(localized: "Choose a WAV, M4A, or MP3 audio file.")
-        case .fileTooLarge: String(localized: "The audio file exceeds the 100 MB limit.")
+        case .fileTooLarge: String(localized: "The audio file exceeds the configured size limit.")
         case .emptyFile: String(localized: "The audio file is empty.")
         case .corruptFile: String(localized: "The audio file is corrupt or cannot be decoded.")
-        case .audioTooLong: String(localized: "The audio exceeds the 30 minute limit.")
+        case .audioTooLong: String(localized: "The audio exceeds the configured duration limit.")
         case .conversionFailed: String(localized: "The audio could not be converted locally.")
         case .invalidConvertedAudio: String(localized: "The converted audio is invalid.")
         case .invalidServerResponse: String(localized: "Local speech recognition returned an invalid response.")
@@ -405,6 +553,7 @@ nonisolated struct AudioSessionStartMessage: Encodable, Sendable {
     let type = "audio_session_start"
     let requestID: UUID
     let sessionID: UUID
+    let issuedAtUnixMilliseconds: Int64
     let sampleRate: Int
     let channelCount: Int
     let sampleFormat: String
@@ -416,6 +565,7 @@ nonisolated struct AudioSessionStartMessage: Encodable, Sendable {
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case issuedAtUnixMilliseconds = "issued_at_unix_ms"
         case sampleRate = "sample_rate"
         case channelCount = "channel_count"
         case sampleFormat = "sample_format"
@@ -429,6 +579,8 @@ nonisolated struct AudioChunkMessage: Encodable, Sendable {
     let type = "audio_chunk"
     let requestID: UUID
     let sessionID: UUID
+    let sessionToken: UUID
+    let issuedAtUnixMilliseconds: Int64
     let chunkIndex: Int
     let sampleRate: Int
     let channelCount: Int
@@ -442,6 +594,8 @@ nonisolated struct AudioChunkMessage: Encodable, Sendable {
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case sessionToken = "session_token"
+        case issuedAtUnixMilliseconds = "issued_at_unix_ms"
         case chunkIndex = "chunk_index"
         case sampleRate = "sample_rate"
         case channelCount = "channel_count"
@@ -457,12 +611,16 @@ nonisolated struct AudioSessionFinishMessage: Encodable, Sendable {
     let type = "audio_session_finish"
     let requestID: UUID
     let sessionID: UUID
+    let sessionToken: UUID
+    let issuedAtUnixMilliseconds: Int64
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case sessionToken = "session_token"
+        case issuedAtUnixMilliseconds = "issued_at_unix_ms"
     }
 }
 
@@ -471,12 +629,16 @@ nonisolated struct AudioSessionCancelMessage: Encodable, Sendable {
     let type = "audio_session_cancel"
     let requestID: UUID
     let sessionID: UUID
+    let sessionToken: UUID
+    let issuedAtUnixMilliseconds: Int64
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case sessionToken = "session_token"
+        case issuedAtUnixMilliseconds = "issued_at_unix_ms"
     }
 }
 
@@ -485,6 +647,7 @@ nonisolated struct AudioSessionAck: Decodable, Sendable {
     let type: String
     let requestID: UUID
     let sessionID: UUID
+    let sessionToken: UUID
     let lifecycleState: ASRLifecycleState
     let nextChunkIndex: Int
 
@@ -493,6 +656,7 @@ nonisolated struct AudioSessionAck: Decodable, Sendable {
         case type
         case requestID = "request_id"
         case sessionID = "session_id"
+        case sessionToken = "session_token"
         case lifecycleState = "lifecycle_state"
         case nextChunkIndex = "next_chunk_index"
     }

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import struct
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -34,6 +35,7 @@ def test_imported_audio_fake_pipeline_produces_valid_timestamped_result(
                 "type": "audio_session_start",
                 "request_id": str(request_id),
                 "session_id": str(session_id),
+                "issued_at_unix_ms": int(time.time() * 1_000),
                 "sample_rate": 16_000,
                 "channel_count": 1,
                 "sample_format": "float32_le",
@@ -51,6 +53,8 @@ def test_imported_audio_fake_pipeline_produces_valid_timestamped_result(
                 "type": "audio_chunk",
                 "request_id": str(request_id),
                 "session_id": str(session_id),
+                "session_token": str(start.session_token),
+                "issued_at_unix_ms": int(time.time() * 1_000),
                 "chunk_index": 0,
                 "sample_rate": 16_000,
                 "channel_count": 1,
@@ -70,6 +74,8 @@ def test_imported_audio_fake_pipeline_produces_valid_timestamped_result(
                 "type": "audio_session_finish",
                 "request_id": str(request_id),
                 "session_id": str(session_id),
+                "session_token": str(start.session_token),
+                "issued_at_unix_ms": int(time.time() * 1_000),
             }
         ),
         owner_id,
@@ -83,6 +89,8 @@ def test_imported_audio_fake_pipeline_produces_valid_timestamped_result(
                 "type": "vishing_analyze",
                 "request_id": str(request_id),
                 "session_id": str(session_id),
+                "session_token": str(transcription.session_token),
+                "issued_at_unix_ms": int(time.time() * 1_000),
                 "segments": [
                     segment.model_dump(mode="json") for segment in transcription.segments
                 ],

@@ -90,12 +90,13 @@
     "audioSessionStart": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "sample_rate", "channel_count", "sample_format", "total_samples", "duration_seconds"],
+      "required": ["schema_version", "type", "request_id", "session_id", "issued_at_unix_ms", "sample_rate", "channel_count", "sample_format", "total_samples", "duration_seconds"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "audio_session_start"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "sample_rate": {"const": 16000},
         "channel_count": {"const": 1},
         "sample_format": {"const": "float32_le"},
@@ -106,12 +107,14 @@
     "audioChunk": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "chunk_index", "sample_rate", "channel_count", "sample_format", "decoded_byte_count", "final_chunk", "payload"],
+      "required": ["schema_version", "type", "request_id", "session_id", "session_token", "issued_at_unix_ms", "chunk_index", "sample_rate", "channel_count", "sample_format", "decoded_byte_count", "final_chunk", "payload"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "audio_chunk"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "session_token": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "chunk_index": {"type": "integer", "minimum": 0},
         "sample_rate": {"const": 16000},
         "channel_count": {"const": 1},
@@ -124,12 +127,14 @@
     "audioSessionTerminalRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id"],
+      "required": ["schema_version", "type", "request_id", "session_id", "session_token", "issued_at_unix_ms"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"enum": ["audio_session_finish", "audio_session_cancel"]},
         "request_id": {"type": "string", "format": "uuid"},
-        "session_id": {"type": "string", "format": "uuid"}
+        "session_id": {"type": "string", "format": "uuid"},
+        "session_token": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0}
       }
     },
     "transcriptSegment": {
@@ -162,12 +167,14 @@
     "audioSessionAck": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "lifecycle_state", "next_chunk_index"],
+      "required": ["schema_version", "type", "request_id", "session_id", "session_token", "issued_at_unix_ms", "lifecycle_state", "next_chunk_index"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "audio_session_ack"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "session_token": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "lifecycle_state": {"const": "transferring"},
         "next_chunk_index": {"type": "integer", "minimum": 0}
       }
@@ -175,12 +182,14 @@
     "transcriptionResult": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "lifecycle_state", "segments", "timestamp_availability", "uncertain", "uncertainty_reasons", "diagnostics"],
+      "required": ["schema_version", "type", "request_id", "session_id", "session_token", "issued_at_unix_ms", "lifecycle_state", "segments", "timestamp_availability", "uncertain", "uncertainty_reasons", "diagnostics"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "transcription_result"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "session_token": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "lifecycle_state": {"const": "completed"},
         "segments": {"type": "array", "items": {"$ref": "#/$defs/transcriptSegment"}},
         "detected_language": {"type": ["string", "null"]},
@@ -193,12 +202,13 @@
     "transcriptionError": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "lifecycle_state", "error_code", "message", "uncertain", "diagnostics"],
+      "required": ["schema_version", "type", "request_id", "session_id", "issued_at_unix_ms", "lifecycle_state", "error_code", "message", "uncertain", "diagnostics"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "transcription_error"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "lifecycle_state": {"enum": ["cancelled", "failed"]},
         "error_code": {"type": "string", "minLength": 1},
         "message": {"type": "string", "minLength": 1},
@@ -237,12 +247,14 @@
     "vishingAnalysisRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "segments", "language", "timestamp_availability", "transcript_complete", "transcript_quality"],
+      "required": ["schema_version", "type", "request_id", "session_id", "session_token", "issued_at_unix_ms", "segments", "language", "timestamp_availability", "transcript_complete", "transcript_quality"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "vishing_analyze"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "session_token": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "segments": {"type": "array", "items": {"$ref": "#/$defs/transcriptSegment"}},
         "language": {"type": "string", "minLength": 1, "maxLength": 32},
         "timestamp_availability": {"type": "boolean"},
@@ -253,12 +265,13 @@
     "vishingAnalysisResponse": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "type", "request_id", "session_id", "gate_result", "analysis_result", "uncertainty_reasons"],
+      "required": ["schema_version", "type", "request_id", "session_id", "issued_at_unix_ms", "gate_result", "analysis_result", "uncertainty_reasons"],
       "properties": {
         "schema_version": {"const": 1},
         "type": {"const": "vishing_analysis_result"},
         "request_id": {"type": "string", "format": "uuid"},
         "session_id": {"type": "string", "format": "uuid"},
+        "issued_at_unix_ms": {"type": "integer", "minimum": 0},
         "gate_result": {"$ref": "#/$defs/vishingGateResult"},
         "analysis_result": {"anyOf": [{"$ref": "#/$defs/scamAnalysisResult"}, {"type": "null"}]},
         "uncertainty_reasons": {"type": "array", "items": {"type": "string"}}

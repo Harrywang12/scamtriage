@@ -13,8 +13,9 @@ echo "==> Python tests"
 (
     cd "$ROOT/inference"
     SCAM_TRIAGE_ASR_BACKEND=fake .venv/bin/pytest -q
-    .venv/bin/ruff check src tests ../scripts/asr_audio.py ../scripts/smoke_asr.py ../scripts/benchmark_asr.py
+    .venv/bin/ruff check src tests ../scripts/asr_audio.py ../scripts/smoke_asr.py ../scripts/benchmark_asr.py ../scripts/audit_audio_privacy.py
     .venv/bin/mypy src
+    .venv/bin/python ../scripts/audit_audio_privacy.py
 )
 
 echo "==> Shared browser extension tests"

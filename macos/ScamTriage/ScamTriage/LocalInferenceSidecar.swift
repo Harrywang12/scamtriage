@@ -34,8 +34,10 @@ final class LocalInferenceSidecar {
     private let asrModelURL: URL
     private let startupTimeoutSeconds: Double
     private var process: Process?
+    private var stoppingIntentionally = false
     private var terminationObserver: NSObjectProtocol?
     var modelLoadingHandler: ((Bool) -> Void)?
+    var audioInterruptionHandler: (() -> Void)?
 
     var diagnosticsBackend: InferenceBackendKind {
         switch backend {
@@ -149,6 +151,12 @@ final class LocalInferenceSidecar {
         process.environment = environment
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.stoppingIntentionally else { return }
+                self.audioInterruptionHandler?()
+            }
+        }
 
         let reportsModelLoading = backend == .openvino
         if reportsModelLoading {
@@ -172,11 +180,14 @@ final class LocalInferenceSidecar {
 
     func stop() {
         guard let process else { return }
+        stoppingIntentionally = true
+        process.terminationHandler = nil
         if process.isRunning {
             process.terminate()
             process.waitUntilExit()
         }
         self.process = nil
+        stoppingIntentionally = false
     }
 
     private func waitUntilReady(_ process: Process) async throws {

@@ -10,6 +10,22 @@ struct MenuBarView: View {
             Label(model.status.title, systemImage: model.isWatchingActive ? "eye.fill" : "eye.slash")
                 .font(.headline)
 
+            if model.isAudioSessionActive {
+                Label(
+                    audioSourceStatus,
+                    systemImage: model.audioSourceType == .microphone ? "mic.fill" : "waveform"
+                )
+                Label(model.isLocalASRActive ? "Local ASR active" : "Local ASR idle", systemImage: "text.bubble")
+                Label(
+                    model.isLocalVishingAnalysisActive ? "Local vishing analysis active" : "Local vishing analysis idle",
+                    systemImage: "lock.shield"
+                )
+                Button("Stop Audio Analysis", role: .destructive) {
+                    model.stopAudioAnalysis()
+                }
+                .accessibilityIdentifier("menuStopAudioAnalysisButton")
+            }
+
             Divider()
 
             Button {
@@ -73,6 +89,15 @@ struct MenuBarView: View {
             }
         }
         .padding(4)
+    }
+
+    private var audioSourceStatus: String {
+        if model.audioSourceType == .microphone {
+            return model.audioPrivacyDiagnostics.microphoneActive
+                ? "Microphone active" : "Microphone inactive"
+        }
+        return model.isAudioBusy || model.isAnalyzingTranscript
+            ? "Imported audio processing" : "Imported audio session active"
     }
 
     private func pasteText() {

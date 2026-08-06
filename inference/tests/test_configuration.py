@@ -48,6 +48,10 @@ def test_configuration_reads_real_backend_and_model_path(
     monkeypatch.setenv("SCAM_TRIAGE_MAX_OUTPUT_TOKENS", "256")
     monkeypatch.setenv("SCAM_TRIAGE_ASR_BACKEND", "openvino")
     monkeypatch.setenv("SCAM_TRIAGE_ASR_MODEL_PATH", "/tmp/local-whisper-model")
+    monkeypatch.setenv("SCAM_TRIAGE_AUDIO_MAX_PENDING_ASR", "3")
+    monkeypatch.setenv("SCAM_TRIAGE_AUDIO_PCM_CHUNK_BYTES", "4096")
+    monkeypatch.setenv("SCAM_TRIAGE_AUDIO_PROTOCOL_TTL_SECONDS", "12")
+    monkeypatch.setenv("SCAM_TRIAGE_AUDIO_TRANSCRIPT_WINDOW_SECONDS", "20")
 
     configuration = InferenceConfiguration.from_environment()
 
@@ -57,3 +61,7 @@ def test_configuration_reads_real_backend_and_model_path(
     assert configuration.max_output_tokens == 256
     assert configuration.asr_backend is ASRBackendKind.OPENVINO
     assert configuration.asr_model_path == Path("/tmp/local-whisper-model")
+    assert configuration.asr_max_pending_requests == 3
+    assert configuration.audio_pcm_chunk_bytes == 4096
+    assert configuration.audio_protocol_ttl_seconds == 12
+    assert configuration.audio_transcript_window_seconds == 20

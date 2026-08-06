@@ -61,7 +61,7 @@ struct ImportedAudioView: View {
                 .font(.title2)
             Text("Drop a WAV, M4A, or MP3 file here")
                 .font(.callout.weight(.medium))
-            Text("Maximum 100 MB and 30 minutes")
+            Text(importLimitsDescription)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -242,6 +242,12 @@ struct ImportedAudioView: View {
     private func formatTime(_ seconds: Double) -> String {
         let totalSeconds = max(0, Int(seconds.rounded(.down)))
         return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+
+    private var importLimitsDescription: String {
+        let megabytes = Double(model.audioPrivacyLimits.maximumImportedFileBytes) / 1_048_576
+        let minutes = model.audioPrivacyLimits.maximumImportedDurationSeconds / 60
+        return "Maximum \(megabytes.formatted()) MB and \(minutes.formatted()) minutes"
     }
 
     private func isSuspiciousSegment(_ index: Int, in session: ImportedAudioSession) -> Bool {

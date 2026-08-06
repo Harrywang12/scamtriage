@@ -2,6 +2,14 @@ import Darwin
 import Foundation
 
 extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClient, AudioVishingClient {
+    var isBackendReachable: Bool {
+        Self.isServerReachable(at: socketURL)
+    }
+
+    func clearSessionCredentials() {
+        audioCredentialStore.removeAll()
+    }
+
     func transcribeLiveWindow(
         _ samples: [Float],
         requestID: UUID,
@@ -33,8 +41,13 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
     func analyzeTranscript(_ request: VishingAnalysisRequest) async throws
         -> VishingAnalysisResponse {
         let socketURL = socketURL
+        let credentialStore = audioCredentialStore
         return try await Task.detached(priority: .userInitiated) {
-            try Self.analyzeTranscriptSynchronously(request, socketURL: socketURL)
+            try Self.analyzeTranscriptSynchronously(
+                request,
+                socketURL: socketURL,
+                credentialStore: credentialStore
+            )
         }.value
     }
 
@@ -44,12 +57,16 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
         sessionID: UUID,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> TranscriptionResult {
+        let limits = audioLimits
+        let credentialStore = audioCredentialStore
         let operation = Task.detached(priority: .userInitiated) {
             try Self.transcribeSynchronously(
                 audio,
                 requestID: requestID,
                 sessionID: sessionID,
                 socketURL: socketURL,
+                limits: limits,
+                credentialStore: credentialStore,
                 progress: progress
             )
         }
@@ -61,7 +78,8 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
                 try? Self.cancelSynchronously(
                     requestID: requestID,
                     sessionID: sessionID,
-                    socketURL: socketURL
+                    socketURL: socketURL,
+                    credentialStore: credentialStore
                 )
             }
         }
@@ -69,11 +87,13 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
 
     func cancel(requestID: UUID, sessionID: UUID) async {
         let socketURL = socketURL
+        let credentialStore = audioCredentialStore
         await Task.detached {
             try? Self.cancelSynchronously(
                 requestID: requestID,
                 sessionID: sessionID,
-                socketURL: socketURL
+                socketURL: socketURL,
+                credentialStore: credentialStore
             )
         }.value
     }
@@ -83,12 +103,22 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
         requestID: UUID,
         sessionID: UUID,
         socketURL: URL,
+        limits: AudioPrivacyLimits,
+        credentialStore: AudioSessionCredentialStore,
         progress: @escaping @Sendable (Double) -> Void
     ) throws -> TranscriptionResult {
+        var audio = audio
+        defer { audio.clear() }
+        var completed = false
+        defer {
+            if !completed {
+                credentialStore.remove(requestID: requestID, sessionID: sessionID)
+            }
+        }
         guard audio.sampleRate == AudioImportLimits.sampleRate,
               audio.channelCount == AudioImportLimits.channelCount,
               !audio.samples.isEmpty,
-              audio.samples.count <= AudioImportLimits.maximumSamples else {
+              audio.samples.count <= limits.maximumImportedSamples else {
             throw AudioImportError.invalidConvertedAudio
         }
 
@@ -106,6 +136,7 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
         let start = AudioSessionStartMessage(
             requestID: requestID,
             sessionID: sessionID,
+            issuedAtUnixMilliseconds: nowUnixMilliseconds(),
             sampleRate: audio.sampleRate,
             channelCount: audio.channelCount,
             sampleFormat: AudioImportLimits.sampleFormat,
@@ -113,27 +144,29 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
             durationSeconds: audio.durationSeconds
         )
         try sendMessage(start, descriptor: descriptor)
-        try requireAck(
+        let startAck = try requireAck(
             try readMessage(descriptor: descriptor),
             requestID: requestID,
             sessionID: sessionID,
             nextChunkIndex: 0
         )
+        credentialStore.set(startAck.sessionToken, requestID: requestID, sessionID: sessionID)
 
-        let samplesPerChunk = AudioImportLimits.maximumDecodedChunkBytes
-            / MemoryLayout<Float>.size
+        let samplesPerChunk = limits.pcmChunkSamples
         let totalChunks = Int(ceil(Double(audio.samples.count) / Double(samplesPerChunk)))
         for index in 0..<totalChunks {
             try Task.checkCancellation()
             let lowerBound = index * samplesPerChunk
             let upperBound = min(audio.samples.count, lowerBound + samplesPerChunk)
-            let payloadData = audio.samples.withUnsafeBytes { bytes in
+            var payloadData = audio.samples.withUnsafeBytes { bytes in
                 Data(bytes: bytes.baseAddress!.advanced(by: lowerBound * MemoryLayout<Float>.size),
                      count: (upperBound - lowerBound) * MemoryLayout<Float>.size)
             }
             let message = AudioChunkMessage(
                 requestID: requestID,
                 sessionID: sessionID,
+                sessionToken: startAck.sessionToken,
+                issuedAtUnixMilliseconds: nowUnixMilliseconds(),
                 chunkIndex: index,
                 sampleRate: audio.sampleRate,
                 channelCount: audio.channelCount,
@@ -143,33 +176,52 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
                 payload: payloadData.base64EncodedString()
             )
             try sendMessage(message, descriptor: descriptor)
-            try requireAck(
+            _ = try requireAck(
                 try readMessage(descriptor: descriptor),
                 requestID: requestID,
                 sessionID: sessionID,
                 nextChunkIndex: index + 1
             )
             progress(Double(index + 1) / Double(totalChunks))
+            payloadData.resetBytes(in: payloadData.startIndex..<payloadData.endIndex)
         }
 
         try Task.checkCancellation()
         try sendMessage(
-            AudioSessionFinishMessage(requestID: requestID, sessionID: sessionID),
+            AudioSessionFinishMessage(
+                requestID: requestID,
+                sessionID: sessionID,
+                sessionToken: startAck.sessionToken,
+                issuedAtUnixMilliseconds: nowUnixMilliseconds()
+            ),
             descriptor: descriptor
         )
         let response = try readMessage(descriptor: descriptor)
-        return try decodeResult(
+        let result = try decodeResult(
             response,
             requestID: requestID,
             sessionID: sessionID
         )
+        credentialStore.set(result.sessionToken, requestID: requestID, sessionID: sessionID)
+        completed = true
+        return result
     }
 
     nonisolated private static func analyzeTranscriptSynchronously(
         _ request: VishingAnalysisRequest,
-        socketURL: URL
+        socketURL: URL,
+        credentialStore: AudioSessionCredentialStore
     ) throws -> VishingAnalysisResponse {
         guard !request.segments.isEmpty else { throw AudioImportError.invalidServerResponse }
+        var securedRequest = request
+        securedRequest.sessionToken = request.sessionToken
+            ?? credentialStore.credential(
+                requestID: request.requestID,
+                sessionID: request.sessionID
+            )?.token
+        guard securedRequest.sessionToken != nil else {
+            throw AudioImportError.invalidServerResponse
+        }
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else {
             throw IPCError.connectionFailed(currentError())
@@ -180,7 +232,7 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
             seconds: AudioImportLimits.socketTimeoutSeconds
         )
         try connect(descriptor: descriptor, path: socketURL.path)
-        try sendMessage(request, descriptor: descriptor)
+        try sendMessage(securedRequest, descriptor: descriptor)
         let data = try readMessage(descriptor: descriptor)
         guard let response = try? JSONDecoder().decode(VishingAnalysisResponse.self, from: data),
               response.schemaVersion == AudioImportLimits.schemaVersion,
@@ -240,15 +292,30 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
     nonisolated private static func cancelSynchronously(
         requestID: UUID,
         sessionID: UUID,
-        socketURL: URL
+        socketURL: URL,
+        credentialStore: AudioSessionCredentialStore
     ) throws {
+        guard let credential = credentialStore.credential(
+            requestID: requestID,
+            sessionID: sessionID
+        ) else {
+            return
+        }
+        defer {
+            credentialStore.remove(requestID: credential.requestID, sessionID: sessionID)
+        }
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { return }
         defer { Darwin.close(descriptor) }
         try configureTimeouts(descriptor: descriptor)
         try connect(descriptor: descriptor, path: socketURL.path)
         try sendMessage(
-            AudioSessionCancelMessage(requestID: requestID, sessionID: sessionID),
+            AudioSessionCancelMessage(
+                requestID: credential.requestID,
+                sessionID: sessionID,
+                sessionToken: credential.token,
+                issuedAtUnixMilliseconds: nowUnixMilliseconds()
+            ),
             descriptor: descriptor
         )
         _ = try? readMessage(descriptor: descriptor)
@@ -292,7 +359,7 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
         requestID: UUID,
         sessionID: UUID,
         nextChunkIndex: Int
-    ) throws {
+    ) throws -> AudioSessionAck {
         if let error = try? JSONDecoder().decode(TranscriptionErrorResponse.self, from: data) {
             throw AudioImportError.server(
                 code: error.errorCode,
@@ -308,6 +375,7 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
               ack.nextChunkIndex == nextChunkIndex else {
             throw AudioImportError.invalidServerResponse
         }
+        return ack
     }
 
     nonisolated private static func decodeResult(
@@ -337,5 +405,9 @@ extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClie
             throw AudioImportError.invalidServerResponse
         }
         return result
+    }
+
+    nonisolated private static func nowUnixMilliseconds() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1_000)
     }
 }
