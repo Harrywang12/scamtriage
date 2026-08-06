@@ -22,6 +22,8 @@ struct ContentView: View {
 
                     pasteSection
 
+                    callAnalysisSection
+
                     ImportedAudioView(model: model)
 
                     if let result = model.result {
@@ -55,6 +57,9 @@ struct ContentView: View {
         .frame(minWidth: 680, minHeight: 560)
         .sheet(isPresented: $model.showsCaptureSelection) {
             CaptureSelectionView(model: model)
+        }
+        .sheet(isPresented: $model.showsCallConfirmation) {
+            callConfirmation
         }
     }
 
@@ -145,6 +150,14 @@ struct ContentView: View {
             }
             .disabled(!model.canStop)
 
+            Button {
+                model.showAnalyzeCallConfirmation()
+            } label: {
+                Label("Analyze a Call", systemImage: "mic.fill")
+            }
+            .disabled(!model.canStartMicrophoneAnalysis || model.isAudioBusy)
+            .accessibilityIdentifier("analyzeCallButton")
+
             Spacer()
 
             SettingsLink {
@@ -230,6 +243,84 @@ struct ContentView: View {
                 .accessibilityIdentifier("analyzePasteButton")
             }
         }
+    }
+
+    private var callAnalysisSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Speakerphone call analysis", systemImage: "mic.fill")
+                    .font(.title3.weight(.semibold))
+                Spacer()
+                if model.isMicrophoneActive {
+                    Text("MICROPHONE ACTIVE")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(.red, in: Capsule())
+                        .accessibilityIdentifier("microphoneActiveIndicator")
+                }
+            }
+            Text("Place the phone on speaker near this Mac. Scam Triage does not access telephone-call audio directly.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            if model.isMicrophoneActive || model.microphoneState == .failed {
+                HStack {
+                    Label("Processing locally", systemImage: "lock.shield.fill")
+                    Spacer()
+                    Text(formatTime(model.microphoneElapsedSeconds))
+                        .monospacedDigit()
+                    Button("Stop", role: .destructive) { model.stopMicrophoneAnalysis() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("stopCallAnalysisButton")
+                }
+                Text("Transcription: \(model.microphoneTranscriptionState)")
+                    .font(.callout)
+                Text("Risk: \(model.microphoneRiskState)")
+                    .font(.callout.weight(.medium))
+                if !model.microphoneTranscript.isEmpty {
+                    Text(model.microphoneTranscript.map(\.text).joined(separator: " "))
+                        .textSelection(.enabled)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        .accessibilityIdentifier("partialMicrophoneTranscript")
+                }
+                if let result = model.microphoneAnalysisResult {
+                    ResultCardView(result: result) { model.stopMicrophoneAnalysis() }
+                }
+            }
+        }
+        .padding(14)
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var callConfirmation: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Analyze a Call", systemImage: "mic.fill")
+                .font(.title2.weight(.semibold))
+            Text("This captures nearby speakerphone audio through your Mac microphone. It does not access telephone-call audio directly.")
+            Text("Processing remains local on this Mac. Audio is not saved by default.")
+            Text("Recording and consent expectations may apply. Make sure you have the right to capture this conversation.")
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel") { model.cancelMicrophoneConfirmation() }
+                Button("Start Analysis") {
+                    Task { await model.startMicrophoneAnalysis() }
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("startCallAnalysisButton")
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+
+    private func formatTime(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
     private func errorView(_ message: String) -> some View {

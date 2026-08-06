@@ -1,7 +1,35 @@
 import Darwin
 import Foundation
 
-extension UnixSocketClient: AudioTranscriptionClient, AudioVishingClient {
+extension UnixSocketClient: AudioTranscriptionClient, LiveAudioTranscriptionClient, AudioVishingClient {
+    func transcribeLiveWindow(
+        _ samples: [Float],
+        requestID: UUID,
+        sessionID: UUID,
+        startSeconds: Double
+    ) async throws -> [ASRTranscriptSegment] {
+        let result = try await transcribe(
+            DecodedAudio(
+                samples: samples,
+                durationSeconds: Double(samples.count) / Double(AudioImportLimits.sampleRate),
+                sampleRate: AudioImportLimits.sampleRate,
+                channelCount: AudioImportLimits.channelCount
+            ),
+            requestID: requestID,
+            sessionID: sessionID,
+            progress: { _ in }
+        )
+        return result.segments.map {
+            ASRTranscriptSegment(
+                text: $0.text,
+                startSeconds: $0.startSeconds + startSeconds,
+                endSeconds: $0.endSeconds + startSeconds,
+                confidence: $0.confidence,
+                detectedLanguage: $0.detectedLanguage
+            )
+        }
+    }
+
     func analyzeTranscript(_ request: VishingAnalysisRequest) async throws
         -> VishingAnalysisResponse {
         let socketURL = socketURL

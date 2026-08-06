@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Combine
 import CoreGraphics
 import Foundation
@@ -30,6 +31,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var audioErrorMessage: String?
     @Published private(set) var latestASRDiagnostics: ASRDiagnostics?
     @Published private(set) var isAnalyzingTranscript = false
+    @Published private(set) var microphoneState: MicrophoneSessionState = .idle
+    @Published private(set) var microphoneElapsedSeconds = 0.0
+    @Published private(set) var microphoneTranscript: [EditableTranscriptSegment] = []
+    @Published private(set) var microphoneTranscriptionState = "Waiting for speech"
+    @Published private(set) var microphoneRiskState = "No risk signals yet"
+    @Published private(set) var microphoneAnalysisResult: ScamAnalysisResult?
+    @Published var showsCallConfirmation = false
     @Published private(set) var applicationAllowlist: Set<String>
     @Published private(set) var applicationDenylist: Set<String>
     @Published var pasteText = ""
@@ -53,7 +61,10 @@ final class AppModel: ObservableObject {
     private let browserConnectionLifetime: TimeInterval
     private let audioDecoder: any AudioFileDecoding
     private let audioClient: (any AudioTranscriptionClient)?
+    private let liveAudioClient: (any LiveAudioTranscriptionClient)?
     private let vishingClient: (any AudioVishingClient)?
+    private let microphonePermission: any MicrophonePermissionProviding
+    private let microphoneCapture: any MicrophoneCapturing
     private let prepareLocalInference: () async throws -> Void
     private(set) var inferenceBackend: InferenceBackendKind
     private var browserBridgeServices: [SafariAppBridgeService] = []
@@ -65,6 +76,12 @@ final class AppModel: ObservableObject {
     private var terminationObserver: NSObjectProtocol?
     private var audioTask: Task<Void, Never>?
     private var vishingTask: Task<Void, Never>?
+    private var microphoneTask: Task<Void, Never>?
+    private var microphoneTimerTask: Task<Void, Never>?
+    private var microphoneRingBuffer = PCM16KRingBuffer()
+    private var microphoneDeduplicator = TranscriptOverlapDeduplicator()
+    private var microphoneSessionID: UUID?
+    private var microphonePendingRequestID: UUID?
 
     convenience init() {
 #if DEBUG
@@ -80,7 +97,9 @@ final class AppModel: ObservableObject {
             captureCoordinator: ScreenCaptureCoordinator(),
             ocrService: VisionOCRService(),
             inferenceSidecar: inferenceSidecar,
-            enableSafariBridge: true
+            enableSafariBridge: true,
+            microphonePermission: SystemMicrophonePermission(),
+            microphoneCapture: AVAudioEngineMicrophoneCapture()
         )
     }
 
@@ -101,6 +120,7 @@ final class AppModel: ObservableObject {
     init(
         client: any AnalysisClient,
         audioClient: (any AudioTranscriptionClient)? = nil,
+        liveAudioClient: (any LiveAudioTranscriptionClient)? = nil,
         vishingClient: (any AudioVishingClient)? = nil,
         audioDecoder: any AudioFileDecoding = AVAudioFileDecoder(),
         permission: any ScreenRecordingPermissionProviding,
@@ -109,6 +129,9 @@ final class AppModel: ObservableObject {
         inferenceSidecar: LocalInferenceSidecar? = nil,
         inputBroker: (any InputBrokering)? = nil,
         enableSafariBridge: Bool = false,
+        microphonePermission: (any MicrophonePermissionProviding)? = nil,
+        microphoneCapture: (any MicrophoneCapturing)? = nil,
+        localInferencePreparer: (() async throws -> Void)? = nil,
         languageDefaults: UserDefaults = .standard,
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
         browserConnectionLifetime: TimeInterval = 60
@@ -123,9 +146,12 @@ final class AppModel: ObservableObject {
         applicationDenylist = policy.denylist
         self.browserConnectionLifetime = browserConnectionLifetime
         self.audioClient = audioClient
+        self.liveAudioClient = liveAudioClient ?? (audioClient as? any LiveAudioTranscriptionClient)
         self.vishingClient = vishingClient
         self.audioDecoder = audioDecoder
-        self.prepareLocalInference = {
+        self.microphonePermission = microphonePermission ?? SystemMicrophonePermission()
+        self.microphoneCapture = microphoneCapture ?? AVAudioEngineMicrophoneCapture()
+        self.prepareLocalInference = localInferencePreparer ?? {
             if let inferenceSidecar {
                 try await inferenceSidecar.start()
             }
@@ -173,6 +199,7 @@ final class AppModel: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.stopMicrophoneAnalysis()
                 self?.closeAudioSession()
             }
         }
@@ -197,6 +224,9 @@ final class AppModel: ObservableObject {
     deinit {
         audioTask?.cancel()
         vishingTask?.cancel()
+        microphoneTask?.cancel()
+        microphoneTimerTask?.cancel()
+        microphoneCapture.stop()
         timedPauseTask?.cancel()
         browserConnectionExpiryTasks.values.forEach { $0.cancel() }
         if let activationObserver {
@@ -243,6 +273,243 @@ final class AppModel: ObservableObject {
         [.decoding, .loading, .transferring, .transcribing].contains(audioLifecycleState)
     }
 
+    var isMicrophoneActive: Bool { microphoneState == .active || microphoneState == .starting }
+
+    var canStartMicrophoneAnalysis: Bool {
+        (microphoneState == .idle || microphoneState == .stopped || microphoneState == .failed)
+            && importedAudioSession == nil
+    }
+
+    func showAnalyzeCallConfirmation() {
+        guard canStartMicrophoneAnalysis, !isAudioBusy else {
+            audioErrorMessage = MicrophoneCaptureError.importedAudioActive.localizedDescription
+            return
+        }
+        microphoneState = .awaitingConfirmation
+        showsCallConfirmation = true
+    }
+
+    func cancelMicrophoneConfirmation() {
+        showsCallConfirmation = false
+        if microphoneState == .awaitingConfirmation { microphoneState = .idle }
+    }
+
+    func startMicrophoneAnalysis() async {
+        guard microphoneState == .awaitingConfirmation else { return }
+        guard !isAudioBusy, importedAudioSession == nil else {
+            cancelMicrophoneConfirmation()
+            audioErrorMessage = MicrophoneCaptureError.importedAudioActive.localizedDescription
+            return
+        }
+        showsCallConfirmation = false
+        microphoneState = .requestingPermission
+        let permissionGranted: Bool
+        switch microphonePermission.authorizationStatus() {
+        case .authorized:
+            permissionGranted = true
+        case .notDetermined:
+            // This is the only point where macOS may display its microphone prompt:
+            // after the user deliberately selected Start Analysis.
+            permissionGranted = await microphonePermission.requestAccess()
+        case .denied:
+            // macOS will not present its permission prompt again after a denial.
+            // Take the user to the exact pane where access can be restored.
+            microphonePermission.openSystemSettings()
+            permissionGranted = false
+        case .restricted:
+            permissionGranted = false
+        @unknown default:
+            permissionGranted = false
+        }
+        guard permissionGranted else {
+            microphoneState = .failed
+            audioErrorMessage = MicrophoneCaptureError.permissionDenied.localizedDescription
+            return
+        }
+        guard microphonePermission.authorizationStatus() == .authorized else {
+            microphoneState = .failed
+            audioErrorMessage = MicrophoneCaptureError.permissionDenied.localizedDescription
+            return
+        }
+        let description = microphoneCapture.inputDescription
+        guard description.hasInputDevice else { return failMicrophone(.noInputDevice) }
+        guard description.sampleRate > 0 else { return failMicrophone(.invalidSampleRate) }
+        guard description.channelCount > 0 else { return failMicrophone(.invalidChannelCount) }
+
+        microphoneState = .starting
+        microphoneElapsedSeconds = 0
+        microphoneTranscript = []
+        microphoneTranscriptionState = "Starting local transcription"
+        microphoneRiskState = "No risk signals yet"
+        microphoneAnalysisResult = nil
+        microphoneRingBuffer.clear()
+        microphoneDeduplicator.clear()
+        microphoneSessionID = UUID()
+        let ringBuffer = microphoneRingBuffer
+        microphoneCapture.onPCMBuffer = { samples in
+            ringBuffer.append(samples)
+        }
+        microphoneCapture.onFailure = { [weak self] error in
+            Task { @MainActor [weak self] in self?.stopMicrophoneAnalysis(error: error) }
+        }
+        let sessionID = microphoneSessionID
+        do {
+            try await prepareLocalInference()
+        } catch {
+            guard microphoneState == .starting, microphoneSessionID == sessionID else { return }
+            failMicrophone(.sidecarDisconnected)
+            return
+        }
+        // Stop may be selected while the local sidecar is loading. Do not start
+        // capture after that session has already been cleared.
+        guard microphoneState == .starting, microphoneSessionID == sessionID else { return }
+        do {
+            try microphoneCapture.start()
+        } catch let error as MicrophoneCaptureError {
+            failMicrophone(error)
+            return
+        } catch {
+            failMicrophone(.engineFailure)
+            return
+        }
+        microphoneState = .active
+        microphoneTask = Task { [weak self] in await self?.processMicrophoneWindows() }
+        microphoneTimerTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    guard let self, self.isMicrophoneActive else { return }
+                    self.microphoneElapsedSeconds += 0.25
+                    if self.microphoneElapsedSeconds >= AudioImportLimits.microphoneMaximumDurationSeconds {
+                        self.stopMicrophoneAnalysis(error: .durationLimitReached)
+                    } else if self.microphonePermission.authorizationStatus() != .authorized {
+                        self.stopMicrophoneAnalysis(error: .permissionDenied)
+                    }
+                }
+            }
+        }
+    }
+
+    func stopMicrophoneAnalysis(error: MicrophoneCaptureError? = nil) {
+        guard microphoneState != .idle || microphoneSessionID != nil else { return }
+        microphoneState = .stopping
+        microphoneCapture.stop()
+        microphoneTask?.cancel()
+        microphoneTimerTask?.cancel()
+        microphoneTask = nil
+        microphoneTimerTask = nil
+        if let sessionID = microphoneSessionID, let audioClient {
+            let requestID = microphonePendingRequestID ?? sessionID
+            Task { await audioClient.cancel(requestID: requestID, sessionID: sessionID) }
+        }
+        vishingTask?.cancel()
+        vishingTask = nil
+        microphoneCapture.onPCMBuffer = nil
+        microphoneCapture.onFailure = nil
+        microphoneRingBuffer.clear()
+        microphoneDeduplicator.clear()
+        microphoneTranscript = []
+        microphoneAnalysisResult = nil
+        microphoneSessionID = nil
+        microphonePendingRequestID = nil
+        microphoneElapsedSeconds = 0
+        microphoneTranscriptionState = "Stopped; temporary microphone data cleared"
+        microphoneRiskState = "No risk signals yet"
+        microphoneState = error == nil ? .stopped : .failed
+        if let error { audioErrorMessage = error.localizedDescription }
+    }
+
+    private func failMicrophone(_ error: MicrophoneCaptureError) {
+        microphoneCapture.stop()
+        microphoneCapture.onPCMBuffer = nil
+        microphoneCapture.onFailure = nil
+        microphoneRingBuffer.clear()
+        microphoneDeduplicator.clear()
+        microphoneTranscript = []
+        microphoneAnalysisResult = nil
+        microphoneSessionID = nil
+        microphonePendingRequestID = nil
+        microphoneState = .failed
+        audioErrorMessage = error.localizedDescription
+    }
+
+    private func processMicrophoneWindows() async {
+        guard let sessionID = microphoneSessionID, let asr = liveAudioClient else {
+            await MainActor.run { self.stopMicrophoneAnalysis(error: .sidecarDisconnected) }
+            return
+        }
+        var window: [Float] = []
+        var nextStart = 0.0
+        let newSamples = AudioImportLimits.microphoneWindowSamples
+            - Int(AudioImportLimits.microphoneWindowOverlapSeconds * Double(AudioImportLimits.sampleRate))
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            let drained = microphoneRingBuffer.drain(maxSamples: newSamples)
+            if !drained.isEmpty { window.append(contentsOf: drained) }
+            let required = window.isEmpty
+                ? AudioImportLimits.microphoneWindowSamples
+                : AudioImportLimits.microphoneWindowSamples
+            guard window.count >= required else { continue }
+            let currentWindow = Array(window.prefix(required))
+            let requestID = UUID()
+            await MainActor.run { self.microphonePendingRequestID = requestID }
+            do {
+                await MainActor.run { self.microphoneTranscriptionState = "Transcribing locally" }
+                let segments = try await asr.transcribeLiveWindow(
+                    currentWindow,
+                    requestID: requestID,
+                    sessionID: sessionID,
+                    startSeconds: nextStart
+                )
+                try Task.checkCancellation()
+                await MainActor.run { [weak self] in
+                    guard let self, self.microphoneSessionID == sessionID else { return }
+                    let additions = self.microphoneDeduplicator.append(segments)
+                    self.microphoneTranscript.append(contentsOf: additions.map(EditableTranscriptSegment.init))
+                    self.microphoneTranscriptionState = additions.isEmpty ? "Listening locally" : "Partial transcript updated"
+                    if !additions.isEmpty { self.analyzeLiveVishing(sessionID: sessionID) }
+                    self.microphonePendingRequestID = nil
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                await MainActor.run { [weak self] in self?.stopMicrophoneAnalysis(error: .sidecarDisconnected) }
+                return
+            }
+            nextStart += AudioImportLimits.microphoneWindowSeconds
+                - AudioImportLimits.microphoneWindowOverlapSeconds
+            window = Array(window.suffix(Int(AudioImportLimits.microphoneWindowOverlapSeconds * Double(AudioImportLimits.sampleRate))))
+        }
+    }
+
+    private func analyzeLiveVishing(sessionID: UUID) {
+        guard let client = vishingClient, !microphoneTranscript.isEmpty else { return }
+        vishingTask?.cancel()
+        let segments = microphoneTranscript.map { segment in
+            ASRTranscriptSegment(text: segment.text, startSeconds: segment.startSeconds, endSeconds: segment.endSeconds, confidence: segment.confidence, detectedLanguage: segment.detectedLanguage)
+        }
+        let request = VishingAnalysisRequest(requestID: UUID(), sessionID: sessionID, segments: segments, language: outputLanguage.rawValue, timestampAvailability: true, transcriptComplete: false, transcriptQuality: nil)
+        let vishingClient = client
+        vishingTask = Task<Void, Never> { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let response = try await vishingClient.analyzeTranscript(request)
+                try Task.checkCancellation()
+                guard self.microphoneSessionID == sessionID else { return }
+                self.microphoneRiskState = response.gateResult.firedCategories.isEmpty
+                    ? "No risk signals yet"
+                    : response.gateResult.firedCategories.map(\.rawValue).joined(separator: ", ")
+                self.microphoneAnalysisResult = response.analysisResult
+            } catch is CancellationError {
+            } catch {
+                // The UI reports the state, never private transcript or PCM details.
+                self.microphoneRiskState = "Local analysis unavailable"
+            }
+        }
+    }
+
     var canAnalyzeTranscript: Bool {
         audioLifecycleState == .completed
             && importedAudioSession?.segments.contains {
@@ -256,6 +523,10 @@ final class AppModel: ObservableObject {
     }
 
     func importAudio(from url: URL) {
+        guard !isMicrophoneActive, microphoneState != .awaitingConfirmation else {
+            audioErrorMessage = MicrophoneCaptureError.importedAudioActive.localizedDescription
+            return
+        }
         closeAudioSession()
         let requestID = UUID()
         let sessionID = UUID()
@@ -631,6 +902,7 @@ final class AppModel: ObservableObject {
     }
 
     func stop() async {
+        stopMicrophoneAnalysis()
         timedPauseTask?.cancel()
         timedPauseTask = nil
         cancelOCR()

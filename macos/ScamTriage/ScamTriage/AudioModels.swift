@@ -38,6 +38,12 @@ nonisolated enum AudioImportLimits {
     static let maximumMessageBytes = 131_072
     static let socketTimeoutSeconds = 1_800
     static let supportedExtensions: Set<String> = ["wav", "m4a", "mp3"]
+    static let microphoneRingBufferSeconds = 12
+    static let microphoneRingBufferSamples = sampleRate * microphoneRingBufferSeconds
+    static let microphoneWindowSeconds: Double = 4
+    static let microphoneWindowSamples = sampleRate * Int(microphoneWindowSeconds)
+    static let microphoneWindowOverlapSeconds: Double = 1
+    static let microphoneMaximumDurationSeconds: Double = 1_800
 }
 
 nonisolated struct DecodedAudio: Sendable {
@@ -253,6 +259,69 @@ nonisolated protocol AudioTranscriptionClient: Sendable {
     ) async throws -> TranscriptionResult
 
     func cancel(requestID: UUID, sessionID: UUID) async
+}
+
+nonisolated protocol LiveAudioTranscriptionClient: Sendable {
+    func transcribeLiveWindow(
+        _ samples: [Float],
+        requestID: UUID,
+        sessionID: UUID,
+        startSeconds: Double
+    ) async throws -> [ASRTranscriptSegment]
+
+    func cancel(requestID: UUID, sessionID: UUID) async
+}
+
+nonisolated struct TranscriptOverlapDeduplicator: Sendable {
+    private(set) var segments: [ASRTranscriptSegment] = []
+
+    mutating func append(_ incoming: [ASRTranscriptSegment]) -> [ASRTranscriptSegment] {
+        var additions: [ASRTranscriptSegment] = []
+        for segment in incoming {
+            let text = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let normalized = Self.words(text)
+            if segments.contains(where: {
+                abs($0.startSeconds - segment.startSeconds) < 0.15
+                    && Self.words($0.text) == normalized
+            }) { continue }
+            var candidate = segment
+            if let previous = segments.last {
+                let overlap = Self.longestSuffixPrefixOverlap(
+                    Self.words(previous.text), normalized
+                )
+                if overlap > 0 {
+                    let remaining = normalized.dropFirst(overlap).joined(separator: " ")
+                    guard !remaining.isEmpty else { continue }
+                    candidate = ASRTranscriptSegment(
+                        text: remaining,
+                        startSeconds: max(previous.endSeconds, segment.startSeconds),
+                        endSeconds: segment.endSeconds,
+                        confidence: segment.confidence,
+                        detectedLanguage: segment.detectedLanguage
+                    )
+                }
+            }
+            segments.append(candidate)
+            additions.append(candidate)
+        }
+        return additions
+    }
+
+    mutating func clear() { segments.removeAll(keepingCapacity: false) }
+
+    private static func words(_ text: String) -> [String] {
+        text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    }
+
+    private static func longestSuffixPrefixOverlap(_ left: [String], _ right: [String]) -> Int {
+        guard !left.isEmpty, !right.isEmpty else { return 0 }
+        for size in stride(from: min(left.count, right.count), through: 1, by: -1)
+            where left.suffix(size).map({ $0.lowercased() }) == right.prefix(size).map({ $0.lowercased() }) {
+            return size
+        }
+        return 0
+    }
 }
 
 nonisolated protocol AudioVishingClient: Sendable {
