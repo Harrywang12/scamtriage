@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import statistics
 import time
 from datetime import UTC, datetime
@@ -60,6 +61,9 @@ def benchmark_event() -> InputEvent:
 
 def main() -> None:
     args = parse_args()
+    # Without a handler the backend's "OpenVINO model loaded device=..." INFO
+    # line is dropped, so a run leaves no logged record of the device it used.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     load_started = time.perf_counter()
     backend = OpenVINOModelBackend(
         args.model_path,
