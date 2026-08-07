@@ -1,0 +1,19 @@
+# device            GPU.0
+# iteration         2 of 10
+# started_utc       2026-08-07T18:44:35.868Z
+# finished_utc      2026-08-07T18:44:41.559Z
+# wall_seconds      5.691
+# exit_code         0
+# command           "C:\Users\Richard\Projects\the intel ai competition\prototype\.venv\Scripts\python.exe" C:\Projects\scamtriage\scripts\benchmark_model.py --model-path C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-1.5b-int4-ov --device GPU.0 --iterations 1 --cache-dir C:\Users\Richard\AppData\Local\scamtriage\ov_cache
+# ---- raw stdout and stderr below this line ----
+INFO OpenVINO model loaded device=GPU.0 cache_dir=C:\Users\Richard\AppData\Local\scamtriage\ov_cache latency_ms=1241.0
+INFO OpenVINO inference completed latency_ms=3847.5 attempts=1 valid=True
+model_path=C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-1.5b-int4-ov
+device=GPU.0
+cache_dir=C:\Users\Richard\AppData\Local\scamtriage\ov_cache
+load_seconds=1.420
+iterations=1
+latency_ms_min=3847.5
+latency_ms_median=3847.5
+latency_ms_mean=3847.5
+verdicts=SCAM

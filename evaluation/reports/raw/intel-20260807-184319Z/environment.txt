@@ -1,0 +1,55 @@
+Scam Triage - Intel measured run environment
+
+run_id                 intel-20260807-184319Z
+started_utc            2026-08-07T18:43:21.053Z
+started_local          2026-08-07 20:43:21 +02:00
+hostname               DESKTOP-0HB7IOI
+os                     Microsoft Windows 11 Pro 10.0.26200 build 26200
+cpu                    11th Gen Intel(R) Core(TM) i7-11850H @ 2.50GHz
+display_adapters
+  Intel(R) UHD Graphics (driver 32.0.101.7084)
+  NVIDIA T600 Laptop GPU (driver 32.0.15.9659)
+
+python                 3.12.13  (C:\Users\Richard\Projects\the intel ai competition\prototype\.venv\Scripts\python.exe)
+openvino               2026.2.1-21919-ede283a88e3-releases/2026/2
+openvino_genai         2026.2.1.0-3123-7dea0459b2a
+available_devices      CPU, GPU.0, GPU.1
+FULL_DEVICE_NAME       CPU      11th Gen Intel(R) Core(TM) i7-11850H @ 2.50GHz
+FULL_DEVICE_NAME       GPU.0    Intel(R) UHD Graphics (iGPU)
+FULL_DEVICE_NAME       GPU.1    NVIDIA T600 Laptop GPU (dGPU)
+
+devices_measured       CPU, GPU.0
+iterations_per_device  10
+model_path             C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-1.5b-int4-ov
+model_files            16 files, 936004016 bytes
+cache_dir              C:\Users\Richard\AppData\Local\scamtriage\ov_cache
+cache_bytes_before     1159683791
+benchmark_script       C:\Projects\scamtriage\scripts\benchmark_model.py
+pythonpath             C:\Projects\scamtriage\inference\src
+cleared_env            (none set)
+
+git_branch             windows-intel-lane
+git_commit             59cd7e5fdb3b23b825715b613b92460529943d0c
+git_status
+(clean)
+
+network_adapters_at_start
+
+Name                         Status       LinkSpeed  InterfaceDescription
+----                         ------       ---------  --------------------
+Bluetooth Network Connection Disconnected 3 Mbps     Bluetooth Device (Pers…
+Ethernet                     Disconnected 0 bps      Intel(R) Ethernet Conn…
+Wi-Fi                        Disconnected 175.5 Mbps Intel(R) Wi-Fi 6 AX201…
+
+finished_utc           2026-08-07T18:45:26.504Z
+cache_bytes_after      1159683791
+failed_iterations      0
+
+network_adapters_at_end
+
+Name                         Status       LinkSpeed  InterfaceDescription
+----                         ------       ---------  --------------------
+Bluetooth Network Connection Disconnected 3 Mbps     Bluetooth Device (Pers…
+Ethernet                     Disconnected 0 bps      Intel(R) Ethernet Conn…
+Wi-Fi                        Disconnected 175.5 Mbps Intel(R) Wi-Fi 6 AX201…
+

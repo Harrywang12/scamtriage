@@ -1,0 +1,19 @@
+# device            CPU
+# iteration         10 of 10
+# started_utc       2026-08-07T18:44:23.010Z
+# finished_utc      2026-08-07T18:44:30.167Z
+# wall_seconds      7.157
+# exit_code         0
+# command           "C:\Users\Richard\Projects\the intel ai competition\prototype\.venv\Scripts\python.exe" C:\Projects\scamtriage\scripts\benchmark_model.py --model-path C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-1.5b-int4-ov --device CPU --iterations 1
+# ---- raw stdout and stderr below this line ----
+INFO OpenVINO model loaded device=CPU cache_dir=none latency_ms=1587.2
+INFO OpenVINO inference completed latency_ms=4949.8 attempts=1 valid=True
+model_path=C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-1.5b-int4-ov
+device=CPU
+cache_dir=none
+load_seconds=1.758
+iterations=1
+latency_ms_min=4949.8
+latency_ms_median=4949.8
+latency_ms_mean=4949.8
+verdicts=SCAM

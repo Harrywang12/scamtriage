@@ -1,0 +1,32 @@
+2026-08-07T18:43:21.598Z  run directory C:\Projects\scamtriage\evaluation\reports\raw\intel-20260807-184319Z
+2026-08-07T18:43:21.602Z  model C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-1.5b-int4-ov
+2026-08-07T18:43:21.603Z  cache_dir C:\Users\Richard\AppData\Local\scamtriage\ov_cache (1159683791 bytes before)
+2026-08-07T18:43:21.604Z  10 iterations per device on: CPU, GPU.0
+2026-08-07T18:43:21.610Z  === device CPU : 10 iterations ===
+2026-08-07T18:43:27.988Z    iter  1/10  ok    load=1.831s  latency=4141.0ms  verdict=SCAM
+2026-08-07T18:43:34.368Z    iter  2/10  ok    load=1.734s  latency=4252.2ms  verdict=SCAM
+2026-08-07T18:43:40.681Z    iter  3/10  ok    load=1.745s  latency=4179.3ms  verdict=SCAM
+2026-08-07T18:43:47.037Z    iter  4/10  ok    load=1.763s  latency=4148.5ms  verdict=SCAM
+2026-08-07T18:43:54.219Z    iter  5/10  ok    load=1.780s  latency=4949.9ms  verdict=SCAM
+2026-08-07T18:44:01.361Z    iter  6/10  ok    load=1.772s  latency=4922.7ms  verdict=SCAM
+2026-08-07T18:44:08.628Z    iter  7/10  ok    load=1.802s  latency=4977.5ms  verdict=SCAM
+2026-08-07T18:44:15.898Z    iter  8/10  ok    load=1.805s  latency=5000.1ms  verdict=SCAM
+2026-08-07T18:44:23.009Z    iter  9/10  ok    load=1.780s  latency=4884.0ms  verdict=SCAM
+2026-08-07T18:44:30.169Z    iter 10/10  ok    load=1.758s  latency=4949.8ms  verdict=SCAM
+2026-08-07T18:44:30.170Z  === device GPU.0 : 10 iterations ===
+2026-08-07T18:44:35.867Z    iter  1/10  ok    load=1.438s  latency=3825.1ms  verdict=SCAM
+2026-08-07T18:44:41.561Z    iter  2/10  ok    load=1.420s  latency=3847.5ms  verdict=SCAM
+2026-08-07T18:44:47.217Z    iter  3/10  ok    load=1.409s  latency=3840.9ms  verdict=SCAM
+2026-08-07T18:44:52.837Z    iter  4/10  ok    load=1.376s  latency=3839.0ms  verdict=SCAM
+2026-08-07T18:44:58.443Z    iter  5/10  ok    load=1.377s  latency=3827.7ms  verdict=SCAM
+2026-08-07T18:45:04.083Z    iter  6/10  ok    load=1.400s  latency=3831.4ms  verdict=SCAM
+2026-08-07T18:45:09.683Z    iter  7/10  ok    load=1.361s  latency=3837.5ms  verdict=SCAM
+2026-08-07T18:45:15.291Z    iter  8/10  ok    load=1.381s  latency=3810.1ms  verdict=SCAM
+2026-08-07T18:45:20.900Z    iter  9/10  ok    load=1.374s  latency=3818.9ms  verdict=SCAM
+2026-08-07T18:45:26.499Z    iter 10/10  ok    load=1.358s  latency=3834.7ms  verdict=SCAM
+2026-08-07T18:45:26.668Z  === summary ===
+2026-08-07T18:45:26.672Z  CPU    n=10  min=4141.0ms  median=4903.4ms  max=5000.1ms
+2026-08-07T18:45:26.673Z  GPU.0  n=10  min=3810.1ms  median=3833.1ms  max=3847.5ms
+2026-08-07T18:45:26.673Z  cache_dir grew from 1159683791 to 1159683791 bytes
+2026-08-07T18:45:26.674Z  failed iterations: 0
+2026-08-07T18:45:26.674Z  artifacts in C:\Projects\scamtriage\evaluation\reports\raw\intel-20260807-184319Z
