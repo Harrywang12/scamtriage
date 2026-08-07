@@ -1,5 +1,12 @@
-import type { BackgroundMessage, ContentCommand, PageStatus } from "./protocol";
-import { localizeDocument, message } from "./i18n";
+import type { BackgroundMessage, ContentCommand, PageStatus, ScanBlockedReason } from "./protocol";
+import { localizeDocument, message, type MessageKey } from "./i18n";
+
+const BLOCKED_REASON_DETAIL: Record<ScanBlockedReason, MessageKey> = {
+  watching_stopped: "watching_stopped_detail",
+  watching_paused: "watching_paused_detail",
+  application_paused: "application_paused_detail",
+  website_paused: "website_paused_detail",
+};
 
 localizeDocument(document);
 
@@ -38,7 +45,13 @@ async function sendToBackground<Response>(message: BackgroundMessage): Promise<R
 function render(): void {
   const pageConnected = pageStatus?.connected === true;
   const nativeConnected = pageConnected && pageStatus?.nativeConnection === "connected";
-  statusDot?.classList.toggle("is-connected", nativeConnected);
+  // The native app can be fully reachable and still decline to scan (watching
+  // is off, paused, or this app/site is excluded in Scam Triage). That is not
+  // the same as being disconnected, so it gets its own dot color and its own
+  // explanation instead of silently doing nothing.
+  const blockedReason = nativeConnected ? pageStatus?.blockedReason : undefined;
+  statusDot?.classList.toggle("is-connected", nativeConnected && !blockedReason);
+  statusDot?.classList.toggle("is-blocked", Boolean(blockedReason));
   if (statusText) {
     statusText.textContent = !pageConnected
       ? message("unavailable_on_page")
@@ -52,11 +65,13 @@ function render(): void {
     pageDetail.textContent = pageConnected
       ? pageStatus?.paused
         ? message("scanning_paused_detail")
-        : pageStatus?.nativeConnection === "connected"
-          ? message("connected_detail")
-          : pageStatus?.nativeConnection === "app_not_running"
-            ? message("open_app_then_scan_detail")
-            : message("connection_unavailable_detail")
+        : blockedReason
+          ? message(BLOCKED_REASON_DETAIL[blockedReason])
+          : pageStatus?.nativeConnection === "connected"
+            ? message("connected_detail")
+            : pageStatus?.nativeConnection === "app_not_running"
+              ? message("open_app_then_scan_detail")
+              : message("connection_unavailable_detail")
       : message("regular_webpage_detail");
   }
   if (scanButton) scanButton.disabled = !pageConnected || pageStatus?.paused === true;

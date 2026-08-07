@@ -79,6 +79,13 @@ h1 {
   box-shadow: 0 0 0 3px rgba(44, 128, 94, 0.16);
 }
 
+/* App is reachable but declined to scan (watching is off, paused, or this
+   app/site is excluded) — distinct from both "connected" and "unreachable". */
+.status-dot.is-blocked {
+  background: #b8863b;
+  box-shadow: 0 0 0 3px rgba(184, 134, 59, 0.16);
+}
+
 .status-title {
   margin: 0 0 3px;
   font-size: 13px;
@@ -132,6 +139,13 @@ button:disabled { cursor: not-allowed; opacity: 0.46; }
   color: #9a472b;
   background: transparent;
   text-align: left;
+}
+
+.auto-alert-notice {
+  margin: 12px 0 0;
+  color: #657068;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 footer {

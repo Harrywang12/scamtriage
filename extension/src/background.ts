@@ -83,6 +83,7 @@ async function handleMessage(
       requestId: native.requestId,
       route: native.route,
       analysisResult: native.analysisResult,
+      errorCode: native.errorCode,
     } satisfies PageStateAcknowledgement;
   }
 

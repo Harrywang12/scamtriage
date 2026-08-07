@@ -9,24 +9,24 @@ class v {
   }
 }
 const s = "com.scamtriage.nativehost";
-function u() {
+function d() {
   return globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/gu, (e) => {
     const n = Math.floor(Math.random() * 16);
     return (e === "x" ? n : n & 3 | 8).toString(16);
   });
 }
-function y(e, n, t, a = d()) {
+function y(e, n, t, a = u()) {
   return {
     schemaVersion: 1,
     type: "analyze_page",
-    requestId: u(),
+    requestId: d(),
     browser: a,
     windowId: t,
     tabId: n,
     state: e
   };
 }
-function d(e) {
+function u(e) {
   const n = globalThis.navigator?.userAgentData?.brands?.map(({ brand: a }) => a.toLocaleLowerCase("en-US")) ?? [];
   if (n.some((a) => a.includes("google chrome"))) return "chrome";
   if (n.some((a) => a.includes("chromium"))) return "chromium";
@@ -76,8 +76,8 @@ async function x(e = chrome.runtime) {
   const n = {
     schemaVersion: 1,
     type: "open_app",
-    requestId: u(),
-    browser: d()
+    requestId: d(),
+    browser: u()
   };
   try {
     const t = l(
@@ -134,7 +134,8 @@ async function w(e, n) {
       nativeConnection: r.connectionState,
       requestId: r.requestId,
       route: r.route,
-      analysisResult: r.analysisResult
+      analysisResult: r.analysisResult,
+      errorCode: r.errorCode
     };
   }
   if (e.type === "GET_SITE_PAUSED")

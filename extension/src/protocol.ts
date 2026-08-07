@@ -72,6 +72,26 @@ export interface NativeBridgeResponse {
   errorCode?: string;
 }
 
+/**
+ * Reasons the app can accept a native-messaging connection but still decline
+ * to analyze a page. All four come from the app's own monitoring controls, not
+ * from the extension, so the extension can only display them, not resolve them.
+ */
+export type ScanBlockedReason =
+  | "watching_stopped"
+  | "watching_paused"
+  | "application_paused"
+  | "website_paused";
+
+export function isScanBlockedReason(value: string | undefined): value is ScanBlockedReason {
+  return (
+    value === "watching_stopped" ||
+    value === "watching_paused" ||
+    value === "application_paused" ||
+    value === "website_paused"
+  );
+}
+
 export interface PageStatus {
   connected: boolean;
   nativeConnection: NativeConnectionState;
@@ -79,6 +99,7 @@ export interface PageStatus {
   paused: boolean;
   lastHash?: string;
   lastScanAt?: string;
+  blockedReason?: ScanBlockedReason;
 }
 
 export type ContentCommand =
@@ -99,6 +120,7 @@ export interface PageStateAcknowledgement {
   requestId?: string;
   route?: string;
   analysisResult?: ScamAnalysisResultPayload;
+  errorCode?: string;
 }
 
 export function normalizeText(value: string): string {

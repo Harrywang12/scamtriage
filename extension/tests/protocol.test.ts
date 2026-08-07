@@ -8,6 +8,7 @@ import {
   DuplicateStateTracker,
   PAGE_STATE_SCHEMA_VERSION,
   hashPageContent,
+  isScanBlockedReason,
   normalizeText,
   type BrowserPageState,
 } from "../src/protocol";
@@ -48,5 +49,20 @@ describe("page-state protocol", () => {
     expect(tracker.isDuplicate("tab:7", state.normalizedContentHash)).toBe(false);
     expect(tracker.isDuplicate("tab:7", state.normalizedContentHash)).toBe(true);
     expect(tracker.isDuplicate("tab:8", state.normalizedContentHash)).toBe(false);
+  });
+
+  it("recognizes only the app's own scan-blocked error codes", () => {
+    // These four strings are the app's own errorCode values (AppModel.swift);
+    // any other errorCode is treated as unrecognized rather than displayed.
+    for (const reason of [
+      "watching_stopped",
+      "watching_paused",
+      "application_paused",
+      "website_paused",
+    ]) {
+      expect(isScanBlockedReason(reason)).toBe(true);
+    }
+    expect(isScanBlockedReason("invalid_message")).toBe(false);
+    expect(isScanBlockedReason(undefined)).toBe(false);
   });
 });

@@ -17,6 +17,12 @@ const englishMessages = {
   open_app_then_scan_detail: "Open Scam Triage, then scan this page again.",
   connection_unavailable_detail: "The local app connection is currently unavailable.",
   regular_webpage_detail: "Open a regular webpage to scan visible content.",
+  watching_stopped_detail: "Start Watching in Scam Triage, then scan this page again.",
+  watching_paused_detail: "Watching is paused in Scam Triage. Resume it, then scan this page again.",
+  application_paused_detail: "Scam Triage is not watching this browser right now.",
+  website_paused_detail: "Scam Triage has scanning paused for this website.",
+  automatic_alert_notice:
+    "Scam Triage also checks pages automatically. A banner appears on the page itself if something looks suspicious — you do not need to click Scan.",
   open_full_explanation: "Open Full Explanation",
   dismiss: "Dismiss",
   verdict_scam: "Scam",

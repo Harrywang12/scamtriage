@@ -6,12 +6,14 @@ import {
   DuplicateStateTracker,
   PAGE_STATE_SCHEMA_VERSION,
   hashPageContent,
+  isScanBlockedReason,
   type BackgroundMessage,
   type BrowserPageState,
   type ContentCommand,
   type PageStateAcknowledgement,
   type PageStatus,
   type NativeConnectionState,
+  type ScanBlockedReason,
   type ScanTrigger,
 } from "./protocol";
 
@@ -22,6 +24,10 @@ let paused = false;
 let lastHash: string | undefined;
 let lastScanAt: string | undefined;
 let nativeConnection: NativeConnectionState = "unavailable";
+// Set only while the app is reachable but declines to analyze (watching is
+// off, paused, or this app/site is excluded) — the app-side control the
+// popup should point the user at, not a bug in the extension itself.
+let blockedReason: ScanBlockedReason | undefined;
 let scanInProgress = false;
 let queuedTrigger: ScanTrigger | undefined;
 let lastObservedURL = location.href;
@@ -72,6 +78,10 @@ async function performScan(trigger: ScanTrigger): Promise<void> {
       state,
     });
     nativeConnection = acknowledgement?.nativeConnection ?? "unavailable";
+    blockedReason =
+      nativeConnection === "connected" && !acknowledgement?.accepted
+        ? (isScanBlockedReason(acknowledgement?.errorCode) ? acknowledgement.errorCode : undefined)
+        : undefined;
     if (!acknowledgement || nativeConnection !== "connected") {
       duplicateStates.clear("page");
     }
@@ -99,6 +109,7 @@ function status(): PageStatus {
     paused,
     lastHash,
     lastScanAt,
+    blockedReason,
   };
 }
 
