@@ -5,8 +5,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-DEFAULT_MAX_INPUT_TOKENS = 2_048
-DEFAULT_MAX_OUTPUT_TOKENS = 384
+# The fixed prompt carries worked examples, which cost roughly 500 tokens. The
+# input budget is raised to keep the same room for message text as before.
+DEFAULT_MAX_INPUT_TOKENS = 3_072
+# The model now emits four short enum/number fields rather than prose, so it
+# needs a fraction of the output budget it previously had. Generation is the
+# dominant cost of an analysis, and this is most of the speed-up.
+DEFAULT_MAX_OUTPUT_TOKENS = 64
 DEFAULT_ASR_MODEL_PATH = (
     Path(__file__).resolve().parents[3]
     / "models"
@@ -22,7 +27,7 @@ DEFAULT_AUDIO_TRANSCRIPT_WINDOW_SECONDS = 45.0
 DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[3]
     / "models"
-    / "Qwen2.5-1.5B-Instruct-fp16-ov"
+    / "Qwen2.5-1.5B-Instruct-int4-ov"
 )
 DEFAULT_KNOWLEDGE_PATH = (
     Path(__file__).resolve().parents[1]

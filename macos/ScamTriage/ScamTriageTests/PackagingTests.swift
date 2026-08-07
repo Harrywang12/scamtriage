@@ -58,7 +58,7 @@ final class PackagingTests: XCTestCase {
         XCTAssertEqual(launch.argumentsPrefix, [])
         XCTAssertEqual(
             launch.modelURL.path,
-            models.appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov").path
+            models.appending(path: "Qwen2.5-1.5B-Instruct-int4-ov").path
         )
         XCTAssertEqual(
             launch.asrModelURL.path,

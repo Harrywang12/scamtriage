@@ -217,6 +217,80 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(model.status, .warning)
     }
 
+    func testPrewarmPreparesLocalInferenceWithoutChangingStatus() async {
+        var prepareCount = 0
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: StubCaptureCoordinator(),
+            localInferencePreparer: { prepareCount += 1 }
+        )
+
+        await model.prewarmLocalInference()
+
+        XCTAssertEqual(prepareCount, 1)
+        XCTAssertEqual(model.status, .stopped)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    func testPrewarmFailureIsSilentUntilAnAnalysisNeedsTheSidecar() async {
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: StubCaptureCoordinator(),
+            localInferencePreparer: { throw IPCError.connectionFailed("unavailable") }
+        )
+
+        await model.prewarmLocalInference()
+
+        // A launch pre-warm must never surface error UI; the lazy start inside
+        // the broker reports the failure when an analysis actually needs it.
+        XCTAssertEqual(model.status, .stopped)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    func testPasteShowsPreliminaryGateEvidenceWhileTheModelRuns() async {
+        let client = GatedClient(result: .suspiciousFixture)
+        let model = AppModel(
+            client: client,
+            permission: StubPermission(hasAccess: true)
+        )
+        let text = "CRA final notice: pay a $500 fee immediately."
+        model.pasteText = text
+
+        let analysis = Task { await model.analyzePastedText() }
+        await client.waitUntilAnalyzing()
+
+        let preliminary = model.preliminaryResult
+        XCTAssertNotNil(preliminary)
+        XCTAssertFalse(preliminary?.redFlags.isEmpty ?? true)
+        XCTAssertTrue(
+            preliminary?.redFlags.allSatisfy { text.contains($0.quote) } ?? false,
+            "preliminary quotes must occur verbatim in the pasted text"
+        )
+        XCTAssertEqual(model.status, .processing)
+
+        await client.finish()
+        await analysis.value
+
+        XCTAssertNil(model.preliminaryResult)
+        XCTAssertEqual(model.result, .suspiciousFixture)
+        XCTAssertEqual(model.status, .warning)
+    }
+
+    func testBenignPasteNeverShowsAPreliminaryCard() async {
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true)
+        )
+        model.pasteText = "Lunch is at noon tomorrow."
+
+        await model.analyzePastedText()
+
+        XCTAssertNil(model.preliminaryResult)
+        XCTAssertEqual(model.latestBrokerRoute, .noAnalysis)
+    }
+
     func testAnalysisNoticesHaveTextForEveryInterfaceLanguage() {
         for language in AppLanguage.allCases {
             let notice = AnalysisNotice(
@@ -577,6 +651,41 @@ private struct StubClient: AnalysisClient {
 
     func analyze(_ event: InputEvent) async throws -> ScamAnalysisResult {
         result
+    }
+}
+
+/// An analysis client that blocks inside `analyze` until released, so tests can
+/// observe the state the app publishes while local inference is in flight.
+private actor GatedClient: AnalysisClient {
+    private let result: ScamAnalysisResult
+    private var entered = false
+    private var released = false
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+
+    init(result: ScamAnalysisResult) {
+        self.result = result
+    }
+
+    func analyze(_ event: InputEvent) async throws -> ScamAnalysisResult {
+        entered = true
+        for waiter in enteredWaiters { waiter.resume() }
+        enteredWaiters.removeAll()
+        if !released {
+            await withCheckedContinuation { releaseWaiters.append($0) }
+        }
+        return result
+    }
+
+    func waitUntilAnalyzing() async {
+        if entered { return }
+        await withCheckedContinuation { enteredWaiters.append($0) }
+    }
+
+    func finish() {
+        released = true
+        for waiter in releaseWaiters { waiter.resume() }
+        releaseWaiters.removeAll()
     }
 }
 

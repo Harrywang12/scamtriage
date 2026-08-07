@@ -65,8 +65,7 @@ limitation; signing, notarization, and App Store submission remain separate rele
 
 - macOS with Xcode
 - Python 3.11
-- The preconverted [`OpenVINO/Qwen2.5-1.5B-Instruct-fp16-ov`](https://huggingface.co/OpenVINO/Qwen2.5-1.5B-Instruct-fp16-ov)
-  model at `models/Qwen2.5-1.5B-Instruct-fp16-ov` for real inference
+- The INT4 text model at `models/Qwen2.5-1.5B-Instruct-int4-ov`
 - A virtual environment at `inference/.venv` with the project dependencies installed
 
 To create the Python environment:
@@ -76,6 +75,20 @@ cd inference
 python3.11 -m venv .venv
 .venv/bin/pip install -e '.[dev,openvino,packaging]'
 ```
+
+Stage 2 runs on the CPU, where decoding is bound by weight bandwidth, so the app loads INT4
+weights. To rebuild that directory from scratch, download the preconverted
+[`OpenVINO/Qwen2.5-1.5B-Instruct-fp16-ov`](https://huggingface.co/OpenVINO/Qwen2.5-1.5B-Instruct-fp16-ov)
+into `models/Qwen2.5-1.5B-Instruct-fp16-ov`, then compress it offline — the compression step
+fetches nothing:
+
+```bash
+inference/.venv/bin/python scripts/quantize_model.py
+```
+
+This rewrites 3.1 GB of fp16 weights as 0.9 GB of INT4 and roughly halves analysis latency. The
+fp16 directory is only needed for that step and can be deleted afterwards; the checked-out tree
+ships the INT4 directory alone. Set `SCAM_TRIAGE_MODEL_PATH` to point at another model directory.
 
 ## Run
 

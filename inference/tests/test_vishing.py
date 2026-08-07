@@ -238,16 +238,7 @@ def test_audio_prompt_preserves_injection_boundary_and_source_context() -> None:
         {
             "verdict": "SUSPICIOUS",
             "scam_type": "government impersonation",
-            "red_flags": [
-                {
-                    "quote": "Pay $500 immediately",
-                    "reason": "It requests urgent payment.",
-                    "start_seconds": 5.0,
-                    "end_seconds": 9.0,
-                }
-            ],
-            "next_step": "Contact the CRA using its official number.",
-            "language": "en",
+            "next_step": "end_call_and_verify",
             "confidence": 0.8,
         }
     )
@@ -264,7 +255,7 @@ def test_audio_prompt_preserves_injection_boundary_and_source_context() -> None:
     assert response.analysis_result.verdict is Verdict.SUSPICIOUS
     messages = engine.calls[0]
     assert injection not in messages[0]["content"]
-    prompt = json.loads(messages[1]["content"])
+    prompt = json.loads(messages[-1]["content"])
     assert prompt["input_source"] == "audio_transcript_reserved_for_future_use"
     assert injection in prompt["untrusted_text"]
     assert prompt["audio_source_context"]["source_kind"] == "imported_audio_transcript"

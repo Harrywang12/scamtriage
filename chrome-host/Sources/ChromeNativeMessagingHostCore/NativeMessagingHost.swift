@@ -12,7 +12,8 @@ public struct UnixSocketBrowserBridgeTransport: BrowserBridgeTransport {
 
     public init(
         socketURL: URL = ChromeBridgeSocketLocation.socketURL(),
-        timeout: TimeInterval = 15
+        // This bridge waits on the same local Stage 2 generation the app does.
+        timeout: TimeInterval = 120
     ) {
         self.socketURL = socketURL
         self.timeout = timeout

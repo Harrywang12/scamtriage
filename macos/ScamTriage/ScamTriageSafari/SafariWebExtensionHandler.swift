@@ -117,7 +117,8 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
 private struct SafariAppBridgeClient {
     private static let maximumMessageBytes = 1_048_576
-    private let timeout: TimeInterval = 15
+    // This bridge waits on the same local Stage 2 generation the app does.
+    private let timeout: TimeInterval = 120
 
     func analyze(_ request: SafariBridgeRequest) -> SafariBridgeResponse {
         guard let socketURL = SafariBridgeSocketLocation.socketURL() else {

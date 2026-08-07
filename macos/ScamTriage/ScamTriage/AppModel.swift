@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var pauseReason: CapturePauseReason?
     @Published private(set) var screenLocked = false
     @Published private(set) var result: ScamAnalysisResult?
+    @Published private(set) var preliminaryResult: PreliminaryAnalysis?
     @Published private(set) var analysisNotice: AnalysisNotice?
     @Published private(set) var errorMessage: String?
     @Published private(set) var availableDisplays: [CaptureDisplayOption] = []
@@ -92,6 +93,10 @@ final class AppModel: ObservableObject {
     private var microphonePendingRequestID: UUID?
     private var pendingASRRequests = 0
     private var audioFileAuditSessionStarted = false
+    private var statusBeforeModelLoad: AppStatus = .stopped
+    // Mirrors the broker's own gate for the instant preliminary card only;
+    // routing decisions remain the broker's.
+    private let previewGate = DeterministicHeuristicGate()
 
     convenience init() {
         let audioLimits = AudioPrivacyLimits.fromEnvironment()
@@ -196,9 +201,15 @@ final class AppModel: ObservableObject {
         inferenceSidecar?.modelLoadingHandler = { [weak self] isLoading in
             guard let self else { return }
             if isLoading {
+                if self.status != .loadingModel {
+                    self.statusBeforeModelLoad = self.status
+                }
                 self.status = .loadingModel
             } else if self.status == .loadingModel {
-                self.status = .processing
+                // A load triggered by an analysis resumes .processing; a launch
+                // pre-warm restores whatever idle state the app was in, so the
+                // UI is never stranded on "Analyzing locally".
+                self.status = self.statusBeforeModelLoad
             }
         }
         inferenceSidecar?.audioInterruptionHandler = { [weak self] in
@@ -1183,6 +1194,18 @@ final class AppModel: ObservableObject {
         pasteText = text ?? ""
     }
 
+    /// Starts the local inference sidecar before it is needed.
+    ///
+    /// Loading the local model takes several seconds. Doing it while the app is
+    /// idle at launch means the first analysis costs the same as any other,
+    /// instead of paying model load plus analysis on the first click. Failures
+    /// are deliberately swallowed: the lazy start inside the broker remains the
+    /// path that surfaces errors, at the moment the user actually asks for an
+    /// analysis.
+    func prewarmLocalInference() async {
+        try? await prepareLocalInference()
+    }
+
     func analyzePastedText() async {
         let text = pasteText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, status != .processing, status != .loadingModel else { return }
@@ -1197,10 +1220,20 @@ final class AppModel: ObservableObject {
             language: outputLanguage.rawValue
         )
 
+        // Show the deterministic Stage 1 result immediately when the text will
+        // go on to Stage 2 (several seconds of local inference). The broker
+        // re-runs its own gate; evaluating twice is microseconds and leaves the
+        // broker's dedupe, cooldown, and routing untouched. Any previous final
+        // result stays published underneath, preserving the existing behavior
+        // that a suppressed duplicate keeps the prior card visible.
+        preliminaryResult = PreliminaryAnalysis(gateResult: previewGate.evaluate(event))
+
         do {
             let outcome = try await inputBroker.submit(event)
+            preliminaryResult = nil
             try handleBrokerOutcome(outcome)
         } catch {
+            preliminaryResult = nil
             status = .error
             result = nil
             analysisNotice = nil
@@ -1328,7 +1361,9 @@ final class AppModel: ObservableObject {
                     || outcome.route == .lowerPrioritySuppressed,
                 route: outcome.route.rawValue,
                 requestId: request.requestId,
-                analysisResult: outcome.analysisResult.map(SafariAnalysisResultPayload.init),
+                analysisResult: outcome.analysisResult.map {
+                    SafariAnalysisResultPayload($0, language: outputLanguage)
+                },
                 errorCode: nil
             )
         } catch {
@@ -1638,19 +1673,21 @@ private extension ScamAnalysisResult {
 }
 
 private extension SafariAnalysisResultPayload {
-    init(_ result: ScamAnalysisResult) {
+    /// The banner shown in the browser carries text, not identifiers, so the
+    /// explanation is localized here rather than in the extension.
+    init(_ result: ScamAnalysisResult, language: AppLanguage) {
         self.init(
             verdict: result.verdict.rawValue,
             scamType: result.scamType,
             redFlags: result.redFlags.map {
                 SafariAnalysisRedFlagPayload(
                     quote: $0.quote,
-                    reason: $0.reason,
+                    reason: $0.localizedReason(for: language),
                     startSeconds: $0.startSeconds,
                     endSeconds: $0.endSeconds
                 )
             },
-            nextStep: result.nextStep,
+            nextStep: result.localizedNextStep(for: language),
             language: result.language,
             confidence: result.confidence,
             source: result.source.rawValue,

@@ -185,9 +185,14 @@ struct UnixSocketClient: AnalysisClient {
         }
     }
 
+    /// Stage 2 runs a local model on CPU, so the socket must outlast generation.
+    /// Measured worst case is a few seconds; this leaves headroom for a cold
+    /// model load without letting a wedged sidecar block the caller forever.
+    nonisolated static let analysisTimeoutSeconds = 120
+
     nonisolated static func configureTimeouts(
         descriptor: Int32,
-        seconds: Int = 10
+        seconds: Int = analysisTimeoutSeconds
     ) throws {
         var timeout = timeval(tv_sec: seconds, tv_usec: 0)
         let size = socklen_t(MemoryLayout<timeval>.size)

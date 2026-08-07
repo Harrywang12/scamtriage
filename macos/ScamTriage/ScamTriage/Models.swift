@@ -342,6 +342,7 @@ nonisolated enum Verdict: String, Codable, Sendable {
 nonisolated struct RedFlag: Codable, Equatable, Identifiable, Sendable {
     let quote: String
     let reason: String
+    let reasonID: String?
     let startSeconds: Double?
     let endSeconds: Double?
 
@@ -350,11 +351,13 @@ nonisolated struct RedFlag: Codable, Equatable, Identifiable, Sendable {
     init(
         quote: String,
         reason: String,
+        reasonID: String? = nil,
         startSeconds: Double? = nil,
         endSeconds: Double? = nil
     ) {
         self.quote = quote
         self.reason = reason
+        self.reasonID = reasonID
         self.startSeconds = startSeconds
         self.endSeconds = endSeconds
     }
@@ -362,8 +365,18 @@ nonisolated struct RedFlag: Codable, Equatable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey {
         case quote
         case reason
+        case reasonID = "reason_id"
         case startSeconds = "start_seconds"
         case endSeconds = "end_seconds"
+    }
+
+    /// The reason in the reader's language, falling back to the English text the
+    /// sidecar supplies when an identifier is missing or unrecognized.
+    func localizedReason(for language: AppLanguage) -> String {
+        guard let reasonID,
+              let localized = RedFlagReason(rawValue: reasonID)?.text(for: language)
+        else { return reason }
+        return localized
     }
 }
 
@@ -372,6 +385,7 @@ nonisolated struct ScamAnalysisResult: Codable, Equatable, Sendable {
     let scamType: String
     let redFlags: [RedFlag]
     let nextStep: String
+    let nextStepID: String?
     let language: String
     let confidence: Double
     let source: InputSource
@@ -382,10 +396,45 @@ nonisolated struct ScamAnalysisResult: Codable, Equatable, Sendable {
         case scamType = "scam_type"
         case redFlags = "red_flags"
         case nextStep = "next_step"
+        case nextStepID = "next_step_id"
         case language
         case confidence
         case source
         case gateCategories = "gate_categories"
+    }
+
+    init(
+        verdict: Verdict,
+        scamType: String,
+        redFlags: [RedFlag],
+        nextStep: String,
+        nextStepID: String? = nil,
+        language: String,
+        confidence: Double,
+        source: InputSource,
+        gateCategories: [String]
+    ) {
+        self.verdict = verdict
+        self.scamType = scamType
+        self.redFlags = redFlags
+        self.nextStep = nextStep
+        self.nextStepID = nextStepID
+        self.language = language
+        self.confidence = confidence
+        self.source = source
+        self.gateCategories = gateCategories
+    }
+
+    /// The safe next step in the reader's language.
+    ///
+    /// The local model chooses an identifier rather than writing advice. At this
+    /// model size, generated advice came back in English whatever language was
+    /// requested, and it invented specific phone numbers to call.
+    func localizedNextStep(for language: AppLanguage) -> String {
+        guard let nextStepID,
+              let localized = NextStep(rawValue: nextStepID)?.text(for: language)
+        else { return nextStep }
+        return localized
     }
 
     var localizedScamType: LocalizedStringResource? {
@@ -419,5 +468,34 @@ nonisolated struct ScamAnalysisResult: Codable, Equatable, Sendable {
         default:
             nil
         }
+    }
+}
+
+/// The instant first phase of a pasted-text analysis.
+///
+/// Built from the deterministic Stage 1 gate, which returns in microseconds, so
+/// the user sees matched evidence immediately while local Stage 2 inference
+/// (several seconds on CPU) refines the verdict. Quotes come from the gate and
+/// therefore always occur verbatim in the input.
+nonisolated struct PreliminaryAnalysis: Equatable, Sendable {
+    let redFlags: [RedFlag]
+
+    init?(gateResult: GateResult) {
+        guard gateResult.escalated else { return nil }
+        var flags: [RedFlag] = []
+        for category in Stage1Category.allCases {
+            guard let evidence = gateResult.categoryEvidence[category]?.first else { continue }
+            let reasonID = category.rawValue
+            flags.append(
+                RedFlag(
+                    quote: evidence.quote,
+                    reason: RedFlagReason(rawValue: reasonID)?.text(for: .english)
+                        ?? reasonID,
+                    reasonID: reasonID
+                )
+            )
+            if flags.count == 3 { break }
+        }
+        redFlags = flags
     }
 }

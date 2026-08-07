@@ -2,23 +2,21 @@ import SwiftUI
 
 struct ResultCardView: View {
     let result: ScamAnalysisResult
+    /// The reader's chosen explanation language. Red-flag reasons and the next
+    /// step are rendered from the app's own catalog rather than model output.
+    let language: AppLanguage
     let onDismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(result.verdict.displayName, systemImage: verdictIcon)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(verdictColor)
-                    if let localizedScamType = result.localizedScamType {
-                        Text(localizedScamType)
-                            .font(.headline)
-                    } else {
-                        Text(verbatim: result.scamType)
-                            .font(.headline)
-                    }
-                }
+                // The verdict stands alone: the model's scam-type label is not
+                // stable enough to show users (the same input can produce
+                // different categories run to run), so it stays confined to the
+                // developer diagnostics view.
+                Label(result.verdict.displayName, systemImage: verdictIcon)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(verdictColor)
 
                 Spacer()
 
@@ -53,7 +51,7 @@ struct ResultCardView: View {
                             Text("\"\(flag.quote)\"")
                                 .font(.body.weight(.medium))
                                 .textSelection(.enabled)
-                            Text(flag.reason)
+                            Text(flag.localizedReason(for: language))
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
@@ -64,7 +62,10 @@ struct ResultCardView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Next step")
                     .font(.subheadline.weight(.semibold))
-                Label(result.nextStep, systemImage: "arrow.right.circle.fill")
+                Label(
+                    result.localizedNextStep(for: language),
+                    systemImage: "arrow.right.circle.fill"
+                )
                     .foregroundStyle(.primary)
             }
 
@@ -128,5 +129,60 @@ struct ResultCardView: View {
     private func formatTime(_ seconds: Double) -> String {
         let totalSeconds = max(0, Int(seconds.rounded(.down)))
         return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+}
+
+/// The instant first phase of a pasted-text analysis: the Stage 1 gate's
+/// matched evidence, shown within milliseconds while local Stage 2 inference
+/// refines the verdict. Replaced by the full `ResultCardView` when the final
+/// result arrives.
+struct PreliminaryResultCardView: View {
+    let analysis: PreliminaryAnalysis
+    let language: AppLanguage
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(Verdict.suspicious.displayName, systemImage: "exclamationmark.shield.fill")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.red)
+                Text("Preliminary result")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if !analysis.redFlags.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Red flags")
+                        .font(.subheadline.weight(.semibold))
+                    ForEach(analysis.redFlags) { flag in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\"\(flag.quote)\"")
+                                .font(.body.weight(.medium))
+                                .textSelection(.enabled)
+                            Text(flag.localizedReason(for: language))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Checking further…")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(18)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.red.opacity(0.35), lineWidth: 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityIdentifier("preliminaryResultCard")
     }
 }

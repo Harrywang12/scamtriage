@@ -7,7 +7,7 @@ DERIVED_DATA="$ROOT/.build/DerivedData"
 SOCKET_PATH="$HOME/Library/Application Support/ScamTriage/inference.sock"
 
 export SCAM_TRIAGE_MODEL_BACKEND="${SCAM_TRIAGE_MODEL_BACKEND:-openvino}"
-export SCAM_TRIAGE_MODEL_PATH="${SCAM_TRIAGE_MODEL_PATH:-$ROOT/models/Qwen2.5-1.5B-Instruct-fp16-ov}"
+export SCAM_TRIAGE_MODEL_PATH="${SCAM_TRIAGE_MODEL_PATH:-$ROOT/models/Qwen2.5-1.5B-Instruct-int4-ov}"
 export SCAM_TRIAGE_ASR_BACKEND="${SCAM_TRIAGE_ASR_BACKEND:-openvino}"
 export SCAM_TRIAGE_ASR_MODEL_PATH="${SCAM_TRIAGE_ASR_MODEL_PATH:-$ROOT/models/whisper-base-fp16-ov}"
 export SCAM_TRIAGE_KNOWLEDGE_PATH="${SCAM_TRIAGE_KNOWLEDGE_PATH:-$ROOT/inference/src/scam_triage/knowledge}"

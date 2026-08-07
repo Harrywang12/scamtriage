@@ -43,6 +43,10 @@ from .vishing import VishingAnalyzer, VishingGate, VishingGateConfiguration
 
 MAX_MESSAGE_BYTES = 1_048_576
 MAX_SOCKET_PATH_BYTES = 103
+# A connection stays open across local Stage 2 generation, which runs a model on
+# CPU. This must stay at or above the client's own socket timeout, or the server
+# closes the connection while the caller is still waiting for the result.
+CONNECTION_TIMEOUT_SECONDS = 120
 IPCResponse = (
     ScamAnalysisResult
     | AudioSessionAck
@@ -152,7 +156,7 @@ class InferenceServer:
                     connection, _ = self._socket.accept()
                 except TimeoutError:
                     continue
-                connection.settimeout(10)
+                connection.settimeout(CONNECTION_TIMEOUT_SECONDS)
                 thread = threading.Thread(
                     target=self._serve_connection,
                     args=(connection,),

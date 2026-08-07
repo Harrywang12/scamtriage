@@ -109,6 +109,12 @@ class Verdict(StrEnum):
 class RedFlag(ProtocolModel):
     quote: str = Field(min_length=1)
     reason: str = Field(min_length=1)
+    # Stable identifier for the reason, so the app can render it in the user's
+    # language. `reason` carries the English text as a fallback for consumers
+    # that have no catalog entry. The local model is not asked to write prose in
+    # the explanation language: at this model size it answers in English
+    # regardless, which is what made Arabic and Punjabi fail outright.
+    reason_id: str | None = Field(default=None, min_length=1, max_length=64)
     start_seconds: float | None = Field(default=None, ge=0)
     end_seconds: float | None = Field(default=None, ge=0)
 
@@ -128,6 +134,7 @@ class ScamAnalysisResult(ProtocolModel):
     scam_type: str = Field(min_length=1)
     red_flags: list[RedFlag] = Field(max_length=3)
     next_step: str = Field(min_length=1)
+    next_step_id: str | None = Field(default=None, min_length=1, max_length=64)
     language: str = Field(min_length=1)
     confidence: float = Field(ge=0, le=1)
     source: InputSource

@@ -133,7 +133,7 @@ final class LocalInferenceSidecar {
         self.modelURL = modelURL ?? workingDirectoryURL
             .deletingLastPathComponent()
             .appending(path: "models", directoryHint: .isDirectory)
-            .appending(path: "Qwen2.5-1.5B-Instruct-fp16-ov", directoryHint: .isDirectory)
+            .appending(path: "Qwen2.5-1.5B-Instruct-int4-ov", directoryHint: .isDirectory)
         self.asrModelURL = asrModelURL ?? workingDirectoryURL
             .deletingLastPathComponent()
             .appending(path: "models", directoryHint: .isDirectory)
@@ -185,7 +185,7 @@ final class LocalInferenceSidecar {
                         variable: "SCAM_TRIAGE_MODEL_PATH",
                         environment: environment,
                         fallback: modelsRoot.appending(
-                            path: "Qwen2.5-1.5B-Instruct-fp16-ov",
+                            path: "Qwen2.5-1.5B-Instruct-int4-ov",
                             directoryHint: .isDirectory
                         )
                     ),
@@ -219,7 +219,7 @@ final class LocalInferenceSidecar {
                 variable: "SCAM_TRIAGE_MODEL_PATH",
                 environment: environment,
                 fallback: developmentModelsRoot.appending(
-                    path: "Qwen2.5-1.5B-Instruct-fp16-ov",
+                    path: "Qwen2.5-1.5B-Instruct-int4-ov",
                     directoryHint: .isDirectory
                 )
             ),

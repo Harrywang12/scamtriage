@@ -162,6 +162,31 @@ final class InputBrokerTests: XCTestCase {
         XCTAssertEqual(callCount, 0)
     }
 
+    /// The local model classifies this benign Punjabi library reminder as a
+    /// scam on its own, with high confidence and no supporting evidence. The
+    /// gate is what keeps that away from the user: an ordinary message matches
+    /// no categories, so it never reaches Stage 2 at all. Over-warning a
+    /// Punjabi speaker about routine mail is its own harm, so this stays
+    /// pinned.
+    func testBenignPunjabiMessageNeverReachesTheModel() async throws {
+        let client = RecordingStage2Client()
+        let broker = InputBroker(stage2Client: client)
+
+        let outcome = try await broker.submit(
+            InputEvent(
+                source: .pastedText,
+                text: "ਯਾਦ ਦਿਵਾਉਣਾ: ਤੁਹਾਡੀ ਲਾਇਬ੍ਰੇਰੀ ਕਿਤਾਬ ਅਗਲੇ ਸੋਮਵਾਰ ਵਾਪਸ ਕਰਨੀ ਹੈ। ਲੋੜ ਹੋਵੇ ਤਾਂ ਕਾਊਂਟਰ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।",
+                language: "pa"
+            )
+        )
+
+        XCTAssertEqual(outcome.route, .noAnalysis)
+        XCTAssertNil(outcome.analysisResult)
+        XCTAssertTrue(outcome.gateResult.firedCategories.isEmpty)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 0)
+    }
+
     func testRepeatedSameScreenOCREventIsSuppressed() async throws {
         let client = RecordingStage2Client()
         let broker = InputBroker(stage2Client: client)

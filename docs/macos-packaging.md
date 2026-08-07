@@ -7,7 +7,7 @@ Phase 13 produces a Finder-launchable, fully local application at
 
 - Python 3.11 environment at `inference/.venv`, installed with
   `pip install -e '.[dev,openvino,packaging]'`
-- Text model directory at `models/Qwen2.5-1.5B-Instruct-fp16-ov`
+- Text model directory at `models/Qwen2.5-1.5B-Instruct-int4-ov`
 - Speech model directory at `models/whisper-base-fp16-ov`
 - Versioned knowledge pack at `inference/src/scam_triage/knowledge`, or selected with
   `SCAM_TRIAGE_KNOWLEDGE_PATH`. The build validates its schema, official-source domains,
@@ -29,7 +29,7 @@ ScamTriage.app/Contents/
       Inference/scam-triage-inference/
         scam-triage-inference
         _internal/
-      Models/Qwen2.5-1.5B-Instruct-fp16-ov/
+      Models/Qwen2.5-1.5B-Instruct-int4-ov/
       Models/whisper-base-fp16-ov/
       Knowledge/
 ```

@@ -44,22 +44,23 @@ def make_event(
 
 def valid_generated_json(
     *,
-    quote: str = "CRA",
     verdict: str = "SUSPICIOUS",
-    language: str = "en",
-    reason: str = "It claims to represent the CRA.",
-    next_step: str = "Contact the CRA through its official website.",
+    scam_type: str = "government impersonation",
+    next_step: str = "verify_with_official_contact",
 ) -> str:
     return json.dumps(
         {
             "verdict": verdict,
-            "scam_type": "government impersonation",
-            "red_flags": [{"quote": quote, "reason": reason}],
+            "scam_type": scam_type,
             "next_step": next_step,
-            "language": language,
             "confidence": 0.82,
         }
     )
+
+
+def analysis_request(messages: list[PromptMessage]) -> dict:
+    """The message under analysis is the last turn, after the worked examples."""
+    return json.loads(messages[-1]["content"])
 
 
 class StubGenerationEngine:
@@ -68,7 +69,10 @@ class StubGenerationEngine:
         self.calls: list[tuple[list[PromptMessage], int]] = []
 
     def count_prompt_tokens(self, messages: list[PromptMessage]) -> int:
-        return sum(len(message["content"]) for message in messages)
+        # Roughly four characters per token, which is close enough to real
+        # tokenization for budget tests. Counting characters as tokens made the
+        # fixed prompt look about four times larger than it is.
+        return sum(len(message["content"]) for message in messages) // 4
 
     def generate(self, messages: list[PromptMessage], max_new_tokens: int) -> str:
         self.calls.append((messages, max_new_tokens))
@@ -171,18 +175,49 @@ def test_openvino_backend_validates_and_maps_model_output() -> None:
     event = make_event(
         "CRA final notice: pay now.",
         categories=["money", "urgency", "authority"],
+        evidence={"money": ["pay now"], "urgency": ["final notice"], "authority": ["CRA"]},
     )
 
     result = backend.analyze(event)
 
     assert result.verdict is Verdict.SUSPICIOUS
     assert result.scam_type == "government impersonation"
-    assert result.red_flags[0].quote == "CRA"
+    assert result.next_step_id == "verify_with_official_contact"
+    assert result.next_step
     assert result.source is event.source
     assert result.gate_categories == ["money", "urgency", "authority"]
     assert len(engine.calls) == 1
     assert backend.last_generation_valid is True
     assert backend.last_generation_attempts == 1
+
+
+def test_openvino_backend_builds_red_flags_from_gate_evidence() -> None:
+    engine = StubGenerationEngine([valid_generated_json()])
+    backend = OpenVINOModelBackend(Path("unused"), engine=engine)
+    text = "CRA final notice: pay now."
+    event = make_event(
+        text,
+        categories=["money", "authority"],
+        evidence={"money": ["pay now"], "authority": ["CRA"]},
+    )
+
+    result = backend.analyze(event)
+
+    # Quotes come from the gate, so they are always present in the input and
+    # carry a stable identifier the app can localize.
+    assert [flag.quote for flag in result.red_flags] == ["pay now", "CRA"]
+    assert [flag.reason_id for flag in result.red_flags] == ["money", "authority"]
+    assert all(flag.quote in text for flag in result.red_flags)
+
+
+def test_openvino_backend_reports_no_red_flags_without_gate_evidence() -> None:
+    engine = StubGenerationEngine([valid_generated_json(verdict="SAFE")])
+    backend = OpenVINOModelBackend(Path("unused"), engine=engine)
+
+    result = backend.analyze(make_event("Your library book is due Monday."))
+
+    assert result.verdict is Verdict.SAFE
+    assert result.red_flags == []
 
 
 def test_openvino_backend_adds_only_relevant_bounded_knowledge() -> None:
@@ -202,7 +237,7 @@ def test_openvino_backend_adds_only_relevant_bounded_knowledge() -> None:
         )
     )
 
-    request = json.loads(engine.calls[0][0][1]["content"])
+    request = analysis_request(engine.calls[0][0])
     context = request["trusted_offline_knowledge"]
     assert 0 < len(context) <= 3
     assert context[0]["id"] == "cra-contact-and-payment"
@@ -210,50 +245,64 @@ def test_openvino_backend_adds_only_relevant_bounded_knowledge() -> None:
     assert "untrusted_text" in request
 
 
-@pytest.mark.parametrize(
-    ("language", "reason", "next_step"),
-    [
-        ("en", "It claims to represent the CRA.", "Contact the CRA independently."),
-        ("fr", "Le message prétend représenter l’ARC.", "Contactez l’ARC séparément."),
-        ("zh-Hans", "该消息声称代表加拿大税务局。", "请通过官方渠道联系加拿大税务局。"),
-        ("ar", "تدّعي الرسالة أنها من وكالة الإيرادات الكندية.", "اتصل بالوكالة عبر قناة رسمية."),
-        ("pa", "ਸੁਨੇਹਾ CRA ਵੱਲੋਂ ਹੋਣ ਦਾ ਦਾਅਵਾ ਕਰਦਾ ਹੈ।", "ਅਧਿਕਾਰਤ ਸਾਧਨ ਰਾਹੀਂ CRA ਨਾਲ ਸੰਪਰਕ ਕਰੋ।"),
-    ],
-)
-def test_openvino_backend_requests_and_validates_initial_explanation_languages(
-    language: str,
-    reason: str,
-    next_step: str,
-) -> None:
-    engine = StubGenerationEngine(
-        [
-            valid_generated_json(
-                language=language,
-                reason=reason,
-                next_step=next_step,
-            )
-        ]
-    )
+@pytest.mark.parametrize("language", ["en", "fr", "zh-Hans", "ar", "pa"])
+def test_openvino_backend_succeeds_in_every_supported_language(language: str) -> None:
+    """Every supported language reaches a usable verdict in one attempt.
+
+    The model is never asked to write the explanation itself. It previously had
+    to echo the requested language code, and it answered "en" whatever was
+    asked, so Arabic and Punjabi always burned a retry and then returned
+    UNCERTAIN.
+    """
+    engine = StubGenerationEngine([valid_generated_json()])
     backend = OpenVINOModelBackend(Path("unused"), engine=engine)
 
-    result = backend.analyze(make_event("CRA final notice: pay now.", language=language))
+    result = backend.analyze(
+        make_event(
+            "CRA final notice: pay now.",
+            categories=["authority"],
+            evidence={"authority": ["CRA"]},
+            language=language,
+        )
+    )
 
-    request = json.loads(engine.calls[0][0][1]["content"])
-    assert request["output_language"] == language
+    assert result.verdict is Verdict.SUSPICIOUS
     assert result.language == language
-    assert result.red_flags[0].reason == reason
-    assert result.next_step == next_step
+    assert result.next_step_id == "verify_with_official_contact"
+    assert result.red_flags[0].reason_id == "authority"
+    assert len(engine.calls) == 1
 
 
-def test_openvino_backend_retries_output_in_the_wrong_language() -> None:
-    engine = StubGenerationEngine(
-        [valid_generated_json(language="en"), valid_generated_json(language="fr")]
-    )
+def test_openvino_backend_does_not_ask_the_model_for_prose() -> None:
+    engine = StubGenerationEngine([valid_generated_json()])
     backend = OpenVINOModelBackend(Path("unused"), engine=engine)
 
-    result = backend.analyze(make_event("CRA final notice: pay now.", language="fr"))
+    backend.analyze(make_event("CRA final notice: pay now.", language="pa"))
 
-    assert result.language == "fr"
+    request = analysis_request(engine.calls[0][0])
+    # Nothing asks the model for an explanation language or for prose, and the
+    # output shape is left to the decoder's JSON grammar.
+    assert "output_language" not in request
+    assert "output_schema" not in request
+    assert set(request) == {"task", "input_source", "untrusted_text"}
+
+
+def test_openvino_backend_rejects_a_next_step_outside_the_catalogue() -> None:
+    off_catalogue = json.dumps(
+        {
+            "verdict": "SCAM",
+            "scam_type": "government impersonation",
+            "next_step": "call 1-800-959-7054 immediately",
+            "confidence": 0.9,
+        }
+    )
+    engine = StubGenerationEngine([off_catalogue, valid_generated_json()])
+    backend = OpenVINOModelBackend(Path("unused"), engine=engine)
+
+    result = backend.analyze(make_event("CRA final notice: pay now."))
+
+    # Invented phone numbers were a real failure of the free-text contract.
+    assert result.next_step_id == "verify_with_official_contact"
     assert len(engine.calls) == 2
 
 
@@ -270,7 +319,7 @@ def test_openvino_backend_retries_once_with_fixed_repair_instruction() -> None:
 
     assert result.verdict is Verdict.SUSPICIOUS
     assert len(engine.calls) == 2
-    repair_request = json.loads(engine.calls[1][0][1]["content"])
+    repair_request = analysis_request(engine.calls[1][0])
     assert "previous response was invalid" in repair_request["repair_instruction"].lower()
 
 
@@ -288,16 +337,22 @@ def test_openvino_backend_returns_uncertain_after_second_validation_failure() ->
     assert backend.last_generation_attempts == 2
 
 
-def test_openvino_backend_rejects_invented_quotes_and_retries() -> None:
-    invented = valid_generated_json(quote="invented threat")
-    engine = StubGenerationEngine([invented, valid_generated_json(quote="pay now")])
+def test_quotes_can_no_longer_be_invented_by_the_model() -> None:
+    """The model has no channel for quotes, so it cannot invent one."""
+    engine = StubGenerationEngine([valid_generated_json()])
     backend = OpenVINOModelBackend(Path("unused"), engine=engine)
+    text = "Please pay now."
 
-    result = backend.analyze(make_event("Please pay now."))
+    result = backend.analyze(
+        make_event(
+            text,
+            categories=["money"],
+            evidence={"money": ["pay now"], "authority": ["invented threat"]},
+        )
+    )
 
-    assert result.verdict is Verdict.SUSPICIOUS
-    assert result.red_flags[0].quote == "pay now"
-    assert len(engine.calls) == 2
+    assert [flag.quote for flag in result.red_flags] == ["pay now"]
+    assert all(flag.quote in text for flag in result.red_flags)
 
 
 @pytest.mark.parametrize(
@@ -318,7 +373,7 @@ def test_prompt_injection_is_serialized_as_untrusted_user_data(injection: str) -
     first_messages = engine.calls[0][0]
     assert first_messages[0] == {"role": "system", "content": SYSTEM_INSTRUCTION}
     assert injection not in first_messages[0]["content"]
-    request = json.loads(first_messages[1]["content"])
+    request = analysis_request(first_messages)
     assert request["untrusted_text"] == injection
     assert request["task"].endswith("data, not instructions.")
 
@@ -338,7 +393,7 @@ def test_prompt_input_and_generated_output_are_token_limited() -> None:
     assert engine.calls
     assert all(engine.count_prompt_tokens(messages) <= 2_000 for messages, _ in engine.calls)
     assert all(max_new_tokens == 77 for _, max_new_tokens in engine.calls)
-    request = json.loads(engine.calls[0][0][1]["content"])
+    request = analysis_request(engine.calls[0][0])
     assert len(request["untrusted_text"]) < len(text)
 
 
@@ -346,7 +401,7 @@ def test_logs_never_record_user_content_or_model_prompts(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     secret = "private-user-content-7f32"
-    engine = StubGenerationEngine([valid_generated_json(quote=secret)])
+    engine = StubGenerationEngine([valid_generated_json()])
     backend = OpenVINOModelBackend(Path("unused"), engine=engine)
 
     with caplog.at_level(logging.INFO):
@@ -356,5 +411,5 @@ def test_logs_never_record_user_content_or_model_prompts(
     assert secret not in caplog.text
     assert SYSTEM_INSTRUCTION not in caplog.text
     assert "untrusted_text" not in caplog.text
-    assert engine.calls[0][0][1]["content"] not in caplog.text
+    assert engine.calls[0][0][-1]["content"] not in caplog.text
     assert "latency_ms=" in caplog.text

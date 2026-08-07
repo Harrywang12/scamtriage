@@ -26,8 +26,18 @@ struct ContentView: View {
 
                         pasteSection
 
-                        if let result = model.result {
-                            ResultCardView(result: result, onDismiss: model.dismissResult)
+                        if let preliminary = model.preliminaryResult {
+                            PreliminaryResultCardView(
+                                analysis: preliminary,
+                                language: model.outputLanguage
+                            )
+                            .id("analysisOutcome")
+                        } else if let result = model.result {
+                            ResultCardView(
+                                result: result,
+                                language: model.outputLanguage,
+                                onDismiss: model.dismissResult
+                            )
                                 .id("analysisOutcome")
                         } else if let notice = model.analysisNotice {
                             analysisNoticeView(notice)
@@ -69,9 +79,18 @@ struct ContentView: View {
                     guard notice != nil else { return }
                     withAnimation { proxy.scrollTo("analysisOutcome", anchor: .center) }
                 }
+                .onChange(of: model.preliminaryResult) { _, preliminary in
+                    guard preliminary != nil else { return }
+                    withAnimation { proxy.scrollTo("analysisOutcome", anchor: .center) }
+                }
             }
         }
         .frame(minWidth: 680, minHeight: 560)
+        .task {
+            // Load the local model while the window is idle so the first
+            // analysis does not pay model load plus analysis.
+            await model.prewarmLocalInference()
+        }
         .sheet(isPresented: $model.showsCaptureSelection) {
             CaptureSelectionView(model: model)
         }
@@ -348,7 +367,9 @@ struct ContentView: View {
                         .accessibilityIdentifier("partialMicrophoneTranscript")
                 }
                 if let result = model.microphoneAnalysisResult {
-                    ResultCardView(result: result) { model.stopMicrophoneAnalysis() }
+                    ResultCardView(result: result, language: model.outputLanguage) {
+                        model.stopMicrophoneAnalysis()
+                    }
                 }
             }
         }

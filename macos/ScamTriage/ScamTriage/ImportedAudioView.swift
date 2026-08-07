@@ -200,7 +200,7 @@ struct ImportedAudioView: View {
             }
 
             if let result = session.analysisResult {
-                ResultCardView(result: result) {
+                ResultCardView(result: result, language: model.outputLanguage) {
                     model.dismissImportedTranscriptResult()
                 }
             }
