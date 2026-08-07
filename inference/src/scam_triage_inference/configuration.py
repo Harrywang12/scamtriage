@@ -34,6 +34,9 @@ DEFAULT_KNOWLEDGE_PATH = (
     / "scam_triage"
     / "knowledge"
 )
+# OpenVINO device string. "CPU" keeps every existing deployment byte-identical;
+# "GPU.0" targets an integrated Intel GPU, "NPU" an Intel NPU.
+DEFAULT_OV_DEVICE = "CPU"
 
 
 class BackendKind(StrEnum):
@@ -62,8 +65,12 @@ class InferenceConfiguration:
     audio_pcm_chunk_bytes: int = DEFAULT_AUDIO_PCM_CHUNK_BYTES
     audio_protocol_ttl_seconds: float = DEFAULT_AUDIO_PROTOCOL_TTL_SECONDS
     audio_transcript_window_seconds: float = DEFAULT_AUDIO_TRANSCRIPT_WINDOW_SECONDS
+    device: str = DEFAULT_OV_DEVICE
+    cache_dir: Path | None = None
 
     def __post_init__(self) -> None:
+        if not self.device.strip():
+            raise ValueError("device must not be empty")
         if self.max_input_tokens <= 0:
             raise ValueError("max_input_tokens must be positive")
         if self.max_output_tokens <= 0:
@@ -85,6 +92,7 @@ class InferenceConfiguration:
 
     @classmethod
     def from_environment(cls) -> InferenceConfiguration:
+        cache_dir = os.environ.get("SCAM_TRIAGE_OV_CACHE_DIR")
         return cls(
             backend=BackendKind(os.environ.get("SCAM_TRIAGE_MODEL_BACKEND", "fake")),
             model_path=Path(
@@ -147,4 +155,6 @@ class InferenceConfiguration:
                     DEFAULT_AUDIO_TRANSCRIPT_WINDOW_SECONDS,
                 )
             ),
+            device=os.environ.get("SCAM_TRIAGE_OV_DEVICE", DEFAULT_OV_DEVICE),
+            cache_dir=Path(cache_dir).expanduser() if cache_dir else None,
         )

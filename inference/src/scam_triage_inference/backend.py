@@ -11,7 +11,11 @@ from typing import Any, Protocol, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .configuration import DEFAULT_MAX_INPUT_TOKENS, DEFAULT_MAX_OUTPUT_TOKENS
+from .configuration import (
+    DEFAULT_MAX_INPUT_TOKENS,
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    DEFAULT_OV_DEVICE,
+)
 from .knowledge import KnowledgePack
 from .models import InputEvent, InputSource, RedFlag, ScamAnalysisResult, Verdict
 
@@ -324,6 +328,8 @@ class OpenVINOModelBackend:
         max_input_tokens: int = DEFAULT_MAX_INPUT_TOKENS,
         max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
         knowledge_path: Path | None = None,
+        device: str = DEFAULT_OV_DEVICE,
+        cache_dir: Path | None = None,
         engine: GenerationEngine | None = None,
     ) -> None:
         if max_input_tokens <= 0 or max_output_tokens <= 0:
@@ -332,7 +338,9 @@ class OpenVINOModelBackend:
         self.max_input_tokens = max_input_tokens
         self.max_output_tokens = max_output_tokens
         self.knowledge_pack = KnowledgePack.load(knowledge_path) if knowledge_path else None
-        self._engine = engine or _OpenVINOEngine(model_path)
+        self._engine = engine or _OpenVINOEngine(
+            model_path, device=device, cache_dir=cache_dir
+        )
         self.last_latency_ms: float | None = None
         self.last_generation_valid: bool | None = None
         self.last_generation_attempts = 0
@@ -563,7 +571,13 @@ class _OpenVINOEngine:
         "tokenizer_config.json",
     )
 
-    def __init__(self, model_path: Path) -> None:
+    def __init__(
+        self,
+        model_path: Path,
+        *,
+        device: str = DEFAULT_OV_DEVICE,
+        cache_dir: Path | None = None,
+    ) -> None:
         missing = [name for name in self.REQUIRED_FILES if not (model_path / name).is_file()]
         if missing:
             raise FileNotFoundError(
@@ -578,13 +592,19 @@ class _OpenVINOEngine:
         # LLMPipeline holds one infer request. Concurrent generate() calls raise
         # "Infer Request is busy", so generation is serialized here.
         self._generation_lock = threading.Lock()
-        self._pipeline = ov_genai.LLMPipeline(str(model_path), "CPU")
+        # An empty mapping expands to nothing, so the default CPU path is the
+        # same call it has always been. CACHE_DIR lets OpenVINO reuse a compiled
+        # blob, which is what makes the second GPU load fast.
+        pipeline_config = {"CACHE_DIR": str(cache_dir)} if cache_dir is not None else {}
+        self._pipeline = ov_genai.LLMPipeline(str(model_path), device, **pipeline_config)
         self._tokenizer = self._pipeline.get_tokenizer()
         self._json_constraint = ov_genai.StructuredOutputConfig(
             json_schema=json.dumps(GeneratedAnalysis.model_json_schema())
         )
         LOGGER.info(
-            "OpenVINO model loaded device=CPU latency_ms=%.1f",
+            "OpenVINO model loaded device=%s cache_dir=%s latency_ms=%.1f",
+            device,
+            pipeline_config.get("CACHE_DIR", "none"),
             (time.perf_counter() - load_started) * 1_000,
         )
 

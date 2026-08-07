@@ -68,13 +68,19 @@ def create_backend(configuration: InferenceConfiguration) -> ModelBackend:
         max_input_tokens=configuration.max_input_tokens,
         max_output_tokens=configuration.max_output_tokens,
         knowledge_path=configuration.knowledge_path,
+        device=configuration.device,
+        cache_dir=configuration.cache_dir,
     )
 
 
 def create_asr_backend(configuration: InferenceConfiguration) -> ASRBackend:
     if configuration.asr_backend is ASRBackendKind.FAKE:
         return FakeASRBackend()
-    return OpenVINOWhisperBackend(configuration.asr_model_path)
+    return OpenVINOWhisperBackend(
+        configuration.asr_model_path,
+        device=configuration.device,
+        cache_dir=configuration.cache_dir,
+    )
 
 
 class InferenceServer:
@@ -420,6 +426,8 @@ def main() -> None:
         default=environment.asr_backend,
     )
     parser.add_argument("--asr-model-path", type=Path, default=environment.asr_model_path)
+    parser.add_argument("--device", default=environment.device)
+    parser.add_argument("--cache-dir", type=Path, default=environment.cache_dir)
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -434,6 +442,8 @@ def main() -> None:
         asr_max_duration_seconds=environment.asr_max_duration_seconds,
         asr_session_timeout_seconds=environment.asr_session_timeout_seconds,
         asr_transcription_timeout_seconds=environment.asr_transcription_timeout_seconds,
+        device=args.device,
+        cache_dir=args.cache_dir,
     )
 
     stop_event = threading.Event()

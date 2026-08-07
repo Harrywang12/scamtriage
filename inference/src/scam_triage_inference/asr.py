@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
+from .configuration import DEFAULT_OV_DEVICE
 from .models import (
     ASRDiagnostics,
     ASRLifecycleState,
@@ -147,9 +148,13 @@ class OpenVINOWhisperBackend:
         self,
         model_path: Path,
         *,
-        pipeline_factory: Callable[[Path, str], Any] | None = None,
+        device: str = DEFAULT_OV_DEVICE,
+        cache_dir: Path | None = None,
+        pipeline_factory: Callable[..., Any] | None = None,
     ) -> None:
         self.model_path = model_path.resolve()
+        self.device = device
+        self.cache_dir = cache_dir
         self._pipeline_factory = pipeline_factory
         self._pipeline: Any | None = None
         self._state = ASRLifecycleState.UNLOADED
@@ -251,18 +256,23 @@ class OpenVINOWhisperBackend:
                 f"local ASR model is incomplete; missing: {', '.join(missing)}"
             )
         started = time.perf_counter()
+        # An empty mapping expands to nothing, so the default CPU path is the
+        # same call it has always been.
+        config = {"CACHE_DIR": str(self.cache_dir)} if self.cache_dir is not None else {}
         if self._pipeline_factory is None:
             import openvino_genai as ov_genai  # type: ignore[import-untyped]
 
-            pipeline = ov_genai.WhisperPipeline(self.model_path, "CPU")
+            pipeline = ov_genai.WhisperPipeline(self.model_path, self.device, **config)
         else:
-            pipeline = self._pipeline_factory(self.model_path, "CPU")
+            pipeline = self._pipeline_factory(self.model_path, self.device, **config)
         self._pipeline = pipeline
         self._model_load_seconds = time.perf_counter() - started
         self._state = ASRLifecycleState.READY
         LOGGER.info(
-            "ASR model loaded backend=%s device=CPU load_seconds=%.3f",
+            "ASR model loaded backend=%s device=%s cache_dir=%s load_seconds=%.3f",
             self.name,
+            self.device,
+            config.get("CACHE_DIR", "none"),
             self._model_load_seconds,
         )
         return pipeline

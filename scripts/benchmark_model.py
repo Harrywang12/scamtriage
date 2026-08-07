@@ -15,6 +15,7 @@ from scam_triage_inference.configuration import (
     DEFAULT_MAX_INPUT_TOKENS,
     DEFAULT_MAX_OUTPUT_TOKENS,
     DEFAULT_MODEL_PATH,
+    InferenceConfiguration,
 )
 from scam_triage_inference.models import InputEvent, InputMetadata, InputSource
 
@@ -25,11 +26,14 @@ BENCHMARK_TEXT = (
 
 
 def parse_args() -> argparse.Namespace:
+    environment = InferenceConfiguration.from_environment()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-path", type=Path, default=DEFAULT_MODEL_PATH)
     parser.add_argument("--iterations", type=int, default=3)
     parser.add_argument("--max-input-tokens", type=int, default=DEFAULT_MAX_INPUT_TOKENS)
     parser.add_argument("--max-output-tokens", type=int, default=DEFAULT_MAX_OUTPUT_TOKENS)
+    parser.add_argument("--device", default=environment.device)
+    parser.add_argument("--cache-dir", type=Path, default=environment.cache_dir)
     args = parser.parse_args()
     if args.iterations <= 0:
         parser.error("--iterations must be positive")
@@ -61,6 +65,8 @@ def main() -> None:
         args.model_path,
         max_input_tokens=args.max_input_tokens,
         max_output_tokens=args.max_output_tokens,
+        device=args.device,
+        cache_dir=args.cache_dir,
     )
     load_seconds = time.perf_counter() - load_started
 
@@ -73,7 +79,8 @@ def main() -> None:
         verdicts.append(result.verdict.value)
 
     print(f"model_path={args.model_path}")
-    print("device=CPU")
+    print(f"device={args.device}")
+    print(f"cache_dir={args.cache_dir if args.cache_dir is not None else 'none'}")
     print(f"load_seconds={load_seconds:.3f}")
     print(f"iterations={args.iterations}")
     print(f"latency_ms_min={min(latencies):.1f}")
