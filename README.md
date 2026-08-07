@@ -1,8 +1,93 @@
 # Scam Triage
 
-Scam Triage is a privacy-first macOS application for reviewing suspicious text locally.
+Scam Triage is a privacy-first macOS application for reviewing suspicious text locally. Everything
+runs on-device — screen capture, OCR, browser page analysis, and the language model that classifies
+a message — with no network calls and no data leaving the machine.
 
-## Implemented phases
+## Installing (testers)
+
+**Requires an Apple Silicon Mac (M1 or later).** The packaged build is arm64-only.
+
+1. Download `ScamTriage.zip` from the project's [Releases](../../releases) page and unzip it.
+2. Drag `ScamTriage.app` to `/Applications`.
+3. **First launch will be blocked by Gatekeeper** — the app is ad-hoc signed for local testing, not
+   notarized with a paid Apple Developer account. Right-click the app → **Open** → **Open** again in
+   the dialog. (Double-clicking will silently refuse; it must be opened this way once.) If that
+   doesn't work, go to **System Settings → Privacy & Security**, scroll down, and click **Open
+   Anyway** next to the Scam Triage warning.
+4. The first time you analyze something, macOS will ask for **Screen Recording** permission (needed
+   only if you use the screen-watching feature) and, separately, **Microphone** permission if you try
+   voice-call analysis. Both are one-time, standard macOS prompts.
+
+## Using the app
+
+- **Paste Text**: paste a suspicious message and click **Analyze**. A deterministic local check runs
+  first and, for messages with real warning signs, shows a preliminary result within a second while
+  the local language model confirms it a few seconds later.
+- **Start Watching**: click **Start Watching** to monitor selected apps, windows, or browser tabs for
+  scam content as it appears on screen. A persistent menu-bar indicator shows watching is active.
+  Watching is off by default and only runs when you turn it on.
+- **Explanation language**: choose English, French, Simplified Chinese, Arabic, or Punjabi in
+  Settings; results and browser-extension messages are shown in that language.
+- A result shows the **verdict** (Scam / Suspicious / Safe / Uncertain), the specific phrases that
+  triggered it, and one concrete next step. It does not show a scam-category label — the local
+  model's category guess wasn't reliable enough run-to-run to present as fact.
+- **Pause controls** let you exclude specific apps or websites from watching; Scam Triage itself,
+  Keychain Access, and password managers are always excluded.
+
+## Browser extensions
+
+The Chrome and Safari extensions let Scam Triage look at the page you're actually viewing — the real
+DOM text and link destinations — instead of reconstructing it from a screenshot via OCR. This gets
+more accurate results, especially for phishing links, since OCR alone can't see where a link actually
+points to.
+
+**How it works:** the extension reads the visible page (text, links, form fields) entirely in your
+browser, hashes it locally, and — only while the app has **Start Watching** active — sends that page
+state to the Scam Triage app over a local native-messaging connection (never over the network). The
+app runs the same two-stage local analysis used everywhere else and sends back a verdict. If it's not
+Safe, a small banner appears directly on the page itself, automatically, without you doing anything.
+The extension popup (click the toolbar icon) is a status/control panel, not where results show up —
+use it to check the connection, trigger an immediate re-scan, or pause a specific site.
+
+**A scan does nothing if Scam Triage isn't watching.** The popup will say "Connected" even when
+watching is off, because the app itself is reachable — it's just declining to analyze anything until
+you click **Start Watching** in the app. The popup explains this directly when it happens.
+
+### Loading the Chrome extension
+
+1. Download `ScamTriage-Extension.zip` from [Releases](../../releases) (or build it yourself — see
+   below) and unzip it.
+2. Open `chrome://extensions`, enable **Developer mode** (top right).
+3. Click **Load unpacked** and select the unzipped folder.
+4. Confirm the extension ID reads `odjlembgkkdahelpkifjkjejpnioicna`.
+5. In Scam Triage, click **Start Watching**, then visit any page — the extension scans automatically.
+
+Chrome only allows extensions to install this way or through the Chrome Web Store; there's no way to
+install directly from a downloaded file without Developer Mode.
+
+### Enabling the Safari extension
+
+The Safari extension is already inside `ScamTriage.app` — there's nothing separate to install.
+
+1. Open **Safari → Settings → Extensions** and enable **Scam Triage**.
+2. Grant it permission on the sites you want to test (or **Always Allow on Every Website**).
+3. In Scam Triage, click **Start Watching**, then visit a page.
+
+### Building the extension from source
+
+```bash
+cd extension
+npm ci
+npm run build      # writes extension/dist
+```
+
+For Chrome, load `extension/dist` unpacked as above and register the native messaging host with
+`scripts/install_chrome_host_dev.sh` (full details in
+[`docs/chrome-development.md`](docs/chrome-development.md)). For Safari, sync the build into the app
+bundle with `node scripts/sync-safari-resources.mjs`, then rebuild the app.
+
+## How it works (architecture)
 
 The current implementation provides the native SwiftUI window and menu-bar interface, private
 Unix-socket IPC, configurable fake or OpenVINO inference, ScreenCaptureKit monitoring, changed-region
