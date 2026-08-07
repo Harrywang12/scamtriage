@@ -35,6 +35,21 @@ INFO OpenVINO model loaded device=GPU.0 cache_dir=C:\Users\Richard\AppData\Local
 
 The 90 per-row `INFO OpenVINO inference completed ...` lines follow it in the same file.
 
+**Two things this run's own raw directory does not contain, stated so nobody has to discover
+them:**
+
+1. **No device-name probe.** `run.log` proves the device string was `GPU.0`. It does not prove
+   what `GPU.0` is, and this machine has a second, non-Intel adapter at `GPU.1`. The mapping
+   comes from the sibling measured run on the same machine earlier the same evening, where
+   OpenVINO's own `FULL_DEVICE_NAME` reports `GPU.0 Intel(R) UHD Graphics (iGPU)` and
+   `GPU.1 NVIDIA T600 Laptop GPU (dGPU)`: see
+   `evaluation/reports/raw/intel-20260807-184319Z/environment.txt` and
+   `evaluation/reports/intel-measurement.md`. Anyone checking the Intel claim on this run alone
+   should be sent to that file.
+2. **No network-adapter capture.** The measured run in `intel-measurement.md` records adapter
+   state at start and end; this one records nothing. **The offline evidence covers that run, not
+   this one.** Nothing here supports an offline claim and the two runs must not be conflated.
+
 ## Headline numbers
 
 Binary scam detection. Positive means the predicted verdict is SCAM or SUSPICIOUS, which is the
