@@ -76,16 +76,67 @@ empty evidence list is the worst thing this UI can render.
 
 | configuration | P | R | F1 | FPR |
 |---|---:|---:|---:|---:|
-| Stage 2 on every row (what was measured) | 79.7% | 96.7% | 87.4% | **51.7%** |
-| Gate-routed, threshold 2 (what ships) | 82.9% | 47.5% | 60.4% | **20.7%** |
+| Stage 2 on every row, no knowledge (what was measured) | 79.7% | 96.7% | 87.4% | **51.7%** |
+| Stage 2 on every row, with knowledge | 91.3% | 34.4% | 50.0% | 6.9% |
+| Gate-routed, no knowledge | 82.9% | 47.5% | 60.4% | 20.7% |
 | Gate alone | 76.9% | 49.2% | 60.0% | 31.0% |
+| **Full pipeline: gate-routed and knowledge (what ships)** | **100.0%** | **21.3%** | **35.1%** | **0.0%** |
 
-Of the 28 SAFE rows, 19 never reach the model at all. Six of the nine that do are called SCAM.
+Of the 28 SAFE rows, 19 never reach the model at all.
 
-**This is not a rescue of the number.** It relocates the problem: the composed product has a
-much lower false-positive rate and a far worse recall, 47.5%, because Stage 1 discards 31 of the
-61 true scam rows before the model ever sees them. Of those 31, Stage 2 would have correctly
-flagged **30**. The gate is throwing away almost all of the model's recall.
+**This is not a rescue of the number.** It relocates the problem. The composed product has a far
+worse recall because Stage 1 discards 31 of the 61 true scam rows before the model ever sees them.
+The gate is throwing away most of the model's recall.
+
+### The production-faithful number
+
+The shipped sidecar does both things at once: it routes through the gate **and** it sends the
+knowledge pack. Every figure above covers one or the other. Composing them, with a scam the gate
+drops counted as a pipeline miss, gives the number that actually describes the product:
+
+**Precision 100.0%, recall 21.3%, F1 35.1%, false-positive rate 0.0%.**
+TP 13, FP 0, TN 29, FN 48, over 90 rows.
+
+This is computed from the per-row verdicts of the knowledge-pack run, which was given real gate
+categories and evidence on every row, so its predictions are what the sidecar would produce for
+the rows it routes. The run was repeated and reproduced its own totals exactly.
+
+**Zero false positives across all 90 rows, in all five languages.** The product as configured
+never cried wolf on this corpus. It also missed 48 of 61 scams.
+
+Where the 48 misses come from:
+
+| | rows |
+|---|---:|
+| true scam rows | 61 |
+| caught end to end | **13** |
+| dropped by Stage 1, never routed to the model | 31 |
+| routed, then cleared by the knowledge-pack model | 17 |
+
+Per language, full pipeline:
+
+| language | n | true positives available | TP | FP | P | R | F1 | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ar | 12 | 8 | 2 | 0 | 100.0% | 25.0% | 40.0% | 0.0% |
+| en | 43 | 30 | 4 | 0 | 100.0% | 13.3% | 23.5% | 0.0% |
+| fr | 12 | 8 | 3 | 0 | 100.0% | 37.5% | 54.5% | 0.0% |
+| pa | 11 | 7 | 3 | 0 | 100.0% | 42.9% | 60.0% | 0.0% |
+| zh-Hans | 12 | 8 | 1 | 0 | 100.0% | 12.5% | 22.2% | 0.0% |
+
+Precision is 100% in every language because the pipeline produces no false positives anywhere.
+**The recall spread is 7 to 30 positive rows per language and should not be read as a language
+ranking.** English is nominally the worst at 13.3%, which is the opposite of what a
+translation-quality story would predict, and is the clearest sign the differences are noise.
+
+**What the 13 caught rows have in common is the useful finding.** Twelve of the thirteen are
+government or immigration impersonation: CRA, Service Canada and IRCC messages demanding a fee or
+a document under threat of arrest, deportation or case closure, in all five languages. The
+thirteenth is a rental deposit demand, returned as SUSPICIOUS.
+
+So the shipped configuration is not a general scam detector at 21% recall. It is a **high-precision
+detector for the government-impersonation archetype**, which is plausibly the highest-stakes
+category for a newcomer to Canada, and it holds that behaviour across every supported language.
+That is a defensible thing to demonstrate. It is a very different claim from "detects scams."
 
 Because the harness ran Stage 2 unconditionally, the gate threshold can be swept without
 rerunning the model:
@@ -293,12 +344,13 @@ calls SAFE include `en-job-01`, `fr-banking-01`, `zh-government-01`, `ar-banking
 
 Two conclusions, and the second matters more than the first:
 
-1. Neither operating point is good. One over-flags, the other goes quiet on two thirds of real
-   scams. This is the same model-capacity limit seen from two directions.
+1. Neither operating point is good on its own terms. One over-flags, the other goes quiet on two
+   thirds of real scams. This is the same model-capacity limit seen from two directions.
 2. **`intel-accuracy.md` measures a prompt the product does not send.** Its numbers are real and
    correctly reported, but they describe the harness's configuration, not the sidecar's. Nothing
    in the accuracy report should be described as the shipped product's behaviour until the
-   harness and the sidecar are built the same way.
+   harness and the sidecar are built the same way. The production-faithful figures are in
+   section 3.
 
 ## 10. Recommendations for Harry
 
@@ -341,6 +393,13 @@ Ranked by value, with the cost stated. None of these are applied in this repo.
    every row. They are arithmetic on measured verdicts, not a separately measured pipeline.
 5. Corpus caveats from `intel-accuracy.md` all still apply: synthetic or reconstructed, authored
    alongside the taxonomy, no native-speaker review of the 33 non-English rows.
+6. The full-pipeline per-language recalls rest on 7 to 30 positive rows each. They separate no
+   language from any other at this sample size, and the 100% precision figures rest on 4 to 13
+   true positives per language. Neither should be quoted as a per-language result.
+7. The full-pipeline score is arithmetic composed from measured per-row verdicts, not a run of
+   the assembled Swift-plus-sidecar product. It assumes the app routes exactly as
+   `InputBroker.swift:176` reads and that the sidecar's knowledge pack matches the one on disk
+   here. No end-to-end app run was performed, because no Mac was available.
 
 ## 12. The interview answer on SUSPICIOUS
 
