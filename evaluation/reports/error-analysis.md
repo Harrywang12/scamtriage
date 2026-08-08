@@ -215,7 +215,7 @@ exactly one, one short of the escalation threshold.
 
 ## 7. Can it ever say SUSPICIOUS?
 
-**Once in 481 generations, and the one time it happened it was wrong in a different way.**
+**One distinct message in 571 generations, and that message was a real scam it downgraded.**
 
 The decoder constraint is built from `GeneratedAnalysis.model_json_schema()`
 (`backend.py:601-603`), whose verdict enum is `['SCAM', 'SUSPICIOUS', 'SAFE', 'UNCERTAIN']`
@@ -228,11 +228,16 @@ The decoder constraint is built from `GeneratedAnalysis.model_json_schema()`
 | safe-clause corpus | 90 | 0 |
 | safe-clause plus SUSPICIOUS anchor corpus | 90 | 0 |
 | **production knowledge pack corpus** | **90** | **1** |
+| **the same knowledge pack corpus, repeated** | **90** | **1** (same row) |
 | 10 hand-written borderline messages | 10 | 0 |
 | same 10 with a SUSPICIOUS anchor added | 10 | 0 |
 | same 10 with the knowledge pack enabled | 10 | 0 |
 | forced probe (system prompt demanding SUSPICIOUS) | 1 | 0 |
-| **total** | **481** | **1** |
+| **total** | **571** | **1 distinct message** |
+
+The two hits are the same row in two runs of the same configuration, which is a replication
+rather than a second occurrence. Decoding is deterministic, so this is what a reproduced result
+looks like.
 
 The ten borderline messages were written for this test, each with a real scam-shaped signal and a
 real ordinary-life reading (a landlord asking to confirm bank details, a subscription renewal
@@ -370,8 +375,9 @@ Ranked by value, with the cost stated. None of these are applied in this repo.
 4. **Do not ship the SAFE clause as written.** Measured, it trades four missed scams for two
    fewer false alarms.
 5. **Fix the corpus's SUSPICIOUS rows or the label set.** 20 rows are effectively unscoreable
-   because the model produced the label once in 481 generations. Either merge SUSPICIOUS into the
-   positive class for scoring, or accept that exact-verdict accuracy has a ceiling near 78%.
+   because the model produced the label for one distinct message in 571 generations. Either merge
+   SUSPICIOUS into the positive class for scoring, or accept that exact-verdict accuracy has a
+   ceiling near 78%.
 6. **Consider whether the model needs to rank scam type at all.** 23.3% accuracy over five labels
    the model actually uses, against nine in the corpus. It is already out of the UI.
 7. **The bank fraud alert cluster is a known, reproducible failure.** If a larger model is ever
@@ -406,9 +412,10 @@ Ranked by value, with the cost stated. None of these are applied in this repo.
 Drilled, for the question the audit flagged as unanswered:
 
 > The grammar permits all four verdicts and we verified the enum, so it is not a decoding
-> constraint. We measured it: across 481 generations, including ten messages written
-> specifically to sit on the boundary, the 1.5B model produced SUSPICIOUS once, and that one
-> case was a real scam it downgraded rather than a borderline call it got right. Adding a worked
+> constraint. We measured it: across 571 generations, including ten messages written
+> specifically to sit on the boundary, the 1.5B model produced SUSPICIOUS for exactly one
+> message, and that case was a real scam it downgraded rather than a borderline call it got
+> right. Adding a worked
 > SUSPICIOUS example to the prompt did not change it. At this size the model collapses a
 > four-way decision into SCAM or SAFE. So we treat the middle tier as a capability the interface
 > supports rather than one we have demonstrated, and we report a binary result because that is
