@@ -1,0 +1,30 @@
+# environment for intel-7b-candidate-20260808-082853Z
+captured_utc        2026-08-08T09:10:19.8776955Z
+os                  Microsoft Windows 11 Pro build 10.0.26200.0
+cpu                 11th Gen Intel(R) Core(TM) i7-11850H @ 2.50GHz
+total_ram_bytes     34073227264
+git_branch          windows-intel-lane
+git_commit          b97d4ed0e5159f8be18fb7e3cfaba030ba2016bc
+
+# model under test
+hf_repo             OpenVINO/Qwen2.5-7B-Instruct-int4-ov
+hf_revision         51f38f02586876c08ca2a604224da20ea61685b8
+local_path          C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-7b-int4-ov
+model_files         16 files, 4482725445 bytes
+incl_hf_metadata    35 files, 4482729980 bytes
+
+# versions and devices
+python              3.12.13
+openvino            2026.2.1-21919-ede283a88e3-releases/2026/2
+device CPU            11th Gen Intel(R) Core(TM) i7-11850H @ 2.50GHz
+device GPU.0          Intel(R) UHD Graphics (iGPU)
+device GPU.1          NVIDIA T600 Laptop GPU (dGPU)
+
+# adapters at capture time
+adapter             Wi-Fi = Up
+adapter             Bluetooth Network Connection = Disconnected
+adapter             Ethernet = Disconnected
+
+# note: these runs make NO offline claim. The Hugging Face API was queried this session to
+# establish that no official Qwen2.5-3B-Instruct OpenVINO build exists and to verify the 7B
+# revision above. Zero-egress evidence for the product is in intel-measurement.md.

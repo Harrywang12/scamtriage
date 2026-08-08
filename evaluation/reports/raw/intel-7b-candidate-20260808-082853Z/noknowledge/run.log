@@ -1,0 +1,140 @@
+# run_id             intel-7b-candidate-20260808-082853Z/noknowledge
+# mode               noknowledge
+# started_utc        2026-08-08T08:29:47.0462031Z
+# git_commit         78fba39516f2245e9113acd23845201ceca3cb23
+# git_branch         windows-intel-lane
+# model_path         C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-7b-int4-ov
+# env                SCAM_TRIAGE_OV_DEVICE=GPU.0 SCAM_TRIAGE_OV_CACHE_DIR=C:\Users\Richard\AppData\Local\scamtriage\ov_cache_7b SCAM_TRIAGE_EVAL_KNOWLEDGE=
+# command            "C:\Users\Richard\Projects\the intel ai competition\prototype\.venv\Scripts\python.exe" C:\Users\Richard\AppData\Local\Temp\claude\C--Projects-scamtriage\22afa1e0-4e42-4f96-a913-8afaccfafec1\scratchpad\run_candidate_eval.py --dataset C:\Projects\scamtriage\evaluation\corpus.jsonl --audio-dataset C:\Projects\scamtriage\evaluation\audio-corpus.jsonl --stage1-runner C:\Projects\scamtriage\scripts\windows_stage1_runner.cmd --backend openvino --model-path C:\Users\Richard\Projects\the intel ai competition\prototype\models\qwen2.5-7b-int4-ov --output-dir C:\Projects\scamtriage\evaluation\reports\raw\intel-7b-candidate-20260808-082853Z\noknowledge
+# net_adapters_start Wi-Fi=Up; Bluetooth Network Connection=Disconnected; Ethernet=Disconnected
+# ---- raw stdout and stderr below this line ----
+INFO evaluation harness bound to device=GPU.0 cache_dir=C:\Users\Richard\AppData\Local\scamtriage\ov_cache_7b knowledge=off
+INFO OpenVINO model loaded device=GPU.0 cache_dir=C:\Users\Richard\AppData\Local\scamtriage\ov_cache_7b latency_ms=2478.9
+INFO OpenVINO inference completed latency_ms=15180.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7047.5 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6491.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6760.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6888.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6335.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6725.1 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6644.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6937.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6854.3 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6610.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6691.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6583.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6135.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6886.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6953.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6399.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8561.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8037.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=9900.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7197.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7184.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7213.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7641.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7817.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6997.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7992.2 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7217.3 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7153.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7554.2 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8182.5 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7546.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8145.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8122.1 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7625.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7185.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7160.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8104.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7347.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7162.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7826.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7217.1 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7441.1 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7636.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7532.5 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6796.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8735.3 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7642.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6811.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7579.2 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6931.2 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6972.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7935.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6802.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6416.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7717.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7926.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8263.1 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8497.5 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7939.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8128.3 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8806.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8346.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7909.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6664.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6901.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6849.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7799.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7639.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6995.5 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7413.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6716.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=6722.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7806.2 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8288.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8261.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8321.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8519.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8520.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=9173.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=7171.2 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=8302.6 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=11197.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=12494.0 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=9902.1 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=10785.4 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=11860.8 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=12093.7 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=9836.9 attempts=1 valid=True
+INFO OpenVINO inference completed latency_ms=12160.2 attempts=1 valid=True
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.013 audio_duration_seconds=5.218 chunk_count=7 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=0 score=0 escalated=False low_input_confidence=False model_result=False uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.016 audio_duration_seconds=5.816 chunk_count=8 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=4 score=6 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.015 audio_duration_seconds=5.816 chunk_count=8 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=4 score=6 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.013 audio_duration_seconds=5.207 chunk_count=7 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=0 score=0 escalated=False low_input_confidence=False model_result=False uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.010 audio_duration_seconds=4.249 chunk_count=6 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=0 score=0 escalated=False low_input_confidence=False model_result=False uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.013 audio_duration_seconds=5.561 chunk_count=8 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=1 score=1 escalated=False low_input_confidence=False model_result=False uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.021 audio_duration_seconds=7.767 chunk_count=11 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=0 score=0 escalated=False low_input_confidence=False model_result=False uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.012 audio_duration_seconds=4.897 chunk_count=7 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=4 score=6 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.009 audio_duration_seconds=3.518 chunk_count=5 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=2 score=3 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.011 audio_duration_seconds=4.632 chunk_count=7 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=2 score=3 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.013 audio_duration_seconds=5.245 chunk_count=7 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=4 score=6 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.007 audio_duration_seconds=3.518 chunk_count=5 cancelled=false timed_out=false uncertain=True
+INFO Vishing analysis completed session_present=true categories=0 score=0 escalated=False low_input_confidence=True model_result=True uncertain=True
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.008 audio_duration_seconds=3.042 chunk_count=4 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=4 score=6 escalated=True low_input_confidence=False model_result=True uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.025 audio_duration_seconds=11.013 chunk_count=15 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=0 score=0 escalated=False low_input_confidence=False model_result=False uncertain=False
+INFO ASR completed backend=fake state=completed model_load_seconds=0.0 transcription_seconds=0.011 audio_duration_seconds=4.632 chunk_count=7 cancelled=false timed_out=false uncertain=False
+INFO Vishing analysis completed session_present=true categories=2 score=3 escalated=True low_input_confidence=False model_result=True uncertain=False
+examples=90
+failed_examples=52
+json_report=C:\Projects\scamtriage\evaluation\reports\raw\intel-7b-candidate-20260808-082853Z\noknowledge\evaluation-report.json
+markdown_report=C:\Projects\scamtriage\evaluation\reports\raw\intel-7b-candidate-20260808-082853Z\noknowledge\evaluation-report.md
+# ---- end ----
+# ended_utc          2026-08-08T08:41:43.3194029Z
+# exit_code          0
+# net_adapters_end   Wi-Fi=Up; Bluetooth Network Connection=Disconnected; Ethernet=Disconnected
