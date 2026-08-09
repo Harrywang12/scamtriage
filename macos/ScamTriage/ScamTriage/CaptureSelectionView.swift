@@ -10,7 +10,7 @@ struct CaptureSelectionView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Choose What to Watch")
-                        .font(.title2.weight(.bold))
+                        .font(.title2.weight(.semibold))
                     Text("Select the smallest useful area to protect your privacy.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -27,13 +27,10 @@ struct CaptureSelectionView: View {
 
             Picker("Capture source", selection: $model.captureMode) {
                 ForEach(CaptureMode.allCases) { mode in
-                    Label(mode.title, systemImage: mode.systemImage).tag(mode)
+                    Text(mode.title).tag(mode)
                 }
             }
             .pickerStyle(.radioGroup)
-            .padding(16)
-            .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).stroke(ScamTriagePalette.hairline) }
 
             if model.captureMode == .multipleDisplays {
                 displayList
@@ -51,7 +48,7 @@ struct CaptureSelectionView: View {
                 Button {
                     Task { await model.confirmCaptureSelection() }
                 } label: {
-                    Label("Choose Content", systemImage: "rectangle.on.rectangle")
+                    Text("Choose Content")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(ScamTriagePalette.brand)
@@ -76,7 +73,6 @@ struct CaptureSelectionView: View {
                 ForEach(model.availableDisplays) { display in
                     Toggle(isOn: displayBinding(display.id)) {
                         HStack {
-                            Image(systemName: "display")
                             Text(display.name)
                             Spacer()
                             Text("\(display.width) x \(display.height)")

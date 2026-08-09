@@ -1,24 +1,27 @@
 import SwiftUI
 
 enum ScamTriagePalette {
-    static let brand = Color(red: 0.145, green: 0.388, blue: 0.922)
-    static let safe = Color(red: 0.145, green: 0.529, blue: 0.314)
-    static let warning = Color(red: 0.788, green: 0.478, blue: 0.063)
-    static let danger = Color(red: 0.784, green: 0.267, blue: 0.267)
-    static let uncertain = Color(red: 0.392, green: 0.455, blue: 0.545)
+    static let brand = Color(red: 0.20, green: 0.34, blue: 0.78)
+    static let safe = Color(red: 0.16, green: 0.48, blue: 0.31)
+    static let warning = Color(red: 0.70, green: 0.42, blue: 0.08)
+    static let danger = Color(red: 0.72, green: 0.22, blue: 0.23)
+    static let uncertain = Color(red: 0.39, green: 0.43, blue: 0.50)
 
     static let canvas = Color(nsColor: .windowBackgroundColor)
     static let sidebar = Color(nsColor: .underPageBackgroundColor)
     static let card = Color(nsColor: .controlBackgroundColor)
     static let elevatedCard = Color(nsColor: .textBackgroundColor)
     static let hairline = Color(nsColor: .separatorColor)
+    static let quietFill = Color.primary.opacity(0.035)
 }
 
+/// A single neutral grouping surface. The interface intentionally avoids
+/// stacking or nesting these: typography and dividers do most of the work.
 struct SurfaceCard<Content: View>: View {
     private let content: Content
     private let padding: CGFloat
 
-    init(padding: CGFloat = 20, @ViewBuilder content: () -> Content) {
+    init(padding: CGFloat = 22, @ViewBuilder content: () -> Content) {
         self.padding = padding
         self.content = content()
     }
@@ -27,10 +30,10 @@ struct SurfaceCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 16))
+            .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(ScamTriagePalette.hairline.opacity(0.7), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(ScamTriagePalette.hairline.opacity(0.55), lineWidth: 0.5)
             }
     }
 }
@@ -47,17 +50,17 @@ struct PageHeading: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 6) {
             if let eyebrow {
                 Text(eyebrow.uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(1.2)
-                    .foregroundStyle(ScamTriagePalette.brand)
+                    .font(.caption2.weight(.semibold))
+                    .tracking(0.9)
+                    .foregroundStyle(.tertiary)
             }
             Text(title)
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 28, weight: .semibold))
             Text(detail)
-                .font(.body)
+                .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -78,25 +81,20 @@ struct StatusPill: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            if let systemImage {
-                Image(systemName: systemImage)
-            } else {
-                Circle()
-                    .fill(color)
-                    .frame(width: 8, height: 8)
-            }
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
             Text(title)
                 .lineLimit(1)
         }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(color)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(color.opacity(0.11), in: Capsule())
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
     }
 }
 
+/// Kept for compact action surfaces outside the home screen. It is a plain
+/// row rather than the former icon-tile feature card.
 struct FeatureActionCard: View {
     let title: String
     let detail: String
@@ -106,38 +104,24 @@ struct FeatureActionCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 16) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 42, height: 42)
-                    .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 11))
-
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.headline)
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(.primary)
                     Text(detail)
-                        .font(.callout)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
-
-                Spacer(minLength: 0)
-
-                Image(systemName: "arrow.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(tint)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .padding(18)
-            .frame(maxWidth: .infinity, minHeight: 168, alignment: .leading)
-            .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 16))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(ScamTriagePalette.hairline.opacity(0.7), lineWidth: 1)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -151,16 +135,15 @@ struct InformationRow: View {
     var trailing: String? = nil
 
     var body: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.callout.weight(.semibold))
+                    .font(.callout.weight(.medium))
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -169,10 +152,11 @@ struct InformationRow: View {
             Spacer()
             if let trailing {
                 Text(trailing)
-                    .font(.callout.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
             }
         }
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }
@@ -182,12 +166,73 @@ struct SignalBadge: View {
     let systemImage: String
 
     var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(ScamTriagePalette.warning)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background(ScamTriagePalette.warning.opacity(0.1), in: Capsule())
+        HStack(spacing: 6) {
+            Circle()
+                .fill(ScamTriagePalette.warning)
+                .frame(width: 5, height: 5)
+            Text(title)
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
+    }
+}
+
+struct UnderlineTab<Value: Hashable>: Identifiable {
+    let value: Value
+    let title: String
+    var id: String { title }
+}
+
+struct UnderlineTabPicker<Value: Hashable>: View {
+    @Binding var selection: Value
+    let tabs: [UnderlineTab<Value>]
+
+    var body: some View {
+        HStack(spacing: 28) {
+            ForEach(tabs) { tab in
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        selection = tab.value
+                    }
+                } label: {
+                    VStack(spacing: 9) {
+                        Text(tab.title)
+                            .font(.callout.weight(selection == tab.value ? .semibold : .regular))
+                            .foregroundStyle(selection == tab.value ? .primary : .secondary)
+                        Rectangle()
+                            .fill(selection == tab.value ? ScamTriagePalette.brand : .clear)
+                            .frame(height: 2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer(minLength: 0)
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(ScamTriagePalette.hairline.opacity(0.55))
+                .frame(height: 0.5)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct QuietMetric: View {
+    let label: String
+    let value: String
+    var color: Color = .primary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(color)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -203,10 +248,10 @@ extension Verdict {
 
     var interfaceIcon: String {
         switch self {
-        case .scam: "exclamationmark.octagon.fill"
-        case .suspicious: "exclamationmark.triangle.fill"
-        case .safe: "checkmark.shield.fill"
-        case .uncertain: "questionmark.diamond.fill"
+        case .scam: "exclamationmark"
+        case .suspicious: "exclamationmark"
+        case .safe: "checkmark"
+        case .uncertain: "questionmark"
         }
     }
 }

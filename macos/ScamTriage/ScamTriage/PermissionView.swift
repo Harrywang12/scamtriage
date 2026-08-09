@@ -4,12 +4,10 @@ struct PermissionView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            Image(systemName: "rectangle.inset.filled.and.person.filled")
-                .font(.system(size: 28))
-                .foregroundStyle(ScamTriagePalette.warning)
-                .frame(width: 36)
-
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(ScamTriagePalette.warning)
+                .frame(width: 3)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Allow Screen Recording")
                     .font(.headline)
@@ -26,11 +24,15 @@ struct PermissionView: View {
                 }
                 .padding(.top, 4)
             }
+            .padding(18)
         }
-        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ScamTriagePalette.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).stroke(ScamTriagePalette.warning.opacity(0.25)) }
+        .background(ScamTriagePalette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(ScamTriagePalette.hairline, lineWidth: 0.5)
+        }
         .accessibilityIdentifier("screenRecordingPermissionView")
     }
 }

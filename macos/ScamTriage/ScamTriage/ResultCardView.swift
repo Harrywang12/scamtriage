@@ -6,106 +6,157 @@ struct ResultCardView: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 15) {
-                Image(systemName: result.verdict.interfaceIcon)
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(result.verdict.interfaceColor)
-                    .frame(width: 50, height: 50)
-                    .background(result.verdict.interfaceColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(result.verdict.interfaceColor)
+                .frame(width: 3)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(result.verdict.displayName)
-                        .font(.caption.weight(.bold))
-                        .tracking(1)
-                        .foregroundStyle(result.verdict.interfaceColor)
-                        .textCase(.uppercase)
-                    Text(resultTitle)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                    if result.verdict == .safe {
-                        Text("No strong indicators were found. This is not a guarantee of safety.")
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(22)
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: 24) {
+                    if !result.redFlags.isEmpty {
+                        redFlags
+                    }
+
+                    if !result.gateCategories.isEmpty {
+                        signals
+                    }
+
+                    nextStep
+                    metadata
+                }
+                .padding(22)
+            }
+        }
+        .background(ScamTriagePalette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(ScamTriagePalette.hairline, lineWidth: 0.5)
+        }
+        .accessibilityIdentifier("analysisResultCard")
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(result.verdict.displayName)
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(result.verdict.interfaceColor)
+                    .textCase(.uppercase)
+
+                Text(resultTitle)
+                    .font(.title2.weight(.semibold))
+
+                if result.verdict == .safe {
+                    Text("No strong indicators were found. This is not a guarantee of safety.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss result")
+            .accessibilityLabel("Dismiss result")
+        }
+    }
+
+    private var redFlags: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionTitle("Why this looks suspicious")
+
+            ForEach(Array(result.redFlags.prefix(3).enumerated()), id: \.offset) { item in
+                HStack(alignment: .top, spacing: 16) {
+                    Text(String(format: "%02d", item.offset + 1))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 24, alignment: .leading)
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 8) {
+                            if let start = item.element.startSeconds {
+                                Text(formatTime(start))
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    .foregroundStyle(result.verdict.interfaceColor)
+                            }
+                            Text("“\(item.element.quote)”")
+                                .font(.body.weight(.medium))
+                                .textSelection(.enabled)
+                        }
+                        Text(item.element.localizedReason(for: language))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 }
-
-                Spacer()
-
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .frame(width: 26, height: 26)
-                        .background(.secondary.opacity(0.08), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Dismiss result")
-                .accessibilityLabel("Dismiss result")
             }
-            .padding(22)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 22) {
-                if !result.redFlags.isEmpty {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Why this looks suspicious")
-                            .font(.headline)
-
-                        ForEach(Array(result.redFlags.prefix(3).enumerated()), id: \.offset) { item in
-                            redFlagRow(number: item.offset + 1, flag: item.element)
-                        }
-                    }
-                }
-
-                if !result.gateCategories.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Signals detected")
-                            .font(.subheadline.weight(.semibold))
-                        FlowLayout(spacing: 7) {
-                            ForEach(result.gateCategories, id: \.self) { category in
-                                SignalBadge(title: signalTitle(category), systemImage: signalIcon(category))
-                            }
-                        }
-                        Text("Several warning signals were found, so Scam Triage performed a deeper local AI analysis.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Recommended next step")
-                        .font(.subheadline.weight(.semibold))
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "arrow.right.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(ScamTriagePalette.brand)
-                        Text(result.localizedNextStep(for: language))
-                            .font(.body.weight(.medium))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(15)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(ScamTriagePalette.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-                }
-
-                HStack(spacing: 22) {
-                    metadata(label: "Source", value: sourceTitle)
-                    metadata(label: "Confidence", value: result.confidence.formatted(.percent.precision(.fractionLength(0))))
-                    metadata(label: "Language", value: result.language.uppercased())
-                    Spacer()
-                    Label("Analyzed locally", systemImage: "lock.fill")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(ScamTriagePalette.safe)
-                }
-            }
-            .padding(22)
         }
-        .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 16))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(result.verdict.interfaceColor.opacity(0.38), lineWidth: 1)
+    }
+
+    private var signals: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle("Signals detected")
+            Text(result.gateCategories.map(signalTitle).joined(separator: "  ·  "))
+                .font(.callout.weight(.medium))
+            Text("Several warning signals were found, so Scam Triage performed a deeper local analysis.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .accessibilityIdentifier("analysisResultCard")
+    }
+
+    private var nextStep: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle("Recommended next step")
+            Text(result.localizedNextStep(for: language))
+                .font(.body.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(ScamTriagePalette.brand)
+                        .frame(width: 2)
+                }
+        }
+    }
+
+    private var metadata: some View {
+        HStack(spacing: 20) {
+            metadataItem(label: "Source", value: sourceTitle)
+            metadataItem(label: "Confidence", value: result.confidence.formatted(.percent.precision(.fractionLength(0))))
+            metadataItem(label: "Language", value: result.language.uppercased())
+            Spacer()
+            Text("Analyzed locally")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 2)
+    }
+
+    private func sectionTitle(_ title: LocalizedStringResource) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+    }
+
+    private func metadataItem(label: LocalizedStringResource, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            Text(value)
+                .font(.caption.weight(.medium))
+        }
     }
 
     private var resultTitle: String {
@@ -117,9 +168,7 @@ struct ResultCardView: View {
             case .uncertain: return "There is not enough information"
             }
         }
-        return result.scamType
-            .replacingOccurrences(of: "_", with: " ")
-            .localizedCapitalized
+        return result.scamType.replacingOccurrences(of: "_", with: " ").localizedCapitalized
     }
 
     private var sourceTitle: String {
@@ -130,42 +179,6 @@ struct ResultCardView: View {
         case .manualScan: "Manual scan"
         case .browserDOMReservedForFutureUse: "Browser"
         case .audioTranscriptReservedForFutureUse: "Voice transcript"
-        }
-    }
-
-    private func metadata(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.callout.weight(.semibold))
-        }
-    }
-
-    private func redFlagRow(number: Int, flag: RedFlag) -> some View {
-        HStack(alignment: .top, spacing: 13) {
-            Text(String(number))
-                .font(.caption.weight(.bold))
-                .foregroundStyle(result.verdict.interfaceColor)
-                .frame(width: 24, height: 24)
-                .background(result.verdict.interfaceColor.opacity(0.1), in: Circle())
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    if let start = flag.startSeconds {
-                        Text(formatTime(start))
-                            .font(.caption.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(result.verdict.interfaceColor)
-                    }
-                    Text("“\(flag.quote)”")
-                        .font(.body.weight(.semibold))
-                        .textSelection(.enabled)
-                }
-                Text(flag.localizedReason(for: language))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
         }
     }
 
@@ -187,20 +200,6 @@ struct ResultCardView: View {
         default: raw.replacingOccurrences(of: "_", with: " ").localizedCapitalized
         }
     }
-
-    private func signalIcon(_ raw: String) -> String {
-        switch raw.lowercased() {
-        case "money", "payment": "dollarsign.circle.fill"
-        case "urgency": "clock.badge.exclamationmark.fill"
-        case "authority", "impersonation": "building.columns.fill"
-        case "credential": "key.fill"
-        case "link": "link"
-        case "threat": "exclamationmark.bubble.fill"
-        case "secrecy": "person.fill.questionmark"
-        case "remote_access": "desktopcomputer.trianglebadge.exclamationmark"
-        default: "exclamationmark.triangle.fill"
-        }
-    }
 }
 
 struct PreliminaryResultCardView: View {
@@ -208,17 +207,16 @@ struct PreliminaryResultCardView: View {
     let language: AppLanguage
 
     var body: some View {
-        SurfaceCard(padding: 22) {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(ScamTriagePalette.warning)
+                .frame(width: 3)
+
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "sparkle.magnifyingglass")
-                        .font(.title2)
-                        .foregroundStyle(ScamTriagePalette.warning)
-                        .frame(width: 46, height: 46)
-                        .background(ScamTriagePalette.warning.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-                    VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("Signals detected")
-                            .font(.title3.weight(.semibold))
+                            .font(.headline)
                         Text("Checking these warning signs with local AI…")
                             .font(.callout)
                             .foregroundStyle(.secondary)
@@ -228,77 +226,25 @@ struct PreliminaryResultCardView: View {
                         .controlSize(.small)
                 }
 
-                if !analysis.redFlags.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(analysis.redFlags) { flag in
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(ScamTriagePalette.warning)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("“\(flag.quote)”")
-                                        .font(.body.weight(.semibold))
-                                        .textSelection(.enabled)
-                                    Text(flag.localizedReason(for: language))
-                                        .font(.callout)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                ForEach(analysis.redFlags) { flag in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("“\(flag.quote)”")
+                            .font(.body.weight(.medium))
+                            .textSelection(.enabled)
+                        Text(flag.localizedReason(for: language))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
+            .padding(22)
         }
+        .background(ScamTriagePalette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(ScamTriagePalette.warning.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(ScamTriagePalette.hairline, lineWidth: 0.5)
         }
         .accessibilityIdentifier("preliminaryResultCard")
-    }
-}
-
-private struct FlowLayout: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) -> CGSize {
-        let result = layout(proposal: proposal, subviews: subviews)
-        return result.size
-    }
-
-    func placeSubviews(
-        in bounds: CGRect,
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) {
-        let result = layout(proposal: ProposedViewSize(width: bounds.width, height: proposal.height), subviews: subviews)
-        for (index, point) in result.points.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
-        }
-    }
-
-    private func layout(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, points: [CGPoint]) {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var points: [CGPoint] = []
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
-                x = 0
-                y += rowHeight + spacing
-                rowHeight = 0
-            }
-            points.append(CGPoint(x: x, y: y))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
-
-        return (CGSize(width: maxWidth.isFinite ? maxWidth : x, height: y + rowHeight), points)
     }
 }

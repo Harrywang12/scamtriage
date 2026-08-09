@@ -11,7 +11,7 @@ private enum AppDestination: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: LocalizedStringResource {
+    var title: String {
         switch self {
         case .home: "Home"
         case .protect: "Protect"
@@ -24,39 +24,35 @@ private enum AppDestination: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .home: "house.fill"
-        case .protect: "shield.lefthalf.filled"
+        case .home: "house"
+        case .protect: "shield"
         case .analyze: "viewfinder"
         case .voice: "waveform"
-        case .privacy: "lock.shield.fill"
-        case .settings: "gearshape.fill"
+        case .privacy: "lock"
+        case .settings: "gearshape"
         }
     }
 }
 
 struct ContentView: View {
     @ObservedObject var model: AppModel
-    @State private var selection: AppDestination? = .home
+    @State private var selection: AppDestination = .home
 
     var body: some View {
         NavigationSplitView {
             sidebar
-                .navigationSplitViewColumnWidth(min: 202, ideal: 224, max: 260)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 232)
         } detail: {
             VStack(spacing: 0) {
                 globalHeader
-                if model.monitoringSessionActive {
-                    monitoringBanner
-                }
-                if model.isAudioSessionActive {
-                    audioActivityBanner
-                }
+                if model.monitoringSessionActive { monitoringBar }
+                if model.isAudioSessionActive { audioBar }
                 page
             }
             .background(ScamTriagePalette.canvas)
         }
         .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: 980, minHeight: 680)
+        .frame(minWidth: 960, minHeight: 670)
         .task { await model.prewarmLocalInference() }
         .sheet(isPresented: $model.showsCaptureSelection) {
             CaptureSelectionView(model: model)
@@ -67,81 +63,95 @@ struct ContentView: View {
     }
 
     private var sidebar: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 11) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(ScamTriagePalette.brand.gradient, in: RoundedRectangle(cornerRadius: 11))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Scam Triage")
-                        .font(.headline)
-                    Text("On-device safety")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(ScamTriagePalette.brand)
+                    .frame(width: 11, height: 11)
+                Text("Scam Triage")
+                    .font(.system(size: 15, weight: .semibold))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 18)
-            .padding(.bottom, 16)
+            .padding(.horizontal, 20)
+            .padding(.top, 22)
+            .padding(.bottom, 26)
 
-            List(selection: $selection) {
-                Section {
-                    ForEach(AppDestination.allCases.filter { $0 != .settings }) { destination in
-                        NavigationLink(value: destination) {
-                            Label(destination.title, systemImage: destination.icon)
-                                .font(.callout.weight(.medium))
-                                .padding(.vertical, 5)
-                        }
-                    }
-                }
-
-                Section {
-                    NavigationLink(value: AppDestination.settings) {
-                        Label(AppDestination.settings.title, systemImage: AppDestination.settings.icon)
-                            .font(.callout.weight(.medium))
-                            .padding(.vertical, 5)
-                    }
+            VStack(spacing: 4) {
+                ForEach(AppDestination.allCases.filter { $0 != .settings }) { destination in
+                    sidebarButton(destination)
                 }
             }
-            .listStyle(.sidebar)
+            .padding(.horizontal, 10)
 
-            VStack(alignment: .leading, spacing: 9) {
-                Label("Local AI ready", systemImage: "cpu.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(ScamTriagePalette.safe)
-                Text("OpenVINO • No cloud\nNothing saved by default")
+            Spacer()
+
+            Divider()
+                .padding(.horizontal, 18)
+                .padding(.bottom, 8)
+
+            sidebarButton(.settings)
+                .padding(.horizontal, 10)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("ON THIS MAC")
+                    .font(.caption2.weight(.semibold))
+                    .tracking(0.7)
+                    .foregroundStyle(.tertiary)
+                Text("Local processing · No cloud")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .lineSpacing(2)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ScamTriagePalette.safe.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
-            .padding(12)
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 18)
         }
         .background(ScamTriagePalette.sidebar)
     }
 
+    private func sidebarButton(_ destination: AppDestination) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.14)) { selection = destination }
+        } label: {
+            HStack(spacing: 11) {
+                Image(systemName: destination.icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 19)
+                    .foregroundStyle(selection == destination ? ScamTriagePalette.brand : .secondary)
+                Text(destination.title)
+                    .font(.callout.weight(selection == destination ? .semibold : .regular))
+                Spacer()
+            }
+            .foregroundStyle(selection == destination ? .primary : .secondary)
+            .padding(.horizontal, 11)
+            .frame(height: 38)
+            .background(
+                selection == destination ? ScamTriagePalette.brand.opacity(0.09) : .clear,
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(destination.title)
+    }
+
     private var globalHeader: some View {
         HStack(spacing: 14) {
-            StatusPill(
-                statusTitle,
-                color: statusColor,
-                systemImage: model.isWatchingActive ? "eye.fill" : nil
-            )
-            .accessibilityIdentifier("statusIndicator")
+            StatusPill(statusTitle, color: statusColor)
+                .accessibilityIdentifier("statusIndicator")
 
             if model.monitoringSessionActive {
                 Text(selectionSummary)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
 
             Spacer()
+
+            Text("Offline")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+
+            Divider().frame(height: 16)
 
             Menu {
                 Picker("Explanation language", selection: $model.outputLanguage) {
@@ -150,96 +160,89 @@ struct ContentView: View {
                     }
                 }
             } label: {
-                Label(model.outputLanguage.displayName, systemImage: "globe")
-                    .font(.callout.weight(.medium))
+                HStack(spacing: 5) {
+                    Text(model.outputLanguage.displayName)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
             .accessibilityLabel("Language")
-
-            Text("Offline")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(.secondary.opacity(0.08), in: Capsule())
         }
         .padding(.horizontal, 24)
-        .frame(height: 58)
+        .frame(height: 52)
         .background(ScamTriagePalette.canvas)
         .overlay(alignment: .bottom) { Divider() }
     }
 
     @ViewBuilder
     private var page: some View {
-        switch selection ?? .home {
-        case .home:
-            HomePage(model: model, navigate: navigate)
-        case .protect:
-            ProtectPage(model: model)
-        case .analyze:
-            AnalyzePage(model: model)
-        case .voice:
-            VoicePage(model: model)
-        case .privacy:
-            PrivacyPage(model: model)
-        case .settings:
-            SettingsDashboardView(model: model)
+        switch selection {
+        case .home: HomePage(model: model, navigate: navigate)
+        case .protect: ProtectPage(model: model)
+        case .analyze: AnalyzePage(model: model)
+        case .voice: VoicePage(model: model)
+        case .privacy: PrivacyPage(model: model)
+        case .settings: SettingsDashboardView(model: model)
         }
     }
 
-    private var monitoringBanner: some View {
+    private var monitoringBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: model.capturePaused ? "pause.circle.fill" : "eye.circle.fill")
-                .font(.title3)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.capturePaused ? "Protection paused" : "Screen protection is active")
-                    .font(.callout.weight(.semibold))
-                Text(model.capturePaused ? "No screen content is being captured." : selectionSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Circle()
+                .fill(model.capturePaused ? ScamTriagePalette.warning : ScamTriagePalette.safe)
+                .frame(width: 7, height: 7)
+            Text(model.capturePaused ? "Protection paused" : "Protection active")
+                .font(.caption.weight(.semibold))
+            Text(model.capturePaused ? "Screen capture is stopped." : selectionSummary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             Spacer()
             if model.capturePaused {
                 Button("Resume") { Task { await model.startWatching() } }
+                    .buttonStyle(.borderless)
             } else {
                 Button("Pause") { Task { await model.pause() } }
+                    .buttonStyle(.borderless)
             }
             Button("Stop", role: .destructive) { Task { await model.stop() } }
+                .buttonStyle(.borderless)
         }
         .padding(.horizontal, 24)
-        .frame(height: 50)
-        .background((model.capturePaused ? ScamTriagePalette.warning : ScamTriagePalette.safe).opacity(0.09))
+        .frame(height: 38)
+        .background(ScamTriagePalette.quietFill)
         .overlay(alignment: .bottom) { Divider() }
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("persistentWatchingIndicator")
     }
 
-    private var audioActivityBanner: some View {
+    private var audioBar: some View {
         HStack(spacing: 10) {
             Circle()
                 .fill(model.audioPrivacyDiagnostics.microphoneActive ? ScamTriagePalette.danger : ScamTriagePalette.brand)
-                .frame(width: 9, height: 9)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.audioPrivacyDiagnostics.microphoneActive ? "Microphone active" : "Voice analysis active")
-                    .font(.callout.weight(.semibold))
-                Text("Processed locally • \(formatTime(model.audioPrivacyDiagnostics.durationSeconds))")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+                .frame(width: 7, height: 7)
+            Text(model.audioPrivacyDiagnostics.microphoneActive ? "Microphone active" : "Voice analysis active")
+                .font(.caption.weight(.semibold))
+            Text("Local · \(formatTime(model.audioPrivacyDiagnostics.durationSeconds))")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
             Spacer()
             Button("Stop audio", role: .destructive) { model.stopAudioAnalysis() }
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier("stopAudioAnalysisButton")
         }
         .padding(.horizontal, 24)
-        .frame(height: 50)
-        .background(ScamTriagePalette.danger.opacity(0.08))
+        .frame(height: 38)
+        .background(ScamTriagePalette.quietFill)
         .overlay(alignment: .bottom) { Divider() }
         .accessibilityIdentifier("persistentAudioIndicator")
     }
 
     private func navigate(_ destination: AppDestination) {
-        withAnimation(.easeInOut(duration: 0.18)) { selection = destination }
+        withAnimation(.easeOut(duration: 0.14)) { selection = destination }
     }
 
     private var statusTitle: String {
@@ -250,7 +253,7 @@ struct ContentView: View {
         case .paused: "Paused"
         case .loadingModel: "Loading local AI"
         case .processing: "Analyzing locally"
-        case .warning: "Review this result"
+        case .warning: "Review result"
         case .error: "Action needed"
         }
     }
@@ -269,7 +272,7 @@ struct ContentView: View {
         let names = model.captureSelection.applicationNames
             + model.captureSelection.windowTitles
             + model.captureSelection.displayNames
-        return names.isEmpty ? "Selected content is monitored locally" : names.joined(separator: ", ")
+        return names.isEmpty ? "Selected content only" : names.joined(separator: ", ")
     }
 
     private func formatTime(_ seconds: Double) -> String {
@@ -288,9 +291,9 @@ private struct PageContainer<Content: View>: View {
     var body: some View {
         ScrollView {
             content
-                .frame(maxWidth: 980, alignment: .leading)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 30)
+                .frame(maxWidth: 900, alignment: .leading)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 32)
                 .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
@@ -303,76 +306,54 @@ private struct HomePage: View {
 
     var body: some View {
         PageContainer {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 26) {
                 PageHeading(
-                    greeting,
-                    detail: "Check messages, webpages, voice notes, and calls without sending private content off your Mac.",
-                    eyebrow: "Private protection"
+                    "Scam Triage",
+                    detail: "Private checks for messages, webpages, recordings, and calls."
                 )
 
-                protectionHero
+                protectionStage
 
-                Text("Check something now")
-                    .font(.title3.weight(.semibold))
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                    FeatureActionCard(
-                        title: "Scan screen",
-                        detail: "Choose an app, window, or display to watch.",
-                        systemImage: "viewfinder",
-                        tint: ScamTriagePalette.brand
-                    ) { navigate(.protect) }
-                    .accessibilityIdentifier("startWatchingButton")
-
-                    FeatureActionCard(
-                        title: "Paste text",
-                        detail: "Check a message you copied from anywhere.",
-                        systemImage: "doc.on.clipboard.fill",
-                        tint: ScamTriagePalette.safe
-                    ) { navigate(.analyze) }
-                    .accessibilityIdentifier("homePasteTextAction")
-
-                    FeatureActionCard(
-                        title: "Voice message",
-                        detail: "Import a recording for local transcription.",
-                        systemImage: "waveform.badge.plus",
-                        tint: ScamTriagePalette.warning
-                    ) { navigate(.voice) }
-                    .accessibilityIdentifier("homeVoiceMessageAction")
-                }
-
-                HStack(alignment: .top, spacing: 14) {
-                    SurfaceCard {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Label("Analyze a call", systemImage: "phone.badge.waveform")
-                                    .font(.headline)
-                                Spacer()
-                                StatusPill("User-started", color: ScamTriagePalette.brand)
-                            }
-                            Text("Put your phone on speaker. The microphone starts only after you confirm and stops immediately when you ask.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                            Button("Analyze a Call") {
-                                navigate(.voice)
-                                model.showAnalyzeCallConfirmation()
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(ScamTriagePalette.brand)
-                            .accessibilityIdentifier("analyzeCallButton")
+                SurfaceCard(padding: 0) {
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("Quick checks")
+                                .font(.headline)
+                            Spacer()
+                            Text("Processed locally")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
                         }
-                    }
+                        .padding(.horizontal, 20)
+                        .frame(height: 52)
 
-                    localPromise
+                        Divider()
+                        actionRow("Paste text", detail: "Check a copied message") { navigate(.analyze) }
+                            .accessibilityIdentifier("homePasteTextAction")
+                        Divider().padding(.leading, 20)
+                        actionRow("Scan screen content", detail: "Choose an app, window, or display") { navigate(.protect) }
+                        Divider().padding(.leading, 20)
+                        actionRow("Import a voice message", detail: "Transcribe and review a recording") { navigate(.voice) }
+                            .accessibilityIdentifier("homeVoiceMessageAction")
+                        Divider().padding(.leading, 20)
+                        actionRow("Analyze a call", detail: "Listen through your Mac microphone") {
+                            navigate(.voice)
+                            model.showAnalyzeCallConfirmation()
+                        }
+                        .accessibilityIdentifier("analyzeCallButton")
+                    }
                 }
+
+                privacySummary
 
                 if model.result != nil || model.preliminaryResult != nil || model.analysisNotice != nil {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Text("Latest check")
-                                .font(.title3.weight(.semibold))
+                                .font(.headline)
                             Spacer()
                             Button("Open in Analyze") { navigate(.analyze) }
+                                .buttonStyle(.borderless)
                         }
                         AnalysisOutcomeView(model: model)
                     }
@@ -381,72 +362,120 @@ private struct HomePage: View {
         }
     }
 
-    private var protectionHero: some View {
-        SurfaceCard(padding: 24) {
-            HStack(spacing: 24) {
-                ZStack {
-                    Circle()
-                        .fill(protectionColor.opacity(0.1))
-                        .frame(width: 84, height: 84)
-                    Image(systemName: protectionIcon)
-                        .font(.system(size: 38, weight: .medium))
-                        .foregroundStyle(protectionColor)
-                }
+    private var protectionStage: some View {
+        SurfaceCard(padding: 30) {
+            HStack(spacing: 48) {
+                protectionDial
+                    .frame(width: 220)
 
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(protectionTitle)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                    Text(protectionDetail)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Label("Screens and text stay in memory", systemImage: "lock.fill")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(ScamTriagePalette.safe)
-                }
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(protectionTitle)
+                            .font(.system(size: 27, weight: .semibold))
+                        Text(protectionDetail)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
-                Spacer()
+                    VStack(alignment: .leading, spacing: 8) {
+                        quietBullet("Only selected content is visible to the app")
+                        quietBullet("Screenshots and OCR text are never saved")
+                        quietBullet("Analysis works without an internet connection")
+                    }
 
-                VStack(alignment: .trailing, spacing: 9) {
-                    if !model.monitoringSessionActive || model.capturePaused {
-                        Button(model.capturePaused ? "Resume Protection" : "Start Protection") {
-                            Task { await model.startWatching() }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .tint(ScamTriagePalette.brand)
-                        .disabled(!model.canStart)
-                        .accessibilityIdentifier("startWatchingButton")
-                    } else {
-                        Button("Pause Protection") { Task { await model.pause() } }
+                    HStack(spacing: 10) {
+                        if !model.monitoringSessionActive || model.capturePaused {
+                            Button(model.capturePaused ? "Resume Protection" : "Start Protection") {
+                                Task { await model.startWatching() }
+                            }
                             .buttonStyle(.borderedProminent)
+                            .tint(ScamTriagePalette.brand)
                             .controlSize(.large)
-                            .tint(ScamTriagePalette.warning)
-                        Button("Manage protection") { navigate(.protect) }
-                            .buttonStyle(.link)
+                            .disabled(!model.canStart)
+                            .accessibilityIdentifier("startWatchingButton")
+                        } else {
+                            Button("Pause") { Task { await model.pause() } }
+                                .buttonStyle(.borderedProminent)
+                                .tint(ScamTriagePalette.brand)
+                                .controlSize(.large)
+                            Button("Manage") { navigate(.protect) }
+                                .controlSize(.large)
+                        }
                     }
                 }
             }
         }
     }
 
-    private var localPromise: some View {
-        SurfaceCard {
-            VStack(alignment: .leading, spacing: 14) {
-                Label("Private by design", systemImage: "hand.raised.fill")
-                    .font(.headline)
-                InformationRow(icon: "wifi.slash", title: "Works offline", detail: "No internet connection required", tint: ScamTriagePalette.safe)
-                InformationRow(icon: "externaldrive.fill", title: "Nothing retained", detail: "Content clears when sessions end", tint: ScamTriagePalette.safe)
-                InformationRow(icon: "cpu.fill", title: "Local AI", detail: "Vision and OpenVINO on this Mac", tint: ScamTriagePalette.safe)
+    private var protectionDial: some View {
+        ZStack {
+            Circle()
+                .stroke(ScamTriagePalette.hairline.opacity(0.65), lineWidth: 8)
+            Circle()
+                .trim(from: 0, to: model.isWatchingActive ? 0.86 : (model.capturePaused ? 0.42 : 0.12))
+                .stroke(
+                    protectionColor,
+                    style: StrokeStyle(lineWidth: 8, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 5) {
+                Text(protectionDialValue)
+                    .font(.system(size: 28, weight: .semibold))
+                Text("PROTECTION")
+                    .font(.caption2.weight(.semibold))
+                    .tracking(0.9)
+                    .foregroundStyle(.tertiary)
             }
         }
-        .frame(maxWidth: 380)
+        .frame(width: 174, height: 174)
+        .padding(12)
+        .accessibilityElement(children: .combine)
     }
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        if hour < 12 { return "Good morning" }
-        if hour < 18 { return "Good afternoon" }
-        return "Good evening"
+    private func actionRow(_ title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 62)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func quietBullet(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            Circle()
+                .fill(ScamTriagePalette.safe)
+                .frame(width: 5, height: 5)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var privacySummary: some View {
+        HStack(spacing: 0) {
+            QuietMetric(label: "Network", value: "Offline")
+            Divider().frame(height: 36).padding(.horizontal, 22)
+            QuietMetric(label: "Analysis history", value: "Off")
+            Divider().frame(height: 36).padding(.horizontal, 22)
+            QuietMetric(label: "Content retention", value: "None")
+        }
+        .padding(.horizontal, 4)
     }
 
     private var protectionColor: Color {
@@ -454,128 +483,162 @@ private struct HomePage: View {
         return model.isWatchingActive ? ScamTriagePalette.safe : ScamTriagePalette.brand
     }
 
-    private var protectionIcon: String {
-        if model.capturePaused { return "pause.shield.fill" }
-        return model.isWatchingActive ? "checkmark.shield.fill" : "shield.fill"
+    private var protectionDialValue: String {
+        if model.capturePaused { return "Paused" }
+        return model.isWatchingActive ? "Active" : "Ready"
     }
 
     private var protectionTitle: String {
         if model.capturePaused { return "Protection is paused" }
-        return model.isWatchingActive ? "Protection is active" : "Ready when you are"
+        return model.isWatchingActive ? "Protection is active" : "Ready to protect your screen"
     }
 
     private var protectionDetail: String {
-        if model.capturePaused { return "Resume whenever you want Scam Triage to continue checking selected content." }
+        if model.capturePaused { return "Resume when you want Scam Triage to continue checking selected content." }
         return model.isWatchingActive
-            ? "Scam Triage is checking only the apps, windows, or displays you selected."
-            : "Monitoring is off by default. You decide exactly what Scam Triage may watch."
+            ? "Scam Triage is watching only what you selected and will notify you when suspicious content appears."
+            : "Monitoring stays off until you choose what the app may watch."
     }
 }
 
+private enum ProtectTab: Hashable { case overview, selection }
+
 private struct ProtectPage: View {
     @ObservedObject var model: AppModel
+    @State private var tab: ProtectTab = .overview
 
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Protection", detail: "Choose the smallest useful area to monitor. You can pause or stop instantly.", eyebrow: "Screen monitoring")
+                PageHeading("Protection", detail: "Control exactly what Scam Triage watches.")
+                UnderlineTabPicker(selection: $tab, tabs: [
+                    UnderlineTab(value: .overview, title: "Overview"),
+                    UnderlineTab(value: .selection, title: "What to watch"),
+                ])
 
-                SurfaceCard(padding: 24) {
-                    HStack(spacing: 18) {
-                        Image(systemName: stateIcon)
-                            .font(.system(size: 30, weight: .semibold))
-                            .foregroundStyle(stateColor)
-                            .frame(width: 58, height: 58)
-                            .background(stateColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 15))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(stateTitle)
-                                .font(.title3.weight(.bold))
-                            Text(stateDetail)
-                                .font(.callout)
+                if tab == .overview { overview } else { selectionView }
+
+                if model.showsPermissionScreen { PermissionView(model: model) }
+                if let message = model.errorMessage { ErrorNotice(message: message) }
+            }
+        }
+    }
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SurfaceCard {
+                HStack(spacing: 20) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        StatusPill(stateTitle, color: stateColor)
+                        Text(stateDetail)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    protectionControls
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Currently selected")
+                    .font(.headline)
+
+                SurfaceCard(padding: 0) {
+                    if selectedItems.isEmpty {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Nothing selected")
+                                .font(.callout.weight(.medium))
+                            Text("Choose applications, windows, or displays before starting protection.")
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        controls
+                        .padding(20)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(selectedItems.enumerated()), id: \.offset) { item in
+                                if item.offset > 0 { Divider() }
+                                HStack {
+                                    Text(item.element)
+                                        .font(.callout.weight(.medium))
+                                    Spacer()
+                                    Text(model.isWatchingActive ? "Watching" : "Selected")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal, 20)
+                                .frame(height: 50)
+                            }
+                        }
                     }
                 }
+            }
 
-                if model.showsPermissionScreen {
-                    PermissionView(model: model)
-                }
+            Text("Scam Triage compares screen changes at a low rate and reads only meaningful changed areas.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
 
-                HStack(alignment: .top, spacing: 14) {
-                    SurfaceCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                Label("Currently watching", systemImage: "eye.fill")
-                                    .font(.headline)
-                                Spacer()
-                                if model.isWatchingActive {
-                                    StatusPill("Live", color: ScamTriagePalette.safe)
-                                }
-                            }
-                            if selectedItems.isEmpty {
-                                ContentUnavailableView(
-                                    "Nothing selected",
-                                    systemImage: "rectangle.dashed",
-                                    description: Text("Start protection to choose applications, windows, or displays.")
-                                )
-                                .frame(minHeight: 145)
-                            } else {
-                                VStack(spacing: 12) {
-                                    ForEach(selectedItems, id: \.self) { item in
-                                        InformationRow(icon: "checkmark.circle.fill", title: item, detail: "Watching locally", tint: ScamTriagePalette.safe)
+    private var selectionView: some View {
+        SurfaceCard(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(CaptureMode.allCases.enumerated()), id: \.element.id) { item in
+                    if item.offset > 0 { Divider().padding(.leading, 20) }
+                    Button {
+                        model.captureMode = item.element
+                    } label: {
+                        HStack(spacing: 14) {
+                            Circle()
+                                .stroke(model.captureMode == item.element ? ScamTriagePalette.brand : ScamTriagePalette.hairline, lineWidth: 1.5)
+                                .background {
+                                    if model.captureMode == item.element {
+                                        Circle().fill(ScamTriagePalette.brand).padding(4)
                                     }
                                 }
+                                .frame(width: 16, height: 16)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.element.title)
+                                    .font(.callout.weight(.medium))
+                                Text(captureModeDetail(item.element))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-
-                            Button {
-                                Task { await model.startWatching() }
-                            } label: {
-                                Label("Choose Apps or Displays", systemImage: "plus")
-                            }
-                            .disabled(model.monitoringSessionActive && !model.capturePaused)
+                            Spacer()
                         }
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 62)
+                        .contentShape(Rectangle())
                     }
-
-                    SurfaceCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Label("Recommended mode", systemImage: "sparkles")
-                                .font(.headline)
-                            Text("Selected applications")
-                                .font(.title3.weight(.semibold))
-                            Text("This limits exposure to only the places where you receive messages, such as Mail or Messages.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                            Divider()
-                            InformationRow(icon: "cursorarrow.motionlines", title: "Low-rate comparison", detail: "Only meaningful changes are checked")
-                            InformationRow(icon: "text.viewfinder", title: "Changed-region OCR", detail: "Vision reads changed areas only")
-                            InformationRow(icon: "eye.slash.fill", title: "Sensitive apps excluded", detail: "Password managers stay out by default")
-                        }
-                    }
-                    .frame(maxWidth: 420)
+                    .buttonStyle(.plain)
                 }
 
-                if let message = model.errorMessage {
-                    ErrorNotice(message: message)
+                Divider()
+
+                HStack {
+                    Text("macOS will ask you to confirm the selected content.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Choose Content") { Task { await model.startWatching() } }
+                        .buttonStyle(.borderedProminent)
+                        .tint(ScamTriagePalette.brand)
                 }
+                .padding(20)
             }
         }
     }
 
     @ViewBuilder
-    private var controls: some View {
+    private var protectionControls: some View {
         HStack(spacing: 8) {
             if !model.monitoringSessionActive || model.capturePaused {
-                Button(model.capturePaused ? "Resume" : "Start") {
-                    Task { await model.startWatching() }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(ScamTriagePalette.brand)
-                .disabled(!model.canStart)
-                .accessibilityIdentifier("startWatchingButton")
+                Button(model.capturePaused ? "Resume" : "Start") { Task { await model.startWatching() } }
+                    .buttonStyle(.borderedProminent)
+                    .tint(ScamTriagePalette.brand)
+                    .disabled(!model.canStart)
+                    .accessibilityIdentifier("startWatchingButton")
             } else {
-                Menu {
+                Menu("Pause") {
                     Button("Pause for Five Minutes") { Task { await model.pauseForFiveMinutes() } }
                     Button("Pause This Application") { model.pauseThisApplication() }
                         .disabled(!model.canPauseCurrentApplication)
@@ -583,14 +646,10 @@ private struct ProtectPage: View {
                         .disabled(!model.canPauseCurrentWebsite)
                     Divider()
                     Button("Pause Until Resumed") { Task { await model.pause() } }
-                } label: {
-                    Label("Pause", systemImage: "pause.fill")
                 }
                 Button("Stop", role: .destructive) { Task { await model.stop() } }
-                    .disabled(!model.canStop)
             }
         }
-        .controlSize(.large)
     }
 
     private var selectedItems: [String] {
@@ -604,28 +663,27 @@ private struct ProtectPage: View {
         return model.isWatchingActive ? ScamTriagePalette.safe : ScamTriagePalette.uncertain
     }
 
-    private var stateIcon: String {
-        if model.capturePaused { return "pause.shield.fill" }
-        return model.isWatchingActive ? "checkmark.shield.fill" : "shield"
-    }
-
     private var stateTitle: String {
-        if model.capturePaused { return "Watching paused" }
-        return model.isWatchingActive ? "Watching selected content" : "Protection is off"
+        if model.capturePaused { return "Paused" }
+        return model.isWatchingActive ? "Protection active" : "Protection off"
     }
 
     private var stateDetail: String {
-        if model.capturePaused { return "Screen capture and browser analysis are paused." }
-        return model.isWatchingActive ? "A visible indicator stays on while monitoring is active." : "Nothing on your screen is being captured."
+        if model.capturePaused { return "No screen content is being captured." }
+        return model.isWatchingActive ? "A visible indicator remains on while monitoring is active." : "Nothing on your screen is being captured."
+    }
+
+    private func captureModeDetail(_ mode: CaptureMode) -> String {
+        switch mode {
+        case .applications: "Recommended · limits exposure to selected apps"
+        case .windows: "Watch one or more specific windows"
+        case .display: "Watch a single display"
+        case .multipleDisplays: "Watch selected displays with separate streams"
+        }
     }
 }
 
-private enum AnalyzeMode: String, CaseIterable, Identifiable {
-    case screen = "Screen region"
-    case paste = "Paste"
-    case browser = "Browser"
-    var id: String { rawValue }
-}
+private enum AnalyzeMode: Hashable { case screen, paste, browser }
 
 private struct AnalyzePage: View {
     @ObservedObject var model: AppModel
@@ -634,114 +692,111 @@ private struct AnalyzePage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Analyze something", detail: "Choose the source you have. Every path stays on this Mac.", eyebrow: "One-time check")
-
-                Picker("Analysis source", selection: $mode) {
-                    ForEach(AnalyzeMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 520)
+                PageHeading("Analyze", detail: "Run a one-time check from the source you have.")
+                UnderlineTabPicker(selection: $mode, tabs: [
+                    UnderlineTab(value: .screen, title: "Screen"),
+                    UnderlineTab(value: .paste, title: "Paste text"),
+                    UnderlineTab(value: .browser, title: "Browser"),
+                ])
 
                 switch mode {
-                case .screen: screenCard
-                case .paste: PasteAnalysisCard(model: model)
-                case .browser: browserCard
+                case .screen: screenView
+                case .paste: PasteAnalysisView(model: model)
+                case .browser: browserView
                 }
 
                 if model.result != nil || model.preliminaryResult != nil || model.analysisNotice != nil {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Result")
-                            .font(.title3.weight(.semibold))
+                        Text("Result").font(.headline)
                         AnalysisOutcomeView(model: model)
                     }
                 }
 
-                if let message = model.errorMessage {
-                    ErrorNotice(message: message)
-                }
+                if let message = model.errorMessage { ErrorNotice(message: message) }
             }
         }
     }
 
-    private var screenCard: some View {
-        SurfaceCard(padding: 24) {
-            HStack(alignment: .top, spacing: 22) {
-                Image(systemName: "viewfinder")
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(ScamTriagePalette.brand)
-                    .frame(width: 68, height: 68)
-                    .background(ScamTriagePalette.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("Scan visible screen content")
-                        .font(.title3.weight(.semibold))
-                    Text("Use the macOS content picker to select the window, application, or display containing the message you want to check.")
-                        .foregroundStyle(.secondary)
-                    Label("The captured frame is processed in memory and never saved.", systemImage: "lock.fill")
-                        .font(.caption)
-                        .foregroundStyle(ScamTriagePalette.safe)
-                    Button("Choose Screen Content") {
-                        Task { await model.startWatching() }
-                    }
+    private var screenView: some View {
+        SurfaceCard {
+            VStack(alignment: .leading, spacing: 13) {
+                Text("Choose visible screen content")
+                    .font(.headline)
+                Text("Select the application, window, or display containing the message. The captured frame stays in memory and is never saved.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Choose Screen Content") { Task { await model.startWatching() } }
                     .buttonStyle(.borderedProminent)
                     .tint(ScamTriagePalette.brand)
-                    .controlSize(.large)
-                    .padding(.top, 5)
-                }
+                    .padding(.top, 3)
             }
         }
     }
 
-    private var browserCard: some View {
-        SurfaceCard(padding: 24) {
-            VStack(alignment: .leading, spacing: 18) {
+    private var browserView: some View {
+        SurfaceCard(padding: 0) {
+            VStack(spacing: 0) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Browser analysis")
-                            .font(.title3.weight(.semibold))
-                        Text("The extension sends only visible page text and link destinations to this app.")
-                            .font(.callout)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Browser connections")
+                            .font(.headline)
+                        Text("Only visible page text and link destinations are shared.")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    StatusPill(model.connectedBrowserExtensions.isEmpty ? "Not connected" : "Connected", color: model.connectedBrowserExtensions.isEmpty ? ScamTriagePalette.uncertain : ScamTriagePalette.safe)
+                    StatusPill(
+                        model.connectedBrowserExtensions.isEmpty ? "Not connected" : "Connected",
+                        color: model.connectedBrowserExtensions.isEmpty ? ScamTriagePalette.uncertain : ScamTriagePalette.safe
+                    )
                 }
+                .padding(20)
 
                 Divider()
-                InformationRow(icon: "safari.fill", title: "Safari", detail: "Native extension", trailing: browserStatus("safari"))
-                InformationRow(icon: "globe", title: "Chrome / Chromium", detail: "Manifest V3 extension", trailing: browserStatus("chrome"))
-                Label("Full explanations always open in Scam Triage, not on top of the webpage.", systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                browserRow("Safari", key: "safari")
+                Divider().padding(.leading, 20)
+                browserRow("Chrome / Chromium", key: "chrome")
             }
         }
     }
 
-    private func browserStatus(_ browser: String) -> String {
-        model.connectedBrowserExtensions.contains { $0.localizedCaseInsensitiveContains(browser) }
-            ? "Connected" : "Waiting"
+    private func browserRow(_ name: String, key: String) -> some View {
+        HStack {
+            Text(name).font(.callout.weight(.medium))
+            Spacer()
+            Text(browserConnected(key) ? "Connected" : "Waiting")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 20)
+        .frame(height: 50)
+    }
+
+    private func browserConnected(_ key: String) -> Bool {
+        model.connectedBrowserExtensions.contains { $0.localizedCaseInsensitiveContains(key) }
     }
 }
 
-private struct PasteAnalysisCard: View {
+private struct PasteAnalysisView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        SurfaceCard(padding: 22) {
+        SurfaceCard {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Check pasted text")
-                            .font(.title3.weight(.semibold))
-                        Text("Best for messages, emails, and social posts.")
-                            .font(.callout)
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Message text")
+                            .font(.headline)
+                        Text("Paste an email, message, or social post.")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button {
+                    Button("Paste from Clipboard") {
                         model.useClipboardText(NSPasteboard.general.string(forType: .string))
-                    } label: {
-                        Label("Paste Text", systemImage: "doc.on.clipboard")
                     }
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("pasteTextButton")
                 }
 
@@ -749,43 +804,39 @@ private struct PasteAnalysisCard: View {
                     TextEditor(text: $model.pasteText)
                         .font(.body)
                         .scrollContentBackground(.hidden)
-                        .padding(12)
+                        .padding(10)
                         .frame(minHeight: 190)
-                        .background(ScamTriagePalette.elevatedCard, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(ScamTriagePalette.hairline, lineWidth: 1)
-                        }
+                        .background(ScamTriagePalette.elevatedCard)
+                        .overlay { Rectangle().stroke(ScamTriagePalette.hairline.opacity(0.7), lineWidth: 0.5) }
                         .accessibilityLabel("Text to analyze")
                     if model.pasteText.isEmpty {
                         Text("Paste the message here…")
                             .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 20)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 17)
                             .allowsHitTesting(false)
                     }
                 }
 
                 HStack {
-                    Label("Kept in memory • Never written to logs", systemImage: "lock.fill")
+                    Text("Kept in memory · Never written to logs")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.tertiary)
                     Spacer()
                     Button {
                         Task { await model.analyzePastedText() }
                     } label: {
                         if model.status == .processing || model.status == .loadingModel {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 7) {
                                 ProgressView().controlSize(.small)
-                                Text("Analyzing locally…")
+                                Text("Analyzing…")
                             }
                         } else {
-                            Label("Analyze", systemImage: "sparkle.magnifyingglass")
+                            Text("Analyze")
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(ScamTriagePalette.brand)
-                    .controlSize(.large)
                     .disabled(!model.canAnalyzePaste)
                     .accessibilityIdentifier("analyzePasteButton")
                 }
@@ -794,11 +845,7 @@ private struct PasteAnalysisCard: View {
     }
 }
 
-private enum VoiceMode: String, CaseIterable, Identifiable {
-    case importRecording = "Import recording"
-    case analyzeCall = "Analyze a Call"
-    var id: String { rawValue }
-}
+private enum VoiceMode: Hashable { case importRecording, analyzeCall }
 
 private struct VoicePage: View {
     @ObservedObject var model: AppModel
@@ -807,13 +854,11 @@ private struct VoicePage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Voice safety", detail: "Transcribe a recording or listen to a speakerphone call—with deliberate controls and no cloud processing.", eyebrow: "Offline speech analysis")
-
-                Picker("Voice source", selection: $mode) {
-                    ForEach(VoiceMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 520)
+                PageHeading("Voice", detail: "Review a recording or a user-started speakerphone call.")
+                UnderlineTabPicker(selection: $mode, tabs: [
+                    UnderlineTab(value: .importRecording, title: "Import recording"),
+                    UnderlineTab(value: .analyzeCall, title: "Analyze a call"),
+                ])
 
                 if mode == .importRecording {
                     ImportedAudioView(model: model)
@@ -830,23 +875,49 @@ private struct CallAnalysisView: View {
 
     var body: some View {
         if model.isMicrophoneActive || model.microphoneState == .failed {
-            SurfaceCard(padding: 24) {
+            SurfaceCard {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        StatusPill("Microphone active", color: ScamTriagePalette.danger, systemImage: "mic.fill")
+                        StatusPill("Microphone active", color: ScamTriagePalette.danger)
                             .accessibilityIdentifier("microphoneActiveIndicator")
                         Spacer()
                         Text(formatTime(model.microphoneElapsedSeconds))
-                            .font(.title3.monospacedDigit().weight(.semibold))
+                            .font(.callout.monospacedDigit().weight(.medium))
                         Button("Stop", role: .destructive) { model.stopMicrophoneAnalysis() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(ScamTriagePalette.danger)
                             .accessibilityIdentifier("stopCallAnalysisButton")
                     }
 
-                    HStack(spacing: 12) {
-                        riskPanel
-                        transcriptPanel
+                    Divider()
+
+                    HStack(alignment: .top, spacing: 34) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("RISK STATE")
+                                .font(.caption2.weight(.semibold))
+                                .tracking(0.7)
+                                .foregroundStyle(.tertiary)
+                            Text(model.microphoneRiskState)
+                                .font(.headline)
+                            Text(model.microphoneTranscriptionState)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(width: 210, alignment: .leading)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("LIVE TRANSCRIPT")
+                                .font(.caption2.weight(.semibold))
+                                .tracking(0.7)
+                                .foregroundStyle(.tertiary)
+                            if model.microphoneTranscript.isEmpty {
+                                Text("Listening for speech…")
+                                    .foregroundStyle(.tertiary)
+                            } else {
+                                Text(model.microphoneTranscript.map(\.text).joined(separator: " "))
+                                    .textSelection(.enabled)
+                                    .accessibilityIdentifier("partialMicrophoneTranscript")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
                     }
 
                     if let result = model.microphoneAnalysisResult {
@@ -857,77 +928,37 @@ private struct CallAnalysisView: View {
                 }
             }
         } else {
-            SurfaceCard(padding: 26) {
-                HStack(alignment: .top, spacing: 24) {
-                    Image(systemName: "phone.badge.waveform")
-                        .font(.system(size: 36, weight: .medium))
-                        .foregroundStyle(ScamTriagePalette.brand)
-                        .frame(width: 76, height: 76)
-                        .background(ScamTriagePalette.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Use your Mac’s microphone while your phone is on speaker")
-                            .font(.title3.weight(.semibold))
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("Audio stays on this Mac", systemImage: "checkmark.circle.fill")
-                            Label("Audio is not saved", systemImage: "checkmark.circle.fill")
-                            Label("You can stop at any time", systemImage: "checkmark.circle.fill")
-                        }
+            SurfaceCard {
+                VStack(alignment: .leading, spacing: 15) {
+                    Text("Analyze a speakerphone call")
+                        .font(.headline)
+                    Text("Place your phone near this Mac. The microphone starts only after you confirm and remains visible for the entire session.")
                         .font(.callout)
-                        .foregroundStyle(ScamTriagePalette.safe)
-                        Text("Scam Triage analyzes suspicious language. It cannot verify who the caller really is.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Button("Start Call Analysis") { model.showAnalyzeCallConfirmation() }
-                            .buttonStyle(.borderedProminent)
-                            .tint(ScamTriagePalette.brand)
-                            .controlSize(.large)
-                            .disabled(!model.canStartMicrophoneAnalysis || model.isAudioBusy)
-                            .accessibilityIdentifier("analyzeCallButton")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 7) {
+                        plainCheck("Audio stays on this Mac")
+                        plainCheck("Audio is not saved")
+                        plainCheck("You can stop at any time")
                     }
+                    Text("Scam Triage detects suspicious language. It cannot verify the caller’s identity.")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Button("Start Call Analysis") { model.showAnalyzeCallConfirmation() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(ScamTriagePalette.brand)
+                        .disabled(!model.canStartMicrophoneAnalysis || model.isAudioBusy)
+                        .accessibilityIdentifier("analyzeCallButton")
                 }
             }
         }
     }
 
-    private var riskPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Risk state")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(model.microphoneRiskState)
-                .font(.title3.weight(.semibold))
-            Text("Transcription: \(model.microphoneTranscriptionState)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer()
+    private func plainCheck(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            Text("✓").foregroundStyle(ScamTriagePalette.safe)
+            Text(text).font(.callout)
         }
-        .padding(16)
-        .frame(maxWidth: 280, minHeight: 170, alignment: .leading)
-        .background(ScamTriagePalette.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private var transcriptPanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Live transcript")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            if model.microphoneTranscript.isEmpty {
-                Text("Listening for speech…")
-                    .foregroundStyle(.tertiary)
-            } else {
-                ScrollView {
-                    Text(model.microphoneTranscript.map(\.text).joined(separator: " "))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
-                .accessibilityIdentifier("partialMicrophoneTranscript")
-            }
-            Spacer()
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
-        .background(ScamTriagePalette.elevatedCard, in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).stroke(ScamTriagePalette.hairline) }
     }
 
     private func formatTime(_ seconds: Double) -> String {
@@ -936,114 +967,121 @@ private struct CallAnalysisView: View {
     }
 }
 
+private enum PrivacyTab: Hashable { case overview, exclusions }
+
 private struct PrivacyPage: View {
     @ObservedObject var model: AppModel
+    @State private var tab: PrivacyTab = .overview
     @State private var newExclusion = ""
 
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Privacy", detail: "See exactly what Scam Triage can access, what is active now, and what is retained.", eyebrow: "Your control")
+                PageHeading("Privacy", detail: "See what is active and what the app retains.")
+                UnderlineTabPicker(selection: $tab, tabs: [
+                    UnderlineTab(value: .overview, title: "Overview"),
+                    UnderlineTab(value: .exclusions, title: "Exclusions"),
+                ])
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                    summaryCard(icon: "rectangle.inset.filled.and.person.filled", title: "Screen Recording", detail: model.monitoringSessionActive ? "In use for selected content" : "Not currently in use", color: model.monitoringSessionActive ? ScamTriagePalette.safe : ScamTriagePalette.uncertain)
-                    summaryCard(icon: "mic.fill", title: "Microphone", detail: model.isMicrophoneActive ? "Active now" : "Off", color: model.isMicrophoneActive ? ScamTriagePalette.danger : ScamTriagePalette.safe)
-                    summaryCard(icon: "externaldrive.fill", title: "Retention", detail: retentionLabel, color: ScamTriagePalette.safe)
-                    summaryCard(icon: "cpu.fill", title: "Local AI", detail: "OpenVINO ready • On this Mac", color: ScamTriagePalette.brand)
+                if tab == .overview { overview } else { exclusions }
+            }
+        }
+    }
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(spacing: 0) {
+                QuietMetric(label: "Screen", value: model.monitoringSessionActive ? "In use" : "Off", color: model.monitoringSessionActive ? ScamTriagePalette.safe : .primary)
+                Divider().frame(height: 42).padding(.horizontal, 24)
+                QuietMetric(label: "Microphone", value: model.isMicrophoneActive ? "Active" : "Off", color: model.isMicrophoneActive ? ScamTriagePalette.danger : .primary)
+                Divider().frame(height: 42).padding(.horizontal, 24)
+                QuietMetric(label: "Retention", value: model.retentionState == .cleared ? "None" : "Memory only")
+                Divider().frame(height: 42).padding(.horizontal, 24)
+                QuietMetric(label: "Local AI", value: "Ready")
+            }
+            .padding(.horizontal, 4)
+
+            SurfaceCard(padding: 0) {
+                VStack(spacing: 0) {
+                    privacyRow("Screenshots", value: "Never saved")
+                    Divider().padding(.leading, 20)
+                    privacyRow("OCR and transcripts", value: "Cleared with the session")
+                    Divider().padding(.leading, 20)
+                    privacyRow("Analysis history", value: "Off")
+                    Divider().padding(.leading, 20)
+                    privacyRow("Network", value: "No cloud fallback")
+                    Divider().padding(.leading, 20)
+                    privacyRow("Browser connections", value: model.connectedBrowserExtensions.isEmpty ? "None" : "Connected")
                 }
+            }
 
-                HStack(alignment: .top, spacing: 14) {
-                    SurfaceCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Current monitoring")
-                                .font(.headline)
-                            InformationRow(icon: "eye.fill", title: model.isWatchingActive ? "Screen protection active" : "Screen protection off", detail: currentMonitoringDetail, tint: model.isWatchingActive ? ScamTriagePalette.safe : ScamTriagePalette.uncertain)
-                            InformationRow(icon: "globe", title: "Browser connections", detail: model.connectedBrowserExtensions.isEmpty ? "No extension connected" : model.connectedBrowserExtensions.sorted().joined(separator: ", "), tint: model.connectedBrowserExtensions.isEmpty ? ScamTriagePalette.uncertain : ScamTriagePalette.safe)
-                            InformationRow(icon: "waveform", title: "Voice session", detail: model.isAudioSessionActive ? "Temporary in-memory session active" : "No voice session", tint: model.isAudioSessionActive ? ScamTriagePalette.warning : ScamTriagePalette.safe)
-                        }
-                    }
+            Text("Scam Triage itself, Keychain Access, and common password managers are excluded by default.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
 
-                    SurfaceCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Data handling")
-                                .font(.headline)
-                            InformationRow(icon: "photo", title: "Screenshots", detail: "Never written to disk", tint: ScamTriagePalette.safe)
-                            InformationRow(icon: "text.alignleft", title: "OCR and transcripts", detail: "Cleared when the session ends", tint: ScamTriagePalette.safe)
-                            InformationRow(icon: "clock.arrow.circlepath", title: "Analysis history", detail: "Off", tint: ScamTriagePalette.safe)
-                        }
+    private var exclusions: some View {
+        SurfaceCard(padding: 0) {
+            VStack(spacing: 0) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Application exclusions").font(.headline)
+                        Text("Excluded applications are never captured.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    Spacer()
+                    TextField("Bundle identifier", text: $newExclusion)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 220)
+                    Button("Add") {
+                        model.addDeniedApplication(newExclusion)
+                        newExclusion = ""
+                    }
+                    .disabled(newExclusion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                .padding(20)
 
-                SurfaceCard {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Application exclusions")
-                                    .font(.headline)
-                                Text("Scam Triage, Keychain Access, and common password managers are always excluded.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            TextField("Bundle identifier", text: $newExclusion)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 240)
-                            Button("Add") {
-                                model.addDeniedApplication(newExclusion)
-                                newExclusion = ""
-                            }
-                            .disabled(newExclusion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Divider()
+
+                ForEach(Array(model.applicationDenylist.sorted().enumerated()), id: \.element) { item in
+                    if item.offset > 0 { Divider().padding(.leading, 20) }
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.applicationDisplayName(item.element))
+                                .font(.callout.weight(.medium))
+                            Text(item.element)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.tertiary)
                         }
-
-                        Divider()
-
-                        ForEach(model.applicationDenylist.sorted(), id: \.self) { identifier in
-                            HStack {
-                                Image(systemName: "eye.slash.fill")
-                                    .foregroundStyle(ScamTriagePalette.safe)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(model.applicationDisplayName(identifier))
-                                    Text(identifier).font(.caption.monospaced()).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if model.isMandatoryDeniedApplication(identifier) {
-                                    StatusPill("Default exclusion", color: ScamTriagePalette.safe)
-                                } else {
-                                    Button("Remove", role: .destructive) { model.removeDeniedApplication(identifier) }
-                                        .buttonStyle(.borderless)
-                                }
+                        Spacer()
+                        if model.isMandatoryDeniedApplication(item.element) {
+                            Text("Default")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Button("Remove", role: .destructive) {
+                                model.removeDeniedApplication(item.element)
                             }
+                            .buttonStyle(.borderless)
                         }
                     }
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 54)
                 }
             }
         }
     }
 
-    private func summaryCard(icon: String, title: String, detail: String, color: Color) -> some View {
-        SurfaceCard {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(color)
-                    .frame(width: 42, height: 42)
-                    .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
+    private func privacyRow(_ label: String, value: String) -> some View {
+        HStack {
+            Text(label).font(.callout.weight(.medium))
+            Spacer()
+            Text(value).font(.caption).foregroundStyle(.secondary)
         }
-    }
-
-    private var retentionLabel: String {
-        model.retentionState == .cleared ? "Nothing retained" : "Temporary memory only"
-    }
-
-    private var currentMonitoringDetail: String {
-        let names = model.captureSelection.applicationNames + model.captureSelection.windowTitles + model.captureSelection.displayNames
-        return names.isEmpty ? "No selected content" : names.joined(separator: ", ")
+        .padding(.horizontal, 20)
+        .frame(height: 50)
     }
 }
 
@@ -1051,34 +1089,25 @@ struct CallConfirmationView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .top, spacing: 15) {
-                Image(systemName: "mic.badge.plus")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(ScamTriagePalette.brand)
-                    .frame(width: 48, height: 48)
-                    .background(ScamTriagePalette.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Analyze a Call")
-                        .font(.title2.weight(.bold))
-                    Text("Your microphone remains off until you start.")
-                        .foregroundStyle(.secondary)
-                }
-            }
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Analyze a Call")
+                .font(.title2.weight(.semibold))
+            Text("Your microphone remains off until you start.")
+                .foregroundStyle(.secondary)
 
-            SurfaceCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("Audio stays on this Mac", systemImage: "checkmark.circle.fill")
-                    Label("Audio is not saved", systemImage: "checkmark.circle.fill")
-                    Label("Stop is always available", systemImage: "checkmark.circle.fill")
-                }
-                .foregroundStyle(ScamTriagePalette.safe)
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                confirmationLine("Audio stays on this Mac")
+                confirmationLine("Audio is not saved")
+                confirmationLine("Stop is always available")
             }
 
             Text("Place your phone on speaker near this Mac. Scam Triage detects suspicious language; it cannot verify the caller’s identity.")
-            Text("Recording and consent expectations may apply. Make sure you have the right to capture this conversation.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+            Text("Recording and consent expectations may apply.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
 
             HStack {
                 Spacer()
@@ -1090,7 +1119,15 @@ struct CallConfirmationView: View {
             }
         }
         .padding(26)
-        .frame(width: 500)
+        .frame(width: 470)
+    }
+
+    private func confirmationLine(_ text: String) -> some View {
+        HStack(spacing: 9) {
+            Text("✓").foregroundStyle(ScamTriagePalette.safe)
+            Text(text)
+        }
+        .font(.callout)
     }
 }
 
@@ -1104,10 +1141,10 @@ private struct AnalysisOutcomeView: View {
             ResultCardView(result: result, language: model.outputLanguage, onDismiss: model.dismissResult)
         } else if let notice = model.analysisNotice {
             SurfaceCard {
-                HStack(alignment: .top, spacing: 13) {
-                    Image(systemName: "checkmark.magnifyingglass")
-                        .font(.title3)
-                        .foregroundStyle(ScamTriagePalette.safe)
+                HStack(alignment: .top, spacing: 16) {
+                    Rectangle()
+                        .fill(ScamTriagePalette.safe)
+                        .frame(width: 3)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(notice.title(for: model.outputLanguage))
                             .font(.headline)
@@ -1117,7 +1154,7 @@ private struct AnalysisOutcomeView: View {
                         if !notice.matchedCategories.isEmpty {
                             Text("Signals checked: \(notice.matchedCategories.joined(separator: ", "))")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.tertiary)
                         }
                     }
                 }
@@ -1131,11 +1168,16 @@ private struct ErrorNotice: View {
     let message: String
 
     var body: some View {
-        Label(message, systemImage: "exclamationmark.triangle.fill")
-            .foregroundStyle(ScamTriagePalette.danger)
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ScamTriagePalette.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).stroke(ScamTriagePalette.danger.opacity(0.25)) }
+        HStack(alignment: .top, spacing: 12) {
+            Rectangle()
+                .fill(ScamTriagePalette.danger)
+                .frame(width: 3)
+            Text(message)
+                .font(.callout)
+                .foregroundStyle(.primary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 10))
     }
 }

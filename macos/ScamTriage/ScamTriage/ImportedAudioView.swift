@@ -20,7 +20,7 @@ struct ImportedAudioView: View {
                     Button {
                         model.selectAudioFile()
                     } label: {
-                        Label("Import Voice Message", systemImage: "waveform.badge.plus")
+                        Text("Choose file")
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(ScamTriagePalette.brand)
@@ -34,16 +34,13 @@ struct ImportedAudioView: View {
                     sessionView(session)
                 } else if model.audioLifecycleState == .failed
                             || model.audioLifecycleState == .cancelled {
-                    Label(
-                        "No transcript was retained; the result is uncertain.",
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
+                    Text("No transcript was retained; the result is uncertain.")
                     .font(.callout)
                     .foregroundStyle(ScamTriagePalette.warning)
                 }
 
                 if let error = model.audioErrorMessage {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                    Text(error)
                         .foregroundStyle(ScamTriagePalette.danger)
                         .accessibilityIdentifier("audioImportError")
                 }
@@ -61,11 +58,8 @@ struct ImportedAudioView: View {
 
     private var dropZone: some View {
         VStack(spacing: 9) {
-            Image(systemName: "headphones")
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(ScamTriagePalette.brand)
             Text("Drop a voice message here")
-                .font(.headline)
+                .font(.body.weight(.medium))
             Text("M4A • MP3 • WAV  ·  Processed entirely locally")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -73,15 +67,15 @@ struct ImportedAudioView: View {
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
-        .frame(maxWidth: .infinity, minHeight: 132)
+        .frame(maxWidth: .infinity, minHeight: 112)
         .background(
-            dropIsTargeted ? ScamTriagePalette.brand.opacity(0.12) : ScamTriagePalette.elevatedCard,
-            in: RoundedRectangle(cornerRadius: 14)
+            dropIsTargeted ? ScamTriagePalette.brand.opacity(0.06) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 10)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 14)
+            RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(
-                    dropIsTargeted ? ScamTriagePalette.brand : ScamTriagePalette.hairline,
+                    dropIsTargeted ? ScamTriagePalette.brand : ScamTriagePalette.hairline.opacity(0.9),
                     style: StrokeStyle(lineWidth: 1, dash: [6])
                 )
         }
@@ -126,12 +120,9 @@ struct ImportedAudioView: View {
             }
 
             if session.uncertain, model.audioLifecycleState == .completed {
-                Label(
-                    "The transcription is uncertain. Review and correct it before relying on it.",
-                    systemImage: "exclamationmark.triangle.fill"
-                )
+                Text("The transcription is uncertain. Review and correct it before relying on it.")
                 .font(.callout)
-                .foregroundStyle(.orange)
+                .foregroundStyle(ScamTriagePalette.warning)
             }
 
             if !session.segments.isEmpty {
@@ -155,10 +146,10 @@ struct ImportedAudioView: View {
                         .padding(5)
                         .background(
                             isSuspiciousSegment(index, in: session)
-                                ? Color.orange.opacity(0.18)
+                                ? ScamTriagePalette.warning.opacity(0.08)
                                 : Color(nsColor: .textBackgroundColor)
                         )
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                         .accessibilityIdentifier("transcriptSegment-\(index)")
                     }
                 }
@@ -173,38 +164,31 @@ struct ImportedAudioView: View {
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     } else {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 6) {
-                                ForEach(gate.firedCategories, id: \.self) { category in
-                                    Text(category.displayName)
-                                        .font(.caption.weight(.medium))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(Color.orange.opacity(0.14), in: Capsule())
+                        HStack(spacing: 8) {
+                            ForEach(Array(gate.firedCategories.enumerated()), id: \.element) { item in
+                                if item.offset > 0 {
+                                    Text("·")
+                                        .foregroundStyle(.tertiary)
                                 }
+                                Text(item.element.displayName)
                             }
                         }
+                        .font(.callout.weight(.medium))
                     }
                 }
                 .accessibilityIdentifier("vishingCategories")
 
                 if !gate.escalated, session.analysisResult == nil {
-                    Label(
-                        "Stage 1 did not escalate this transcript, so it did not produce a final verdict.",
-                        systemImage: "info.circle"
-                    )
+                    Text("Stage 1 did not escalate this transcript, so it did not produce a final verdict.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 }
             }
 
             if !session.analysisUncertaintyReasons.isEmpty {
-                Label(
-                    "The transcript or local model was inadequate for a confident result.",
-                    systemImage: "questionmark.diamond.fill"
-                )
+                Text("The transcript or local model was inadequate for a confident result.")
                 .font(.callout)
-                .foregroundStyle(.orange)
+                .foregroundStyle(ScamTriagePalette.warning)
             }
 
             if let result = session.analysisResult {
@@ -243,8 +227,7 @@ struct ImportedAudioView: View {
                 .accessibilityIdentifier("closeAudioSessionButton")
             }
         }
-        .padding(16)
-        .background(ScamTriagePalette.canvas.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.top, 4)
     }
 
     private func formatTime(_ seconds: Double) -> String {

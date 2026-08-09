@@ -9,10 +9,29 @@ struct SettingsView: View {
     }
 }
 
+private enum SettingsSection: String, CaseIterable, Identifiable {
+    case general
+    case integrations
+    case accessibility
+    case developer
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .integrations: "Integrations"
+        case .accessibility: "Accessibility"
+        case .developer: "Developer"
+        }
+    }
+}
+
 struct SettingsDashboardView: View {
     @ObservedObject var model: AppModel
     var standalone = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var section: SettingsSection = .general
     @State private var showsPrivacyDiagnostics = false
     #if DEBUG
     @AppStorage("showChangedRegions") private var showChangedRegions = false
@@ -24,123 +43,26 @@ struct SettingsDashboardView: View {
             VStack(alignment: .leading, spacing: 24) {
                 PageHeading(
                     "Settings",
-                    detail: "Set your language and protection defaults. Technical details stay tucked away under Developer.",
+                    detail: "Language, protection defaults, and local integrations.",
                     eyebrow: "Preferences"
                 )
 
-                SurfaceCard {
-                    VStack(alignment: .leading, spacing: 18) {
-                        settingsHeading("Language", icon: "globe")
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Explanation language")
-                                    .font(.callout.weight(.semibold))
-                                Text("The entire interface follows Arabic right-to-left layout when selected.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Picker("Explanation language", selection: $model.outputLanguage) {
-                                ForEach(AppLanguage.allCases) { language in
-                                    Text(language.displayName).tag(language)
-                                }
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .frame(width: 190)
-                        }
-                    }
-                }
+                UnderlineTabPicker(selection: $section, tabs: SettingsSection.allCases.map {
+                    UnderlineTab(value: $0, title: $0.title)
+                })
 
-                SurfaceCard {
-                    VStack(alignment: .leading, spacing: 18) {
-                        settingsHeading("Protection defaults", icon: "shield.fill")
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Default mode")
-                                    .font(.callout.weight(.semibold))
-                                Text("Selected applications is recommended to minimize screen exposure.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Picker("Default mode", selection: $model.captureMode) {
-                                ForEach(CaptureMode.allCases) { mode in
-                                    Label(mode.title, systemImage: mode.systemImage).tag(mode)
-                                }
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .frame(width: 190)
-                        }
+                Group {
+                    switch section {
+                    case .general:
+                        generalSettings
+                    case .integrations:
+                        integrationSettings
+                    case .accessibility:
+                        accessibilitySettings
+                    case .developer:
+                        developerSettings
                     }
                 }
-
-                SurfaceCard {
-                    VStack(alignment: .leading, spacing: 16) {
-                        settingsHeading("Browser integrations", icon: "safari.fill")
-                        browserRow(name: "Safari", key: "safari", icon: "safari.fill")
-                        Divider()
-                        browserRow(name: "Chrome / Chromium", key: "chrome", icon: "globe")
-                        Text("Extensions extract visible text, page title, current URL, and visible link destinations. They never read passwords, card values, cookies, or history.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                SurfaceCard {
-                    VStack(alignment: .leading, spacing: 16) {
-                        settingsHeading("Accessibility", icon: "accessibility")
-                        InformationRow(
-                            icon: "textformat.size",
-                            title: "Text and contrast",
-                            detail: "Uses native macOS typography and system appearance",
-                            trailing: "System"
-                        )
-                        Divider()
-                        InformationRow(
-                            icon: "figure.walk.motion",
-                            title: "Reduce motion",
-                            detail: "Follows your macOS Accessibility setting",
-                            trailing: reduceMotion ? "On" : "Off"
-                        )
-                    }
-                }
-
-                SurfaceCard {
-                    VStack(alignment: .leading, spacing: 15) {
-                        settingsHeading("Local AI", icon: "cpu.fill")
-                        InformationRow(icon: "text.viewfinder", title: "Text analysis", detail: "OpenVINO local inference", tint: ScamTriagePalette.safe, trailing: "Ready")
-                        InformationRow(icon: "waveform", title: "Speech recognition", detail: "Offline multilingual transcription", tint: ScamTriagePalette.safe, trailing: "Ready")
-                        InformationRow(icon: "wifi.slash", title: "Network", detail: "No cloud fallback", tint: ScamTriagePalette.safe, trailing: "Offline")
-                    }
-                }
-
-                DisclosureGroup {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Engineering information is intentionally separated from the everyday safety interface.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Button("Privacy Diagnostics…") { showsPrivacyDiagnostics = true }
-                        #if DEBUG
-                        Toggle("Show changed-region overlay", isOn: $showChangedRegions)
-                        Button("Localization Diagnostics…") { showsLocalizationDiagnostics = true }
-                        if let diagnostics = model.latestDiagnostics {
-                            DeveloperDiagnosticsView(diagnostics: diagnostics)
-                        }
-                        if let diagnostics = model.latestASRDiagnostics {
-                            DeveloperASRDiagnosticsView(diagnostics: diagnostics)
-                        }
-                        #endif
-                    }
-                    .padding(.top, 12)
-                } label: {
-                    Label("Developer diagnostics", systemImage: "wrench.and.screwdriver.fill")
-                        .font(.headline)
-                }
-                .padding(20)
-                .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 16))
-                .overlay { RoundedRectangle(cornerRadius: 16).stroke(ScamTriagePalette.hairline.opacity(0.7)) }
             }
             .frame(maxWidth: 880, alignment: .leading)
             .padding(.horizontal, standalone ? 26 : 32)
@@ -159,20 +81,152 @@ struct SettingsDashboardView: View {
         #endif
     }
 
-    private func settingsHeading(_ title: String, icon: String) -> some View {
-        Label(title, systemImage: icon)
-            .font(.headline)
-            .foregroundStyle(.primary)
+    private var generalSettings: some View {
+        settingsPanel {
+            settingRow(
+                title: "Explanation language",
+                detail: "The interface follows right-to-left layout when Arabic is selected."
+            ) {
+                Picker("Explanation language", selection: $model.outputLanguage) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.displayName).tag(language)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 190)
+            }
+
+            Divider()
+
+            settingRow(
+                title: "Default protection mode",
+                detail: "Selected applications minimizes unnecessary screen exposure."
+            ) {
+                Picker("Default mode", selection: $model.captureMode) {
+                    ForEach(CaptureMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 190)
+            }
+
+            Divider()
+
+            settingRow(
+                title: "Processing",
+                detail: "Text and speech analysis stay on this Mac."
+            ) {
+                Text("Local")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
-    private func browserRow(name: String, key: String, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .foregroundStyle(ScamTriagePalette.brand)
-                .frame(width: 28)
-            Text(name)
-                .font(.callout.weight(.medium))
-            Spacer()
+    private var integrationSettings: some View {
+        settingsPanel {
+            browserRow(name: "Safari", key: "safari")
+            Divider()
+            browserRow(name: "Chrome / Chromium", key: "chrome")
+            Divider()
+            settingRow(
+                title: "Extension access",
+                detail: "Visible page text, title, current URL, and visible link destinations only."
+            ) {
+                Text("Restricted")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("Scam Triage never reads passwords, payment values, cookies, or browsing history.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+        }
+    }
+
+    private var accessibilitySettings: some View {
+        settingsPanel {
+            settingRow(
+                title: "Text and contrast",
+                detail: "Uses native macOS typography and system appearance."
+            ) {
+                Text("System")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            Divider()
+            settingRow(
+                title: "Reduce motion",
+                detail: "Follows the macOS Accessibility setting."
+            ) {
+                Text(reduceMotion ? "On" : "Off")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var developerSettings: some View {
+        settingsPanel {
+            Text("Engineering information is separated from the everyday safety interface.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                Button("Privacy Diagnostics…") { showsPrivacyDiagnostics = true }
+                #if DEBUG
+                Button("Localization Diagnostics…") { showsLocalizationDiagnostics = true }
+                #endif
+            }
+
+            #if DEBUG
+            Divider()
+            Toggle("Show changed-region overlay", isOn: $showChangedRegions)
+            if let diagnostics = model.latestDiagnostics {
+                DeveloperDiagnosticsView(diagnostics: diagnostics)
+            }
+            if let diagnostics = model.latestASRDiagnostics {
+                DeveloperASRDiagnosticsView(diagnostics: diagnostics)
+            }
+            #endif
+        }
+    }
+
+    private func settingsPanel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        SurfaceCard(padding: 22) {
+            VStack(alignment: .leading, spacing: 18) {
+                content()
+            }
+        }
+    }
+
+    private func settingRow<Trailing: View>(
+        title: LocalizedStringResource,
+        detail: LocalizedStringResource,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(alignment: .center, spacing: 24) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.callout.weight(.medium))
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 20)
+            trailing()
+        }
+    }
+
+    private func browserRow(name: String, key: String) -> some View {
+        settingRow(
+            title: LocalizedStringResource(stringLiteral: name),
+            detail: isBrowserConnected(key) ? "Extension is available" : "Extension has not connected"
+        ) {
             StatusPill(
                 isBrowserConnected(key) ? "Connected" : "Not connected",
                 color: isBrowserConnected(key) ? ScamTriagePalette.safe : ScamTriagePalette.uncertain
