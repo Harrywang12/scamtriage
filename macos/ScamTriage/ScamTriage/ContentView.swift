@@ -933,15 +933,28 @@ private struct CallAnalysisView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        if model.isMicrophoneActive || model.microphoneState == .failed {
+        if model.isMicrophoneActive {
             SurfaceCard {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack {
-                        StatusPill("Microphone active", color: ScamTriagePalette.danger)
+                        StatusPill(
+                            model.microphoneState == .starting
+                                ? "Starting microphone"
+                                : "Microphone active",
+                            color: model.microphoneState == .starting
+                                ? ScamTriagePalette.warning
+                                : ScamTriagePalette.danger
+                        )
                             .accessibilityIdentifier("microphoneActiveIndicator")
                         Spacer()
-                        Text(formatTime(model.microphoneElapsedSeconds))
-                            .font(.callout.monospacedDigit().weight(.medium))
+                        if model.microphoneState == .starting {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text(formatTime(model.microphoneElapsedSeconds))
+                                .font(.callout.monospacedDigit().weight(.medium))
+                                .accessibilityIdentifier("microphoneElapsedTime")
+                        }
                         Button("Stop", role: .destructive) { model.stopMicrophoneAnalysis() }
                             .accessibilityIdentifier("stopCallAnalysisButton")
                     }
@@ -984,6 +997,23 @@ private struct CallAnalysisView: View {
                             model.stopMicrophoneAnalysis()
                         }
                     }
+                }
+            }
+        } else if model.microphoneState == .failed {
+            SurfaceCard {
+                VStack(alignment: .leading, spacing: 15) {
+                    StatusPill("Call analysis stopped", color: ScamTriagePalette.danger)
+                    Text(model.audioErrorMessage ?? "Microphone analysis could not start.")
+                        .font(.callout)
+                        .foregroundStyle(ScamTriagePalette.danger)
+                        .accessibilityIdentifier("microphoneAnalysisError")
+                    Text("No audio or transcript was retained.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Try Again") { model.showAnalyzeCallConfirmation() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(ScamTriagePalette.brand)
+                        .accessibilityIdentifier("retryCallAnalysisButton")
                 }
             }
         } else {

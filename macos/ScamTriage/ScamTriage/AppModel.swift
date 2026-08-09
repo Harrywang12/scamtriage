@@ -411,14 +411,15 @@ final class AppModel: ObservableObject {
 
         microphoneState = .starting
         beginAudioFileAudit()
+        audioErrorMessage = nil
         microphoneElapsedSeconds = 0
         microphoneTranscript = []
-        microphoneTranscriptionState = "Starting local transcription"
+        microphoneTranscriptionState = "Preparing local speech recognition"
         microphoneRiskState = "No risk signals yet"
         microphoneAnalysisResult = nil
         audioChunkCount = 0
         audioBackpressureCount = 0
-        isLocalASRActive = true
+        isLocalASRActive = false
         isLocalVishingAnalysisActive = false
         pendingASRRequests = 0
         microphoneRingBuffer.clear()
@@ -444,17 +445,6 @@ final class AppModel: ObservableObject {
         }
         let sessionID = microphoneSessionID
         do {
-            try await prepareLocalInference()
-        } catch {
-            guard microphoneState == .starting, microphoneSessionID == sessionID else { return }
-            failMicrophone(.sidecarDisconnected)
-            return
-        }
-        // Stop may be selected while the local sidecar is loading. Do not start
-        // capture after that session has already been cleared.
-        guard microphoneState == .starting, microphoneSessionID == sessionID else { return }
-        startAudioHealthMonitoring()
-        do {
             try microphoneCapture.start()
         } catch let error as MicrophoneCaptureError {
             failMicrophone(error)
@@ -464,13 +454,12 @@ final class AppModel: ObservableObject {
             return
         }
         microphoneState = .active
-        microphoneTask = Task { [weak self] in await self?.processMicrophoneWindows() }
         microphoneTimerTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
-                    guard let self, self.isMicrophoneActive else { return }
+                    guard let self, self.microphoneState == .active else { return }
                     self.microphoneElapsedSeconds += 0.25
                     if self.microphoneElapsedSeconds >= self.audioPrivacyLimits.maximumMicrophoneDurationSeconds {
                         self.stopMicrophoneAnalysis(error: .durationLimitReached)
@@ -480,6 +469,24 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+
+        // Capture begins as soon as permission is granted so the timer and visible
+        // microphone indicator reflect reality while the offline sidecar prepares.
+        // PCM remains only in the bounded in-memory ring buffer during this wait.
+        do {
+            try await prepareLocalInference()
+        } catch {
+            guard microphoneState == .active, microphoneSessionID == sessionID else { return }
+            failMicrophone(.sidecarDisconnected)
+            return
+        }
+        // Stop may be selected while the local sidecar is loading. Do not begin
+        // transcription after that session has already been cleared.
+        guard microphoneState == .active, microphoneSessionID == sessionID else { return }
+        microphoneTranscriptionState = "Listening locally"
+        isLocalASRActive = true
+        startAudioHealthMonitoring()
+        microphoneTask = Task { [weak self] in await self?.processMicrophoneWindows() }
     }
 
     func stopMicrophoneAnalysis(error: MicrophoneCaptureError? = nil) {
@@ -515,7 +522,12 @@ final class AppModel: ObservableObject {
 
     private func failMicrophone(_ error: MicrophoneCaptureError) {
         microphoneCapture.stop()
+        microphoneTask?.cancel()
+        microphoneTimerTask?.cancel()
         audioHealthTask?.cancel()
+        microphoneTask = nil
+        microphoneTimerTask = nil
+        audioHealthTask = nil
         microphoneCapture.onPCMBuffer = nil
         microphoneCapture.onFailure = nil
         clearMicrophoneSensitiveState()

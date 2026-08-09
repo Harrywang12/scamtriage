@@ -103,25 +103,34 @@ final class MicrophoneAnalysisTests: XCTestCase {
         model.stopMicrophoneAnalysis()
     }
 
-    func testLocalInferenceIsPreparedBeforeMicrophoneStarts() async {
-        var prepared = false
+    func testMicrophoneCaptureAndTimerStartWhileLocalInferencePrepares() async throws {
+        let preparation = LocalInferencePreparationProbe()
         let (model, _, capture) = makeModel(localInferencePreparer: {
-            prepared = true
+            await preparation.prepare()
         })
-        capture.onStart = {
-            XCTAssertTrue(prepared)
-        }
 
         model.showAnalyzeCallConfirmation()
-        await model.startMicrophoneAnalysis()
+        let startup = Task { await model.startMicrophoneAnalysis() }
 
-        XCTAssertTrue(prepared)
+        try await waitUntil { preparation.didBegin }
         XCTAssertEqual(capture.startCount, 1)
+        XCTAssertTrue(capture.isCapturing)
         XCTAssertEqual(model.microphoneState, .active)
+        XCTAssertEqual(model.microphoneTranscriptionState, "Preparing local speech recognition")
+
+        try await Task.sleep(for: .milliseconds(1_100))
+        XCTAssertGreaterThanOrEqual(model.microphoneElapsedSeconds, 0.75)
+
+        capture.emit([Float](repeating: 0.2, count: AudioImportLimits.microphoneWindowSamples))
+        preparation.finish()
+        await startup.value
+        try await waitUntil { !model.microphoneTranscript.isEmpty }
+
+        XCTAssertEqual(model.microphoneTranscriptionState, "Partial transcript updated")
         model.stopMicrophoneAnalysis()
     }
 
-    func testLocalInferenceFailurePreventsMicrophoneCapture() async {
+    func testLocalInferenceFailureStopsMicrophoneCaptureAndClearsSession() async {
         let (model, _, capture) = makeModel(localInferencePreparer: {
             throw MicrophoneCaptureError.sidecarDisconnected
         })
@@ -129,7 +138,9 @@ final class MicrophoneAnalysisTests: XCTestCase {
         model.showAnalyzeCallConfirmation()
         await model.startMicrophoneAnalysis()
 
-        XCTAssertEqual(capture.startCount, 0)
+        XCTAssertEqual(capture.startCount, 1)
+        XCTAssertEqual(capture.stopCount, 1)
+        XCTAssertFalse(capture.isCapturing)
         XCTAssertEqual(model.microphoneState, .failed)
         XCTAssertEqual(
             model.audioErrorMessage,
@@ -369,6 +380,22 @@ private final class FakeMicrophoneCapture: MicrophoneCapturing {
     func stop() { stopCount += 1 }
     func emit(_ samples: [Float]) { receivedByTest.append(contentsOf: samples); onPCMBuffer?(samples) }
     func fail(_ error: MicrophoneCaptureError) { onFailure?(error) }
+}
+
+@MainActor
+private final class LocalInferencePreparationProbe {
+    private(set) var didBegin = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func prepare() async {
+        didBegin = true
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func finish() {
+        continuation?.resume()
+        continuation = nil
+    }
 }
 
 private struct FakeLiveASRClient: LiveAudioTranscriptionClient {
