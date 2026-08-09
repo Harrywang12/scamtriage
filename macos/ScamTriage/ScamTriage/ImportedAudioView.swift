@@ -6,43 +6,47 @@ struct ImportedAudioView: View {
     @State private var dropIsTargeted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Voice message")
-                        .font(.title3.weight(.semibold))
-                    Text("Audio is decoded and transcribed only on this Mac.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+        SurfaceCard(padding: 22) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Imported recording")
+                            .font(.title3.weight(.semibold))
+                        Text("Audio is decoded and transcribed only on this Mac.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        model.selectAudioFile()
+                    } label: {
+                        Label("Import Voice Message", systemImage: "waveform.badge.plus")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(ScamTriagePalette.brand)
+                    .disabled(model.isAudioBusy)
+                    .accessibilityIdentifier("importVoiceMessageButton")
                 }
-                Spacer()
-                Button {
-                    model.selectAudioFile()
-                } label: {
-                    Label("Import Voice Message", systemImage: "waveform.badge.plus")
+
+                dropZone
+
+                if let session = model.importedAudioSession {
+                    sessionView(session)
+                } else if model.audioLifecycleState == .failed
+                            || model.audioLifecycleState == .cancelled {
+                    Label(
+                        "No transcript was retained; the result is uncertain.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(ScamTriagePalette.warning)
                 }
-                .disabled(model.isAudioBusy)
-                .accessibilityIdentifier("importVoiceMessageButton")
-            }
 
-            dropZone
-
-            if let session = model.importedAudioSession {
-                sessionView(session)
-            } else if model.audioLifecycleState == .failed
-                        || model.audioLifecycleState == .cancelled {
-                Label(
-                    "No transcript was retained; the result is uncertain.",
-                    systemImage: "exclamationmark.triangle.fill"
-                )
-                .font(.callout)
-                .foregroundStyle(.orange)
-            }
-
-            if let error = model.audioErrorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("audioImportError")
+                if let error = model.audioErrorMessage {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(ScamTriagePalette.danger)
+                        .accessibilityIdentifier("audioImportError")
+                }
             }
         }
         .fileImporter(
@@ -56,24 +60,28 @@ struct ImportedAudioView: View {
     }
 
     private var dropZone: some View {
-        VStack(spacing: 7) {
-            Image(systemName: "arrow.down.doc")
-                .font(.title2)
-            Text("Drop a WAV, M4A, or MP3 file here")
-                .font(.callout.weight(.medium))
-            Text(importLimitsDescription)
+        VStack(spacing: 9) {
+            Image(systemName: "headphones")
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(ScamTriagePalette.brand)
+            Text("Drop a voice message here")
+                .font(.headline)
+            Text("M4A • MP3 • WAV  ·  Processed entirely locally")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text(importLimitsDescription)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
         }
-        .frame(maxWidth: .infinity, minHeight: 84)
+        .frame(maxWidth: .infinity, minHeight: 132)
         .background(
-            dropIsTargeted ? Color.teal.opacity(0.16) : Color.secondary.opacity(0.07),
-            in: RoundedRectangle(cornerRadius: 8)
+            dropIsTargeted ? ScamTriagePalette.brand.opacity(0.12) : ScamTriagePalette.elevatedCard,
+            in: RoundedRectangle(cornerRadius: 14)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(
-                    dropIsTargeted ? Color.teal : Color.secondary.opacity(0.35),
+                    dropIsTargeted ? ScamTriagePalette.brand : ScamTriagePalette.hairline,
                     style: StrokeStyle(lineWidth: 1, dash: [6])
                 )
         }
@@ -235,8 +243,8 @@ struct ImportedAudioView: View {
                 .accessibilityIdentifier("closeAudioSessionButton")
             }
         }
-        .padding(14)
-        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .padding(16)
+        .background(ScamTriagePalette.canvas.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func formatTime(_ seconds: Double) -> String {

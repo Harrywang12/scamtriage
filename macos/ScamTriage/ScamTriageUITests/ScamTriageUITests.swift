@@ -28,10 +28,9 @@ final class ScamTriageUITests: XCTestCase {
 
         let startWatchingButton = app.buttons["startWatchingButton"].firstMatch
         XCTAssertTrue(startWatchingButton.waitForExistence(timeout: 5))
+
+        app.buttons["Analyze"].firstMatch.click()
         XCTAssertTrue(app.buttons["pasteTextButton"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            app.buttons["importVoiceMessageButton"].firstMatch.waitForExistence(timeout: 5)
-        )
         let editor = app.textViews["Text to analyze"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.click()
@@ -42,6 +41,11 @@ final class ScamTriageUITests: XCTestCase {
         let notice = app.descendants(matching: .any)["analysisNotice"].firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
         XCTAssertTrue(notice.exists)
+
+        app.buttons["Voice"].firstMatch.click()
+        XCTAssertTrue(
+            app.buttons["importVoiceMessageButton"].firstMatch.waitForExistence(timeout: 5)
+        )
     }
 
     @MainActor

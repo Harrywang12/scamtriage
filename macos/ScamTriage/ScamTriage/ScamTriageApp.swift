@@ -10,7 +10,7 @@ struct ScamTriageApp: App {
                 .environment(\.locale, model.outputLanguage.locale)
                 .environment(\.layoutDirection, model.outputLanguage.layoutDirection)
         }
-        .defaultSize(width: 820, height: 680)
+        .defaultSize(width: 1180, height: 780)
         .defaultLaunchBehavior(.presented)
 
         MenuBarExtra {

@@ -8,8 +8,13 @@ struct CaptureSelectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
-                Text("Choose What to Watch")
-                    .font(.title2.weight(.semibold))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Choose What to Watch")
+                        .font(.title2.weight(.bold))
+                    Text("Select the smallest useful area to protect your privacy.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button {
                     dismiss()
@@ -26,6 +31,9 @@ struct CaptureSelectionView: View {
                 }
             }
             .pickerStyle(.radioGroup)
+            .padding(16)
+            .background(ScamTriagePalette.card, in: RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).stroke(ScamTriagePalette.hairline) }
 
             if model.captureMode == .multipleDisplays {
                 displayList
@@ -46,14 +54,15 @@ struct CaptureSelectionView: View {
                     Label("Choose Content", systemImage: "rectangle.on.rectangle")
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.teal)
+                .tint(ScamTriagePalette.brand)
                 .disabled(
                     model.captureMode == .multipleDisplays && model.selectedDisplayIDs.isEmpty
                 )
             }
         }
-        .padding(24)
-        .frame(width: 480, height: model.captureMode == .multipleDisplays ? 460 : 360)
+        .padding(26)
+        .frame(width: 540, height: model.captureMode == .multipleDisplays ? 500 : 390)
+        .background(ScamTriagePalette.canvas)
         .task(id: model.captureMode) {
             if model.captureMode == .multipleDisplays {
                 await model.loadAvailableDisplays()

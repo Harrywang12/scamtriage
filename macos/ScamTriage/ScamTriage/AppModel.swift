@@ -73,6 +73,7 @@ final class AppModel: ObservableObject {
     private let microphonePermission: any MicrophonePermissionProviding
     private let microphoneCapture: any MicrophoneCapturing
     private let audioFileCreationAudit: any AudioFileCreationAuditing
+    private let threatNotifier: any ThreatNotifying
     private let prepareLocalInference: () async throws -> Void
     private(set) var inferenceBackend: InferenceBackendKind
     private var browserBridgeServices: [SafariAppBridgeService] = []
@@ -119,7 +120,8 @@ final class AppModel: ObservableObject {
             inferenceSidecar: inferenceSidecar,
             enableSafariBridge: true,
             microphonePermission: SystemMicrophonePermission(),
-            microphoneCapture: AVAudioEngineMicrophoneCapture()
+            microphoneCapture: AVAudioEngineMicrophoneCapture(),
+            threatNotifier: SystemThreatNotifier()
         )
     }
 
@@ -153,6 +155,7 @@ final class AppModel: ObservableObject {
         microphonePermission: (any MicrophonePermissionProviding)? = nil,
         microphoneCapture: (any MicrophoneCapturing)? = nil,
         audioFileCreationAudit: (any AudioFileCreationAuditing)? = nil,
+        threatNotifier: (any ThreatNotifying)? = nil,
         localInferencePreparer: (() async throws -> Void)? = nil,
         languageDefaults: UserDefaults = .standard,
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
@@ -180,6 +183,7 @@ final class AppModel: ObservableObject {
         self.microphonePermission = microphonePermission ?? SystemMicrophonePermission()
         self.microphoneCapture = microphoneCapture ?? AVAudioEngineMicrophoneCapture()
         self.audioFileCreationAudit = audioFileCreationAudit ?? AudioFileCreationAuditFactory.makeDefault()
+        self.threatNotifier = threatNotifier ?? NoopThreatNotifier()
         self.prepareLocalInference = localInferencePreparer ?? {
             if let inferenceSidecar {
                 try await inferenceSidecar.start()
@@ -1386,6 +1390,9 @@ final class AppModel: ObservableObject {
             retentionState = .transientMemoryOnly
             errorMessage = nil
             showsCaptureSelection = false
+            Task { [threatNotifier] in
+                await threatNotifier.requestAuthorizationIfNeeded()
+            }
         case let .selectionChanged(selection):
             captureSelection = selection
         case .pausedForLock:
@@ -1537,6 +1544,19 @@ final class AppModel: ObservableObject {
             result = analysis
             analysisNotice = nil
             updateStatus(for: analysis)
+            if ThreatNotificationPolicy.shouldNotify(
+                verdict: analysis.verdict,
+                source: outcome.event.source,
+                monitoringActive: monitoringSessionActive,
+                capturePaused: capturePaused
+            ) {
+                let applicationName = currentApplicationName
+                Task { [threatNotifier] in
+                    await threatNotifier.deliverSuspiciousScreenAlert(
+                        applicationName: applicationName
+                    )
+                }
+            }
         } else {
             switch outcome.route {
             case .noAnalysis:
