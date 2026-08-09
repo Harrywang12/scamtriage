@@ -1198,6 +1198,10 @@ final class AppModel: ObservableObject {
         pasteText = text ?? ""
     }
 
+    func requestNotificationAuthorizationIfNeeded() async {
+        await threatNotifier.requestAuthorizationIfNeeded()
+    }
+
     /// Starts the local inference sidecar before it is needed.
     ///
     /// Loading the local model takes several seconds. Doing it while the app is

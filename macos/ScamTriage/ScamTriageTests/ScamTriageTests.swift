@@ -249,6 +249,20 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
     }
 
+    func testNotificationAuthorizationCanBeRequestedAtLaunch() async {
+        let notifier = RecordingThreatNotifier()
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: StubCaptureCoordinator(),
+            threatNotifier: notifier
+        )
+
+        await model.requestNotificationAuthorizationIfNeeded()
+
+        XCTAssertEqual(notifier.authorizationRequestCount, 1)
+    }
+
     func testPasteShowsPreliminaryGateEvidenceWhileTheModelRuns() async {
         let client = GatedClient(result: .suspiciousFixture)
         let model = AppModel(
@@ -374,6 +388,7 @@ final class ScamTriageTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let coordinator = StubCaptureCoordinator()
         let client = RecordingClient()
+        let notifier = RecordingThreatNotifier()
         let ocrResult = VisionOCRResult(
             recognizedText: "CRA final notice: pay $500 immediately.",
             lines: [
@@ -392,6 +407,7 @@ final class ScamTriageTests: XCTestCase {
             permission: StubPermission(hasAccess: true),
             captureCoordinator: coordinator,
             ocrService: StubOCRService(result: ocrResult),
+            threatNotifier: notifier,
             languageDefaults: defaults
         )
         model.outputLanguage = .simplifiedChinese
@@ -424,6 +440,10 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(event.metadata.ocrConfidence, 0.91)
         XCTAssertEqual(event.language, "zh-Hans")
         XCTAssertEqual(model.status, .warning)
+        for _ in 0..<100 where notifier.deliveredApplicationNames.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(notifier.deliveredApplicationNames, ["Mail"])
     }
 
     func testScreenScanReportsWhenChangedRegionHasNoReadableText() async throws {
@@ -699,6 +719,20 @@ private final class StubPermission: ScreenRecordingPermissionProviding {
     func hasAccess() -> Bool { accessGranted }
     func requestAccess() -> Bool { accessGranted }
     func openSettings() {}
+}
+
+@MainActor
+private final class RecordingThreatNotifier: ThreatNotifying {
+    private(set) var authorizationRequestCount = 0
+    private(set) var deliveredApplicationNames: [String?] = []
+
+    func requestAuthorizationIfNeeded() async {
+        authorizationRequestCount += 1
+    }
+
+    func deliverSuspiciousScreenAlert(applicationName: String?) async {
+        deliveredApplicationNames.append(applicationName)
+    }
 }
 
 @MainActor

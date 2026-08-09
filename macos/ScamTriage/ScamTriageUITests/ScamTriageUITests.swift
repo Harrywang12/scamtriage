@@ -80,6 +80,35 @@ final class ScamTriageUITests: XCTestCase {
     }
 
     @MainActor
+    func testProtectionReviewBannerOpensAnalyzeResult() throws {
+        let app = launchFreshApp()
+
+        app.buttons["Analyze"].firstMatch.click()
+        let editor = app.textViews["Text to analyze"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.click()
+        editor.typeText("CRA final notice: pay a $500 fee immediately.")
+        app.buttons["analyzePasteButton"].firstMatch.click()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["analysisResultCard"]
+                .firstMatch.waitForExistence(timeout: 10)
+        )
+
+        app.buttons["Protect"].firstMatch.click()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["protectionReviewResultBanner"]
+                .firstMatch.waitForExistence(timeout: 5)
+        )
+
+        app.buttons["protectionReviewResultButton"].firstMatch.click()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["pageHero-analyze"]
+                .firstMatch.waitForExistence(timeout: 5)
+        )
+        XCTAssertTrue(app.descendants(matching: .any)["analysisResultCard"].firstMatch.exists)
+    }
+
+    @MainActor
     private func launchFreshApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += [

@@ -1,7 +1,10 @@
+import AppKit
 import Foundation
 import UserNotifications
 
 nonisolated enum ThreatNotificationPolicy {
+    static let screenAlertCategory = "SCAM_TRIAGE_SCREEN_ALERT"
+
     static func shouldNotify(
         verdict: Verdict,
         source: InputSource,
@@ -10,9 +13,21 @@ nonisolated enum ThreatNotificationPolicy {
     ) -> Bool {
         monitoringActive
             && !capturePaused
-            && source == .screenOCR
+            && (source == .screenOCR || source == .browserDOMReservedForFutureUse)
             && (verdict == .scam || verdict == .suspicious)
     }
+
+    static func shouldOpenAnalysis(
+        categoryIdentifier: String,
+        actionIdentifier: String
+    ) -> Bool {
+        categoryIdentifier == screenAlertCategory
+            && actionIdentifier == UNNotificationDefaultActionIdentifier
+    }
+}
+
+extension Notification.Name {
+    static let openScamTriageAnalysis = Notification.Name("openScamTriageAnalysis")
 }
 
 @MainActor
@@ -35,6 +50,7 @@ final class NoopThreatNotifier: ThreatNotifying {
 @MainActor
 final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationCenterDelegate {
     private let center: UNUserNotificationCenter
+    private var authorizationRequest: Task<Void, Never>?
 
     override init() {
         center = .current()
@@ -43,13 +59,28 @@ final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationC
     }
 
     func requestAuthorizationIfNeeded() async {
+        if let authorizationRequest {
+            await authorizationRequest.value
+            return
+        }
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .notDetermined else { return }
-        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+
+        let center = center
+        let request = Task {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        }
+        authorizationRequest = request
+        await request.value
+        authorizationRequest = nil
     }
 
     func deliverSuspiciousScreenAlert(applicationName: String?) async {
-        let settings = await center.notificationSettings()
+        var settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined {
+            await requestAuthorizationIfNeeded()
+            settings = await center.notificationSettings()
+        }
         guard settings.authorizationStatus == .authorized
                 || settings.authorizationStatus == .provisional else { return }
 
@@ -57,7 +88,7 @@ final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationC
         content.title = String(localized: "Suspicious content detected")
         content.body = Self.body(applicationName: applicationName)
         content.sound = .default
-        content.categoryIdentifier = "SCAM_TRIAGE_SCREEN_ALERT"
+        content.categoryIdentifier = ThreatNotificationPolicy.screenAlertCategory
         content.threadIdentifier = "screen-threats"
 
         let request = UNNotificationRequest(
@@ -81,5 +112,33 @@ final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationC
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let shouldOpenAnalysis = ThreatNotificationPolicy.shouldOpenAnalysis(
+            categoryIdentifier: response.notification.request.content.categoryIdentifier,
+            actionIdentifier: response.actionIdentifier
+        )
+        completionHandler()
+        guard shouldOpenAnalysis else { return }
+
+        Task { @MainActor in
+            Self.revealApplication()
+            NotificationCenter.default.post(name: .openScamTriageAnalysis, object: nil)
+        }
+    }
+
+    private static func revealApplication() {
+        let application = NSApplication.shared
+        application.activate(ignoringOtherApps: true)
+
+        let mainWindow = application.windows.first { $0.title == "Scam Triage" }
+            ?? application.windows.first { $0.canBecomeMain }
+        mainWindow?.deminiaturize(nil)
+        mainWindow?.makeKeyAndOrderFront(nil)
     }
 }

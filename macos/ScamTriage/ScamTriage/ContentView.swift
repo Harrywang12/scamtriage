@@ -54,6 +54,10 @@ struct ContentView: View {
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 960, minHeight: 670)
         .task { await model.prewarmLocalInference() }
+        .task { await model.requestNotificationAuthorizationIfNeeded() }
+        .onReceive(NotificationCenter.default.publisher(for: .openScamTriageAnalysis)) { _ in
+            navigate(.analyze)
+        }
         .sheet(isPresented: $model.showsCaptureSelection) {
             CaptureSelectionView(model: model)
         }
@@ -182,7 +186,7 @@ struct ContentView: View {
     private var page: some View {
         switch selection {
         case .home: HomePage(model: model, navigate: navigate)
-        case .protect: ProtectPage(model: model)
+        case .protect: ProtectPage(model: model, selection: $selection)
         case .analyze: AnalyzePage(model: model)
         case .voice: VoicePage(model: model)
         case .privacy: PrivacyPage(model: model)
@@ -486,6 +490,7 @@ private enum ProtectTab: Hashable { case overview, selection }
 
 private struct ProtectPage: View {
     @ObservedObject var model: AppModel
+    @Binding var selection: AppDestination
     @State private var tab: ProtectTab = .overview
 
     var body: some View {
@@ -511,6 +516,10 @@ private struct ProtectPage: View {
 
     private var overview: some View {
         VStack(alignment: .leading, spacing: 22) {
+            if let result = reviewableResult {
+                reviewResultBanner(result)
+            }
+
             SurfaceCard {
                 HStack(spacing: 20) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -562,6 +571,56 @@ private struct ProtectPage: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
+    }
+
+    private func reviewResultBanner(_ result: ScamAnalysisResult) -> some View {
+        HStack(spacing: 22) {
+            ZStack {
+                Circle()
+                    .fill(ScamTriagePalette.danger.opacity(0.12))
+                    .frame(width: 58, height: 58)
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundStyle(ScamTriagePalette.danger)
+            }
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(result.verdict.displayName)
+                    .font(.system(size: 24, weight: .semibold))
+                Text("Review this result")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 16)
+
+            Button {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    selection = .analyze
+                }
+            } label: {
+                Label("Open in Analyze", systemImage: "arrow.right")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(ScamTriagePalette.danger)
+            .accessibilityIdentifier("protectionReviewResultButton")
+        }
+        .padding(26)
+        .frame(maxWidth: .infinity, minHeight: 126, alignment: .leading)
+        .background(
+            ScamTriagePalette.danger.opacity(0.055),
+            in: RoundedRectangle(cornerRadius: 14)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(ScamTriagePalette.danger.opacity(0.35), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("protectionReviewResultBanner")
     }
 
     private var selectionView: some View {
@@ -641,6 +700,13 @@ private struct ProtectPage: View {
         model.captureSelection.applicationNames
             + model.captureSelection.windowTitles
             + model.captureSelection.displayNames
+    }
+
+    private var reviewableResult: ScamAnalysisResult? {
+        guard let result = model.result,
+              result.verdict == .scam || result.verdict == .suspicious
+        else { return nil }
+        return result
     }
 
     private var stateColor: Color {

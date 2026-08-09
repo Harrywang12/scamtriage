@@ -1,8 +1,9 @@
 import XCTest
+import UserNotifications
 @testable import ScamTriage
 
 final class ThreatNotificationTests: XCTestCase {
-    func testActiveScreenThreatsProduceNotifications() {
+    func testActiveProtectionThreatsProduceNotifications() {
         XCTAssertTrue(
             ThreatNotificationPolicy.shouldNotify(
                 verdict: .scam,
@@ -19,9 +20,17 @@ final class ThreatNotificationTests: XCTestCase {
                 capturePaused: false
             )
         )
+        XCTAssertTrue(
+            ThreatNotificationPolicy.shouldNotify(
+                verdict: .suspicious,
+                source: .browserDOMReservedForFutureUse,
+                monitoringActive: true,
+                capturePaused: false
+            )
+        )
     }
 
-    func testSafePausedAndNonScreenResultsDoNotProduceNotifications() {
+    func testSafePausedAndManualResultsDoNotProduceNotifications() {
         XCTAssertFalse(
             ThreatNotificationPolicy.shouldNotify(
                 verdict: .safe,
@@ -57,5 +66,26 @@ final class ThreatNotificationTests: XCTestCase {
         )
         XCTAssertFalse(body.contains("gift card"))
         XCTAssertFalse(body.contains("verification code"))
+    }
+
+    func testClickingScreenAlertRoutesToAnalysis() {
+        XCTAssertTrue(
+            ThreatNotificationPolicy.shouldOpenAnalysis(
+                categoryIdentifier: ThreatNotificationPolicy.screenAlertCategory,
+                actionIdentifier: UNNotificationDefaultActionIdentifier
+            )
+        )
+        XCTAssertFalse(
+            ThreatNotificationPolicy.shouldOpenAnalysis(
+                categoryIdentifier: ThreatNotificationPolicy.screenAlertCategory,
+                actionIdentifier: UNNotificationDismissActionIdentifier
+            )
+        )
+        XCTAssertFalse(
+            ThreatNotificationPolicy.shouldOpenAnalysis(
+                categoryIdentifier: "OTHER_NOTIFICATION",
+                actionIdentifier: UNNotificationDefaultActionIdentifier
+            )
+        )
     }
 }
