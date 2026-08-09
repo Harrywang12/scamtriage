@@ -399,11 +399,6 @@ final class AppModel: ObservableObject {
             audioErrorMessage = MicrophoneCaptureError.permissionDenied.localizedDescription
             return
         }
-        guard microphonePermission.authorizationStatus() == .authorized else {
-            microphoneState = .failed
-            audioErrorMessage = MicrophoneCaptureError.permissionDenied.localizedDescription
-            return
-        }
         let description = microphoneCapture.inputDescription
         guard description.hasInputDevice else { return failMicrophone(.noInputDevice) }
         guard description.sampleRate > 0 else { return failMicrophone(.invalidSampleRate) }
@@ -463,7 +458,9 @@ final class AppModel: ObservableObject {
                     self.microphoneElapsedSeconds += 0.25
                     if self.microphoneElapsedSeconds >= self.audioPrivacyLimits.maximumMicrophoneDurationSeconds {
                         self.stopMicrophoneAnalysis(error: .durationLimitReached)
-                    } else if self.microphonePermission.authorizationStatus() != .authorized {
+                    } else if [.denied, .restricted].contains(
+                        self.microphonePermission.authorizationStatus()
+                    ) {
                         self.stopMicrophoneAnalysis(error: .permissionDenied)
                     }
                 }

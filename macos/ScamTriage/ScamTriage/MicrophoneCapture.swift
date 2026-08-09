@@ -57,11 +57,20 @@ protocol MicrophonePermissionProviding: AnyObject {
 @MainActor
 final class SystemMicrophonePermission: MicrophonePermissionProviding {
     func authorizationStatus() -> AVAuthorizationStatus {
-        AVCaptureDevice.authorizationStatus(for: .audio)
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted:
+            .authorized
+        case .denied:
+            .denied
+        case .undetermined:
+            .notDetermined
+        @unknown default:
+            .restricted
+        }
     }
 
     func requestAccess() async -> Bool {
-        await AVCaptureDevice.requestAccess(for: .audio)
+        await AVAudioApplication.requestRecordPermission()
     }
 
     func openSystemSettings() {

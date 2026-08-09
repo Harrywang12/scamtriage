@@ -103,6 +103,25 @@ final class MicrophoneAnalysisTests: XCTestCase {
         model.stopMicrophoneAnalysis()
     }
 
+    func testSuccessfulPermissionRequestStartsWhenStatusRefreshLags() async throws {
+        let (model, permission, capture) = makeModel()
+        permission.status = .notDetermined
+        permission.requestOutcome = true
+        permission.updatesStatusAfterRequest = false
+
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+
+        XCTAssertEqual(permission.requestCount, 1)
+        XCTAssertEqual(permission.status, .notDetermined)
+        XCTAssertEqual(model.microphoneState, .active)
+        XCTAssertEqual(capture.startCount, 1)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(model.microphoneState, .active)
+        XCTAssertTrue(capture.isCapturing)
+        model.stopMicrophoneAnalysis()
+    }
+
     func testMicrophoneCaptureAndTimerStartWhileLocalInferencePrepares() async throws {
         let preparation = LocalInferencePreparationProbe()
         let (model, _, capture) = makeModel(localInferencePreparer: {
@@ -351,12 +370,13 @@ final class MicrophoneAnalysisTests: XCTestCase {
 private final class FakeMicrophonePermission: MicrophonePermissionProviding {
     var status: AVAuthorizationStatus = .authorized
     var requestOutcome = true
+    var updatesStatusAfterRequest = true
     var requestCount = 0
     var openSystemSettingsCount = 0
     func authorizationStatus() -> AVAuthorizationStatus { status }
     func requestAccess() async -> Bool {
         requestCount += 1
-        if requestOutcome { status = .authorized }
+        if requestOutcome, updatesStatusAfterRequest { status = .authorized }
         return requestOutcome
     }
     func openSystemSettings() { openSystemSettingsCount += 1 }
