@@ -26,10 +26,13 @@ final class ScamTriageUITests: XCTestCase {
     func testMainWindowContainsPhaseOneControls() throws {
         let app = launchFreshApp()
 
+        XCTAssertTrue(app.descendants(matching: .any)["pageHero-home"].firstMatch.waitForExistence(timeout: 5))
+
         let startWatchingButton = app.buttons["startWatchingButton"].firstMatch
         XCTAssertTrue(startWatchingButton.waitForExistence(timeout: 5))
 
         app.buttons["Analyze"].firstMatch.click()
+        XCTAssertTrue(app.descendants(matching: .any)["pageHero-analyze"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["pasteTextButton"].firstMatch.waitForExistence(timeout: 5))
         let editor = app.textViews["Text to analyze"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
@@ -43,9 +46,37 @@ final class ScamTriageUITests: XCTestCase {
         XCTAssertTrue(notice.exists)
 
         app.buttons["Voice"].firstMatch.click()
+        XCTAssertTrue(app.descendants(matching: .any)["pageHero-voice"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(
             app.buttons["importVoiceMessageButton"].firstMatch.waitForExistence(timeout: 5)
         )
+    }
+
+    @MainActor
+    func testEveryPrimaryPageHasItsOwnArtworkStage() throws {
+        let app = launchFreshApp()
+
+        let pages = [
+            (button: "Home", artwork: "home"),
+            (button: "Protect", artwork: "protect"),
+            (button: "Analyze", artwork: "analyze"),
+            (button: "Voice", artwork: "voice"),
+            (button: "Privacy", artwork: "privacy"),
+            (button: "Settings", artwork: "settings"),
+        ]
+
+        for page in pages {
+            app.buttons[page.button].firstMatch.click()
+            XCTAssertTrue(
+                app.descendants(matching: .any)["pageHero-\(page.artwork)"]
+                    .firstMatch.waitForExistence(timeout: 5),
+                "Missing artwork stage for \(page.button)"
+            )
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "Page artwork - \(page.button)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
     }
 
     @MainActor

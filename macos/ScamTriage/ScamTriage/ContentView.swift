@@ -307,9 +307,10 @@ private struct HomePage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 26) {
-                PageHeading(
+                PageHero(
                     "Scam Triage",
-                    detail: "Private checks for messages, webpages, recordings, and calls."
+                    detail: "Private checks for messages, webpages, recordings, and calls.",
+                    artwork: .home
                 )
 
                 protectionStage
@@ -364,73 +365,53 @@ private struct HomePage: View {
 
     private var protectionStage: some View {
         SurfaceCard(padding: 30) {
-            HStack(spacing: 48) {
-                protectionDial
-                    .frame(width: 220)
-
-                VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 6) {
+                        StatusPill(protectionDialValue, color: protectionColor)
                         Text(protectionTitle)
-                            .font(.system(size: 27, weight: .semibold))
+                            .font(.system(size: 25, weight: .semibold))
                         Text(protectionDetail)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    Spacer()
+                    protectionButton
+                }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        quietBullet("Only selected content is visible to the app")
-                        quietBullet("Screenshots and OCR text are never saved")
-                        quietBullet("Analysis works without an internet connection")
-                    }
+                Divider()
 
-                    HStack(spacing: 10) {
-                        if !model.monitoringSessionActive || model.capturePaused {
-                            Button(model.capturePaused ? "Resume Protection" : "Start Protection") {
-                                Task { await model.startWatching() }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(ScamTriagePalette.brand)
-                            .controlSize(.large)
-                            .disabled(!model.canStart)
-                            .accessibilityIdentifier("startWatchingButton")
-                        } else {
-                            Button("Pause") { Task { await model.pause() } }
-                                .buttonStyle(.borderedProminent)
-                                .tint(ScamTriagePalette.brand)
-                                .controlSize(.large)
-                            Button("Manage") { navigate(.protect) }
-                                .controlSize(.large)
-                        }
-                    }
+                HStack(spacing: 30) {
+                    quietBullet("Selected content only")
+                    quietBullet("Nothing saved")
+                    quietBullet("No internet required")
                 }
             }
         }
     }
 
-    private var protectionDial: some View {
-        ZStack {
-            Circle()
-                .stroke(ScamTriagePalette.hairline.opacity(0.65), lineWidth: 8)
-            Circle()
-                .trim(from: 0, to: model.isWatchingActive ? 0.86 : (model.capturePaused ? 0.42 : 0.12))
-                .stroke(
-                    protectionColor,
-                    style: StrokeStyle(lineWidth: 8, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 5) {
-                Text(protectionDialValue)
-                    .font(.system(size: 28, weight: .semibold))
-                Text("PROTECTION")
-                    .font(.caption2.weight(.semibold))
-                    .tracking(0.9)
-                    .foregroundStyle(.tertiary)
+    @ViewBuilder
+    private var protectionButton: some View {
+        if !model.monitoringSessionActive || model.capturePaused {
+            Button(model.capturePaused ? "Resume Protection" : "Start Protection") {
+                Task { await model.startWatching() }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(ScamTriagePalette.brand)
+            .controlSize(.large)
+            .disabled(!model.canStart)
+            .accessibilityIdentifier("startWatchingButton")
+        } else {
+            HStack(spacing: 10) {
+                Button("Pause") { Task { await model.pause() } }
+                    .buttonStyle(.borderedProminent)
+                    .tint(ScamTriagePalette.brand)
+                    .controlSize(.large)
+                Button("Manage") { navigate(.protect) }
+                    .controlSize(.large)
             }
         }
-        .frame(width: 174, height: 174)
-        .padding(12)
-        .accessibilityElement(children: .combine)
     }
 
     private func actionRow(_ title: String, detail: String, action: @escaping () -> Void) -> some View {
@@ -510,7 +491,11 @@ private struct ProtectPage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Protection", detail: "Control exactly what Scam Triage watches.")
+                PageHero(
+                    "Protection",
+                    detail: "Control exactly what Scam Triage watches.",
+                    artwork: .protect
+                )
                 UnderlineTabPicker(selection: $tab, tabs: [
                     UnderlineTab(value: .overview, title: "Overview"),
                     UnderlineTab(value: .selection, title: "What to watch"),
@@ -692,7 +677,11 @@ private struct AnalyzePage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Analyze", detail: "Run a one-time check from the source you have.")
+                PageHero(
+                    "Analyze",
+                    detail: "Run a one-time check from the source you have.",
+                    artwork: .analyze
+                )
                 UnderlineTabPicker(selection: $mode, tabs: [
                     UnderlineTab(value: .screen, title: "Screen"),
                     UnderlineTab(value: .paste, title: "Paste text"),
@@ -854,7 +843,11 @@ private struct VoicePage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Voice", detail: "Review a recording or a user-started speakerphone call.")
+                PageHero(
+                    "Voice",
+                    detail: "Review a recording or a user-started speakerphone call.",
+                    artwork: .voice
+                )
                 UnderlineTabPicker(selection: $mode, tabs: [
                     UnderlineTab(value: .importRecording, title: "Import recording"),
                     UnderlineTab(value: .analyzeCall, title: "Analyze a call"),
@@ -977,7 +970,11 @@ private struct PrivacyPage: View {
     var body: some View {
         PageContainer {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading("Privacy", detail: "See what is active and what the app retains.")
+                PageHero(
+                    "Privacy",
+                    detail: "See what is active and what the app retains.",
+                    artwork: .privacy
+                )
                 UnderlineTabPicker(selection: $tab, tabs: [
                     UnderlineTab(value: .overview, title: "Overview"),
                     UnderlineTab(value: .exclusions, title: "Exclusions"),

@@ -41,9 +41,10 @@ struct SettingsDashboardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                PageHeading(
+                PageHero(
                     "Settings",
                     detail: "Language, protection defaults, and local integrations.",
+                    artwork: .settings,
                     eyebrow: "Preferences"
                 )
 
