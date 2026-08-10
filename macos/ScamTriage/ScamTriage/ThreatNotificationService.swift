@@ -2,8 +2,32 @@ import AppKit
 import Foundation
 import UserNotifications
 
+nonisolated enum NotificationPermissionState: Equatable, Sendable {
+    case unknown
+    case authorized
+    case denied
+    case failed(String)
+}
+
+nonisolated enum NotificationDeliveryOutcome: Equatable, Sendable {
+    case delivered
+    case throttled
+    case notAuthorized
+    case failed(String)
+}
+
 nonisolated enum ThreatNotificationPolicy {
     static let screenAlertCategory = "SCAM_TRIAGE_SCREEN_ALERT"
+
+    /// Backstop against banner bursts from rapid successive detections. Kept
+    /// below the periodic rescan interval so every heartbeat re-detection of a
+    /// persistent threat still produces a fresh notification.
+    static let minimumAlertInterval: TimeInterval = 5
+
+    static func shouldThrottle(now: Date, lastDelivered: Date?) -> Bool {
+        guard let lastDelivered else { return false }
+        return now.timeIntervalSince(lastDelivered) < minimumAlertInterval
+    }
 
     static func shouldNotify(
         verdict: Verdict,
@@ -32,14 +56,24 @@ extension Notification.Name {
 
 @MainActor
 protocol ThreatNotifying: AnyObject {
-    func requestAuthorizationIfNeeded() async
-    func deliverSuspiciousScreenAlert(applicationName: String?) async
+    @discardableResult
+    func requestAuthorizationIfNeeded() async -> NotificationPermissionState
+    @discardableResult
+    func deliverSuspiciousScreenAlert(applicationName: String?) async -> NotificationDeliveryOutcome
+    /// Hides any alert still on screen, so stopping a session clears it.
+    func dismissActiveAlert()
+}
+
+extension ThreatNotifying {
+    func dismissActiveAlert() {}
 }
 
 @MainActor
 final class NoopThreatNotifier: ThreatNotifying {
-    func requestAuthorizationIfNeeded() async {}
-    func deliverSuspiciousScreenAlert(applicationName: String?) async {}
+    func requestAuthorizationIfNeeded() async -> NotificationPermissionState { .authorized }
+    func deliverSuspiciousScreenAlert(applicationName: String?) async -> NotificationDeliveryOutcome {
+        .delivered
+    }
 }
 
 /// Delivers privacy-safe alerts for screen-monitoring findings.
@@ -50,7 +84,9 @@ final class NoopThreatNotifier: ThreatNotifying {
 @MainActor
 final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationCenterDelegate {
     private let center: UNUserNotificationCenter
-    private var authorizationRequest: Task<Void, Never>?
+    private var authorizationRequest: Task<NotificationPermissionState, Never>?
+    private var lastDeliveredAt: Date?
+    private let overlay = ThreatAlertOverlay()
 
     override init() {
         center = .current()
@@ -58,31 +94,61 @@ final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationC
         center.delegate = self
     }
 
-    func requestAuthorizationIfNeeded() async {
+    @discardableResult
+    func requestAuthorizationIfNeeded() async -> NotificationPermissionState {
         if let authorizationRequest {
-            await authorizationRequest.value
-            return
+            return await authorizationRequest.value
         }
         let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .notDetermined else { return }
+        switch settings.authorizationStatus {
+        case .authorized, .provisional:
+            return .authorized
+        case .denied:
+            return .denied
+        case .notDetermined:
+            break
+        @unknown default:
+            return .unknown
+        }
 
         let center = center
-        let request = Task {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        let request = Task { () -> NotificationPermissionState in
+            do {
+                let granted = try await center.requestAuthorization(options: [.alert, .sound])
+                return granted ? .authorized : .denied
+            } catch {
+                // Surfaced to the UI: ad-hoc-signed development builds commonly
+                // fail here and previously did so invisibly.
+                return .failed(error.localizedDescription)
+            }
         }
         authorizationRequest = request
-        await request.value
+        let state = await request.value
         authorizationRequest = nil
+        return state
     }
 
-    func deliverSuspiciousScreenAlert(applicationName: String?) async {
+    @discardableResult
+    func deliverSuspiciousScreenAlert(applicationName: String?) async -> NotificationDeliveryOutcome {
+        let now = Date()
+        if ThreatNotificationPolicy.shouldThrottle(now: now, lastDelivered: lastDeliveredAt) {
+            return .throttled
+        }
+        lastDeliveredAt = now
+
+        // Shown before, and independently of, the system notification. macOS
+        // suppresses banners while the display is being shared — which a
+        // watching session always is — so the app-owned alert is the one that
+        // is guaranteed to reach the user.
+        overlay.present(applicationName: applicationName)
+
         var settings = await center.notificationSettings()
         if settings.authorizationStatus == .notDetermined {
             await requestAuthorizationIfNeeded()
             settings = await center.notificationSettings()
         }
         guard settings.authorizationStatus == .authorized
-                || settings.authorizationStatus == .provisional else { return }
+                || settings.authorizationStatus == .provisional else { return .notAuthorized }
 
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Suspicious content detected")
@@ -96,7 +162,16 @@ final class SystemThreatNotifier: NSObject, ThreatNotifying, UNUserNotificationC
             content: content,
             trigger: nil
         )
-        try? await center.add(request)
+        do {
+            try await center.add(request)
+            return .delivered
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    func dismissActiveAlert() {
+        overlay.dismiss()
     }
 
     nonisolated static func body(applicationName: String?) -> String {

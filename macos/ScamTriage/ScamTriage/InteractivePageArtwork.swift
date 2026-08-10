@@ -11,34 +11,98 @@ enum PageArtworkKind: String, CaseIterable {
     case settings
 }
 
-/// A compact page introduction with one tactile object instead of a decorative
-/// illustration. The object is generated in code, works offline, and responds
-/// to pointer drag without becoming part of the task flow.
-struct PageHero: View {
+/// A cinematic page introduction built around one tactile object. The object
+/// is generated in code, works offline, and responds to pointer drag without
+/// becoming part of the task flow.
+struct PageHero<Actions: View>: View {
     let title: String
     let detail: String
     let artwork: PageArtworkKind
-    var eyebrow: String? = nil
+    let eyebrow: String?
+    let actions: Actions
 
-    init(_ title: String, detail: String, artwork: PageArtworkKind, eyebrow: String? = nil) {
+    init(
+        _ title: String,
+        detail: String,
+        artwork: PageArtworkKind,
+        eyebrow: String? = nil,
+        @ViewBuilder actions: () -> Actions
+    ) {
         self.title = title
         self.detail = detail
         self.artwork = artwork
         self.eyebrow = eyebrow
+        self.actions = actions()
     }
 
     var body: some View {
-        HStack(spacing: 28) {
-            PageHeading(title, detail: detail, eyebrow: eyebrow)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        ZStack {
+            LinearGradient(
+                colors: artwork.heroColors,
+                startPoint: artwork.gradientStart,
+                endPoint: artwork.gradientEnd
+            )
 
-            InteractivePageArtwork(kind: artwork)
-                .frame(width: 260, height: 146)
-                .accessibilityHidden(true)
+            Circle()
+                .fill(artwork.glowColor.opacity(0.44))
+                .frame(width: 320, height: 320)
+                .blur(radius: 58)
+                .offset(x: -165, y: -34)
+
+            Circle()
+                .fill(Color.white.opacity(0.10))
+                .frame(width: 210, height: 210)
+                .blur(radius: 44)
+                .offset(x: 250, y: 142)
+
+            HStack(spacing: 16) {
+                InteractivePageArtwork(kind: artwork)
+                    .frame(minWidth: 330, maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 15) {
+                    if let eyebrow {
+                        Text(eyebrow.uppercased())
+                            .font(.caption2.weight(.bold))
+                            .tracking(1.1)
+                            .foregroundStyle(.white.opacity(0.68))
+                    }
+
+                    Text(title)
+                        .font(.system(size: 40, weight: .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    Text(detail)
+                        .font(.title3.weight(.regular))
+                        .foregroundStyle(.white.opacity(0.74))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    actions
+                        .padding(.top, 6)
+                }
+                .frame(minWidth: 230, maxWidth: 305, alignment: .leading)
+                .padding(.trailing, 34)
+            }
+            .padding(.leading, 10)
         }
-        .frame(minHeight: 146)
+        .frame(height: 350)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.white.opacity(0.14), lineWidth: 0.7)
+        }
+        .shadow(color: artwork.shadowColor.opacity(0.20), radius: 24, y: 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pageHero-\(artwork.rawValue)")
+    }
+}
+
+extension PageHero where Actions == EmptyView {
+    init(_ title: String, detail: String, artwork: PageArtworkKind, eyebrow: String? = nil) {
+        self.init(title, detail: detail, artwork: artwork, eyebrow: eyebrow) {
+            EmptyView()
+        }
     }
 }
 
@@ -48,30 +112,53 @@ struct InteractivePageArtwork: View {
 
     var body: some View {
         SceneArtworkRepresentable(kind: kind, reduceMotion: reduceMotion)
-            .background {
-                Ellipse()
-                    .fill(
-                        RadialGradient(
-                            colors: [accent.opacity(0.11), accent.opacity(0.025), .clear],
-                            center: .center,
-                            startRadius: 6,
-                            endRadius: 118
-                        )
-                    )
-                    .scaleEffect(x: 1.08, y: 0.7)
-            }
             .contentShape(Rectangle())
             .help(Text(verbatim: "Drag to move the object"))
     }
+}
 
-    private var accent: Color {
-        switch kind {
-        case .home: ScamTriagePalette.safe
-        case .protect: ScamTriagePalette.brand
-        case .analyze: ScamTriagePalette.warning
-        case .voice: Color(red: 0.35, green: 0.30, blue: 0.72)
-        case .privacy: Color(red: 0.17, green: 0.43, blue: 0.48)
-        case .settings: ScamTriagePalette.uncertain
+private extension PageArtworkKind {
+    var heroColors: [Color] {
+        switch self {
+        case .home:
+            [Color(red: 0.035, green: 0.10, blue: 0.25), Color(red: 0.03, green: 0.39, blue: 0.48)]
+        case .protect:
+            [Color(red: 0.035, green: 0.09, blue: 0.28), Color(red: 0.10, green: 0.28, blue: 0.72)]
+        case .analyze:
+            [Color(red: 0.20, green: 0.07, blue: 0.25), Color(red: 0.70, green: 0.28, blue: 0.08)]
+        case .voice:
+            [Color(red: 0.08, green: 0.06, blue: 0.27), Color(red: 0.36, green: 0.12, blue: 0.61)]
+        case .privacy:
+            [Color(red: 0.02, green: 0.16, blue: 0.21), Color(red: 0.02, green: 0.45, blue: 0.39)]
+        case .settings:
+            [Color(red: 0.08, green: 0.12, blue: 0.24), Color(red: 0.35, green: 0.31, blue: 0.60)]
+        }
+    }
+
+    var glowColor: Color {
+        switch self {
+        case .home: Color(red: 0.10, green: 0.92, blue: 0.74)
+        case .protect: Color(red: 0.20, green: 0.72, blue: 1.0)
+        case .analyze: Color(red: 1.0, green: 0.52, blue: 0.14)
+        case .voice: Color(red: 0.66, green: 0.24, blue: 1.0)
+        case .privacy: Color(red: 0.10, green: 0.92, blue: 0.72)
+        case .settings: Color(red: 0.44, green: 0.68, blue: 1.0)
+        }
+    }
+
+    var shadowColor: Color { heroColors.last ?? .black }
+
+    var gradientStart: UnitPoint {
+        switch self {
+        case .analyze, .settings: .topLeading
+        default: .bottomLeading
+        }
+    }
+
+    var gradientEnd: UnitPoint {
+        switch self {
+        case .analyze, .settings: .bottomTrailing
+        default: .topTrailing
         }
     }
 }

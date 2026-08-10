@@ -68,6 +68,36 @@ final class ThreatNotificationTests: XCTestCase {
         XCTAssertFalse(body.contains("verification code"))
     }
 
+    func testAlertsWithinMinimumIntervalAreThrottled() {
+        let now = Date()
+
+        XCTAssertFalse(ThreatNotificationPolicy.shouldThrottle(now: now, lastDelivered: nil))
+        XCTAssertTrue(
+            ThreatNotificationPolicy.shouldThrottle(
+                now: now,
+                lastDelivered: now.addingTimeInterval(-ThreatNotificationPolicy.minimumAlertInterval + 1)
+            )
+        )
+        XCTAssertFalse(
+            ThreatNotificationPolicy.shouldThrottle(
+                now: now,
+                lastDelivered: now.addingTimeInterval(-ThreatNotificationPolicy.minimumAlertInterval)
+            )
+        )
+        XCTAssertFalse(
+            ThreatNotificationPolicy.shouldThrottle(
+                now: now,
+                lastDelivered: now.addingTimeInterval(-60)
+            )
+        )
+    }
+
+    func testThrottleIntervalStaysBelowRescanHeartbeat() {
+        // Every heartbeat-driven re-detection of a persistent threat must be
+        // able to notify again; the throttle only guards against frame bursts.
+        XCTAssertLessThan(ThreatNotificationPolicy.minimumAlertInterval, 12)
+    }
+
     func testClickingScreenAlertRoutesToAnalysis() {
         XCTAssertTrue(
             ThreatNotificationPolicy.shouldOpenAnalysis(
@@ -87,5 +117,22 @@ final class ThreatNotificationTests: XCTestCase {
                 actionIdentifier: UNNotificationDefaultActionIdentifier
             )
         )
+    }
+
+    @MainActor
+    func testAlertOverlayPresentsAndExcludesItselfFromScreenSharing() throws {
+        let overlay = ThreatAlertOverlay()
+        XCTAssertNil(overlay.panel)
+
+        overlay.present(applicationName: "Messages")
+        let panel = try XCTUnwrap(overlay.panel)
+        // Without this the alert's own warning text would be captured by the
+        // watching session and analyzed as a fresh finding.
+        XCTAssertEqual(panel.sharingType, NSWindow.SharingType.none)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertTrue(panel.canBecomeKey)
+
+        overlay.dismiss()
+        XCTAssertNil(overlay.panel)
     }
 }

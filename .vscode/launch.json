@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:scam-triage}",
+            "name": "Debug scam-triage-chrome-host",
+            "target": "scam-triage-chrome-host",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug scam-triage-chrome-host"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:scam-triage}",
+            "name": "Release scam-triage-chrome-host",
+            "target": "scam-triage-chrome-host",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release scam-triage-chrome-host"
+        }
+    ]
+}

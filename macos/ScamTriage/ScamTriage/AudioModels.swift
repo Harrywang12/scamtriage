@@ -172,6 +172,22 @@ nonisolated struct ASRTranscriptSegment: Codable, Equatable, Sendable {
     let confidence: Double?
     let detectedLanguage: String?
 
+    /// Live transcription advances in overlapping windows, so a window's
+    /// segments can start before the previous window's segments ended. The
+    /// analyzer rejects a transcript whose segments overlap, so each segment is
+    /// shifted to begin no earlier than the running timeline.
+    func startingNoEarlierThan(_ earliestStart: Double) -> ASRTranscriptSegment {
+        guard startSeconds < earliestStart else { return self }
+        let duration = max(0, endSeconds - startSeconds)
+        return ASRTranscriptSegment(
+            text: text,
+            startSeconds: earliestStart,
+            endSeconds: earliestStart + duration,
+            confidence: confidence,
+            detectedLanguage: detectedLanguage
+        )
+    }
+
     enum CodingKeys: String, CodingKey {
         case text
         case startSeconds = "start_seconds"

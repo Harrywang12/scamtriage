@@ -240,6 +240,46 @@ final class InputBrokerTests: XCTestCase {
         XCTAssertEqual(callCount, 2)
     }
 
+    func testDuplicateWindowRunsFromTheLastAnalysisNotTheLastSighting() async throws {
+        // Content that stays on screen is resubmitted continuously by the
+        // rescan heartbeat. The window must expire relative to the last
+        // analysis so a persistent threat is re-reported instead of being
+        // suppressed forever by its own repeats.
+        let client = RecordingStage2Client()
+        let broker = InputBroker(
+            stage2Client: client,
+            configuration: InputBroker.Configuration(
+                duplicateWindow: 10,
+                stage2Cooldown: 0
+            )
+        )
+        let event = screenEvent(
+            text: "CRA final notice: pay $500 immediately.",
+            applicationBundleID: "com.apple.mail"
+        )
+        let start = Date(timeIntervalSince1970: 2_000)
+
+        let first = try await broker.submit(event, receivedAt: start)
+        XCTAssertEqual(first.route, .analyzed)
+
+        // Steady resubmissions inside the window stay suppressed.
+        for seconds in stride(from: 2.0, to: 10.0, by: 2.0) {
+            let repeated = try await broker.submit(
+                event,
+                receivedAt: start.addingTimeInterval(seconds)
+            )
+            XCTAssertEqual(repeated.route, .duplicateSuppressed, "at +\(seconds)s")
+        }
+
+        let afterWindow = try await broker.submit(
+            event,
+            receivedAt: start.addingTimeInterval(10)
+        )
+        XCTAssertEqual(afterWindow.route, .analyzed)
+        let callCount = await client.callCount()
+        XCTAssertEqual(callCount, 2)
+    }
+
     func testIdenticalTextInTwoApplicationsIsNotMerged() async throws {
         let client = RecordingStage2Client()
         let broker = InputBroker(stage2Client: client)

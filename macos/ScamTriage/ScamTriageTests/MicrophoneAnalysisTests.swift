@@ -34,7 +34,9 @@ final class MicrophoneAnalysisTests: XCTestCase {
             "com.apple.security.device.audio-input" as CFString,
             nil
         ) as? Bool
-        XCTAssertEqual(microphoneEntitlement == true, sandboxEntitlement == true)
+        // Hardened runtime gates microphone access on this entitlement even
+        // without the sandbox, so it must always be present.
+        XCTAssertEqual(microphoneEntitlement, true)
         XCTAssertNotEqual(sandboxEntitlement, true)
     }
 
@@ -81,6 +83,7 @@ final class MicrophoneAnalysisTests: XCTestCase {
         model.showAnalyzeCallConfirmation()
         await model.startMicrophoneAnalysis()
         XCTAssertEqual(model.microphoneState, .failed)
+        XCTAssertEqual(model.microphoneLastError, .permissionDenied)
         XCTAssertEqual(permission.requestCount, 0)
         XCTAssertEqual(permission.openSystemSettingsCount, 1)
         XCTAssertEqual(capture.startCount, 0)
@@ -291,6 +294,69 @@ final class MicrophoneAnalysisTests: XCTestCase {
         XCTAssertEqual(model.microphoneState, .stopped)
     }
 
+    func testLiveTranscriptSegmentsNeverOverlapAcrossCaptureWindows() async throws {
+        // Overlapping capture windows report times that run backwards over each
+        // other. The analyzer rejects an overlapping transcript as inconsistent
+        // before reaching the model, so live speech returned "insufficient
+        // evidence" for content that analyzed correctly when pasted.
+        let (model, _, capture) = makeModel(
+            vishing: VerdictVishingClient(),
+            asr: OverlappingWindowASRClient()
+        )
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+
+        for _ in 0..<3 {
+            capture.emit([Float](repeating: 0.2, count: AudioImportLimits.microphoneWindowSamples))
+            try await Task.sleep(for: .milliseconds(400))
+        }
+        try await waitUntil { model.microphoneTranscript.count >= 2 }
+
+        for (previous, current) in zip(model.microphoneTranscript, model.microphoneTranscript.dropFirst()) {
+            XCTAssertGreaterThanOrEqual(
+                current.startSeconds,
+                previous.endSeconds,
+                "segment starting at \(current.startSeconds) overlaps one ending at \(previous.endSeconds)"
+            )
+        }
+        model.stopMicrophoneAnalysis()
+    }
+
+    func testStoppingKeepsTheVerdictReadableWhileStillWipingTheTranscript() async throws {
+        let (model, _, capture) = makeModel(vishing: VerdictVishingClient())
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+        capture.emit([Float](repeating: 0.2, count: AudioImportLimits.microphoneWindowSamples))
+        try await waitUntil { model.microphoneAnalysisResult != nil }
+
+        model.stopMicrophoneAnalysis()
+
+        // The finding survives the session so it can still be read.
+        XCTAssertEqual(model.lastCallAnalysisResult?.verdict, .scam)
+        // The material it was derived from does not.
+        XCTAssertTrue(model.microphoneTranscript.isEmpty)
+        XCTAssertNil(model.microphoneAnalysisResult)
+
+        model.clearLastCallAnalysis()
+        XCTAssertNil(model.lastCallAnalysisResult)
+    }
+
+    func testStartingANewCallSessionDropsThePreviousVerdict() async throws {
+        let (model, _, capture) = makeModel(vishing: VerdictVishingClient())
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+        capture.emit([Float](repeating: 0.2, count: AudioImportLimits.microphoneWindowSamples))
+        try await waitUntil { model.microphoneAnalysisResult != nil }
+        model.stopMicrophoneAnalysis()
+        XCTAssertNotNil(model.lastCallAnalysisResult)
+
+        model.showAnalyzeCallConfirmation()
+        await model.startMicrophoneAnalysis()
+
+        XCTAssertNil(model.lastCallAnalysisResult)
+        model.stopMicrophoneAnalysis()
+    }
+
     func testLegitimateConversationKeepsRiskStateClear() async throws {
         let (model, _, capture) = makeModel(vishing: LegitimateVishingClient())
         model.showAnalyzeCallConfirmation()
@@ -335,7 +401,7 @@ final class MicrophoneAnalysisTests: XCTestCase {
     private func makeModel(
         description: MicrophoneInputDescription = MicrophoneInputDescription(hasInputDevice: true, sampleRate: 48_000, channelCount: 1),
         vishing: (any AudioVishingClient)? = nil,
-        asr: FakeLiveASRClient = FakeLiveASRClient(),
+        asr: any LiveAudioTranscriptionClient = FakeLiveASRClient(),
         localInferencePreparer: (() async throws -> Void)? = nil
     ) -> (AppModel, FakeMicrophonePermission, FakeMicrophoneCapture) {
         let permission = FakeMicrophonePermission()
@@ -428,9 +494,43 @@ private struct FakeLiveASRClient: LiveAudioTranscriptionClient {
     func cancel(requestID: UUID, sessionID: UUID) async {}
 }
 
+/// Mirrors real live capture: every window covers four seconds of audio but the
+/// timeline advances only three, so consecutive windows report overlapping
+/// ranges. The text differs per window so deduplication keeps them all.
+private struct OverlappingWindowASRClient: LiveAudioTranscriptionClient {
+    func transcribeLiveWindow(_ samples: [Float], requestID: UUID, sessionID: UUID, startSeconds: Double) async throws -> [ASRTranscriptSegment] {
+        [
+            ASRTranscriptSegment(
+                text: "phrase at \(startSeconds)",
+                startSeconds: startSeconds,
+                endSeconds: startSeconds + AudioImportLimits.microphoneWindowSeconds,
+                confidence: 0.9,
+                detectedLanguage: "en"
+            )
+        ]
+    }
+    func cancel(requestID: UUID, sessionID: UUID) async {}
+}
+
 private struct LegitimateVishingClient: AudioVishingClient {
     func analyzeTranscript(_ request: VishingAnalysisRequest) async throws -> VishingAnalysisResponse {
         VishingAnalysisResponse(schemaVersion: 1, type: "vishing_analysis_result", requestID: request.requestID, sessionID: request.sessionID, gateResult: VishingGateResult(schemaVersion: 1, sessionID: request.sessionID, firedCategories: [], timestampedEvidence: [], score: 0, escalated: false, transcriptQuality: 1, lowInputConfidence: false), analysisResult: nil, uncertaintyReasons: [])
+    }
+}
+
+private struct VerdictVishingClient: AudioVishingClient {
+    func analyzeTranscript(_ request: VishingAnalysisRequest) async throws -> VishingAnalysisResponse {
+        let result = ScamAnalysisResult(
+            verdict: .scam,
+            scamType: "Government impersonation",
+            redFlags: [RedFlag(quote: "gift cards", reason: "Untraceable payment demand")],
+            nextStep: "Hang up and call the agency on its official number.",
+            language: "en",
+            confidence: 0.9,
+            source: .audioTranscriptReservedForFutureUse,
+            gateCategories: ["payment"]
+        )
+        return VishingAnalysisResponse(schemaVersion: 1, type: "vishing_analysis_result", requestID: request.requestID, sessionID: request.sessionID, gateResult: VishingGateResult(schemaVersion: 1, sessionID: request.sessionID, firedCategories: [.payment], timestampedEvidence: [], score: 2, escalated: true, transcriptQuality: 1, lowInputConfidence: false), analysisResult: result, uncertaintyReasons: [])
     }
 }
 

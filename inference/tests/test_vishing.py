@@ -140,6 +140,47 @@ def test_legitimate_or_single_authority_input_does_not_escalate(
     assert result.score < 5
 
 
+def test_ordinary_scam_phrasing_escalates_without_a_named_pattern() -> None:
+    # Two categories with a combined score of two is the fallback threshold.
+    # Phrasing like this fired only two categories and previously stopped at
+    # the gate, so a spoken scam never reached Stage 2.
+    result = VishingGate().evaluate(
+        request("This is the CRA. You owe back taxes and must pay today.")
+    )
+
+    assert result.escalated is True
+    assert len(result.fired_categories) >= 2
+
+
+def test_lowered_threshold_keeps_headroom_over_benign_speech() -> None:
+    # Benign speech measures at one category, so it stays a category below the
+    # fallback threshold rather than sitting just under it.
+    for text in (
+        "Your dental appointment is confirmed for Tuesday at 10 AM.",
+        "Your package will be delivered today between 2 and 4 PM.",
+        "Hey, just calling to confirm our meeting tomorrow at noon.",
+    ):
+        result = VishingGate().evaluate(request(text))
+        assert result.escalated is False, text
+        assert len(result.fired_categories) <= 1, text
+
+
+def test_fallback_escalation_thresholds_are_configurable() -> None:
+    transcript = request("This is the CRA. You owe back taxes and must pay today.")
+
+    assert VishingGate().evaluate(transcript).escalated is True
+    strict = VishingGate(
+        VishingGateConfiguration(
+            minimum_escalation_categories=3,
+            minimum_escalation_score=5,
+        )
+    )
+    assert strict.evaluate(transcript).escalated is False
+
+    with pytest.raises(ValueError):
+        VishingGateConfiguration(minimum_escalation_categories=0)
+
+
 def test_every_category_has_a_separate_rule_component() -> None:
     assert len(DEFAULT_VISHING_RULES) == len(VishingCategory)
     assert {rule.category for rule in DEFAULT_VISHING_RULES} == set(VishingCategory)
@@ -147,7 +188,17 @@ def test_every_category_has_a_separate_rule_component() -> None:
 
 
 def test_sliding_windows_are_configurable_and_do_not_merge_distant_context() -> None:
-    gate = VishingGate(VishingGateConfiguration(window_seconds=10, step_seconds=5))
+    # Strict fallback thresholds keep this focused on windowing: no single
+    # window may combine distant context into an escalation, independent of how
+    # the fallback thresholds are tuned elsewhere.
+    gate = VishingGate(
+        VishingGateConfiguration(
+            window_seconds=10,
+            step_seconds=5,
+            minimum_escalation_categories=3,
+            minimum_escalation_score=5,
+        )
+    )
     transcript = request(
         "This is CRA.",
         "You will be arrested.",
@@ -196,13 +247,6 @@ def test_context_does_not_cross_audio_session_boundaries() -> None:
             ),
             "inconsistent_timestamps",
         ),
-        (
-            request(
-                "This is CRA. Pay $500 immediately or you will be arrested.",
-                transcript_complete=False,
-            ),
-            "incomplete_transcript",
-        ),
     ],
 )
 def test_inadequate_transcripts_return_uncertain_without_stage2(
@@ -216,6 +260,41 @@ def test_inadequate_transcripts_return_uncertain_without_stage2(
     assert response.analysis_result is not None
     assert response.analysis_result.verdict is Verdict.UNCERTAIN
     assert reason in response.uncertainty_reasons
+
+
+def test_live_partial_transcript_still_reaches_stage2_but_stays_provisional() -> None:
+    # A call in progress is always an incomplete transcript. Suppressing Stage 2
+    # for it meant the same message analyzed correctly when pasted returned
+    # uncertain when spoken.
+    transcript = request(
+        "This is CRA. Pay $500 immediately or you will be arrested.",
+        transcript_complete=False,
+    )
+
+    response = VishingAnalyzer(FakeModelBackend()).analyze(transcript)
+
+    assert response.gate_result.low_input_confidence is False
+    assert response.gate_result.escalated is True
+    assert response.analysis_result is not None
+    assert response.analysis_result.verdict is not Verdict.UNCERTAIN
+    # The result is still labelled provisional rather than presented as final.
+    assert "incomplete_transcript" in response.uncertainty_reasons
+
+
+def test_incomplete_transcript_does_not_mask_a_blocking_reason() -> None:
+    transcript = request(
+        "This is CRA. Pay $500 immediately or you will be arrested.",
+        confidence=0.2,
+        transcript_complete=False,
+    )
+
+    response = VishingAnalyzer(FakeModelBackend()).analyze(transcript)
+
+    assert response.gate_result.low_input_confidence is True
+    assert response.gate_result.escalated is False
+    assert response.analysis_result is not None
+    assert response.analysis_result.verdict is Verdict.UNCERTAIN
+    assert "low_transcript_quality" in response.uncertainty_reasons
 
 
 def test_prompt_injection_inside_transcript_remains_untrusted_data() -> None:

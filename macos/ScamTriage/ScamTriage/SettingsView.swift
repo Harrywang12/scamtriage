@@ -71,7 +71,9 @@ struct SettingsDashboardView: View {
             .frame(maxWidth: .infinity)
         }
         .background(ScamTriagePalette.canvas)
-        .navigationTitle(standalone ? "Settings" : "")
+        // The empty case is verbatim so string extraction does not add an
+        // untranslatable "" key to the catalog.
+        .navigationTitle(standalone ? Text("Settings") : Text(verbatim: ""))
         .sheet(isPresented: $showsPrivacyDiagnostics) {
             PrivacyDiagnosticsView(model: model)
         }

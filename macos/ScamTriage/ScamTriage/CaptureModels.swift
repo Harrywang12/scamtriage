@@ -118,10 +118,12 @@ protocol ScreenCaptureCoordinating: AnyObject {
     func pause() async throws
     func resume() async throws
     func stop() async
+    func forceFullRescan()
 }
 
 extension ScreenCaptureCoordinating {
     func configureApplicationPolicy(allowlist: Set<String>, denylist: Set<String>) {}
+    func forceFullRescan() {}
 }
 
 enum CaptureCoordinatorError: LocalizedError {

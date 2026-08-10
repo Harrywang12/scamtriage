@@ -135,6 +135,34 @@ final class ScamTriageTests: XCTestCase {
         XCTAssertEqual(coordinator.stopCount, 1)
     }
 
+    func testRescanHeartbeatForcesFullRescansWhileWatching() async throws {
+        let coordinator = StubCaptureCoordinator()
+        let model = AppModel(
+            client: StubClient(result: .safeFixture),
+            permission: StubPermission(hasAccess: true),
+            captureCoordinator: coordinator,
+            screenRescanInterval: 0.05
+        )
+
+        await model.startWatching()
+        await model.confirmCaptureSelection()
+        XCTAssertTrue(model.isWatchingActive)
+
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertGreaterThan(coordinator.forceFullRescanCount, 0)
+
+        await model.pause()
+        try await Task.sleep(for: .milliseconds(150))
+        let countWhilePaused = coordinator.forceFullRescanCount
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(coordinator.forceFullRescanCount, countWhilePaused)
+
+        await model.stop()
+        let countAfterStop = coordinator.forceFullRescanCount
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(coordinator.forceFullRescanCount, countAfterStop)
+    }
+
     func testPermissionDeniedRemainsActionable() async {
         let permission = StubPermission(hasAccess: false)
         let model = AppModel(
@@ -725,13 +753,17 @@ private final class StubPermission: ScreenRecordingPermissionProviding {
 private final class RecordingThreatNotifier: ThreatNotifying {
     private(set) var authorizationRequestCount = 0
     private(set) var deliveredApplicationNames: [String?] = []
+    var authorizationState: NotificationPermissionState = .authorized
+    var deliveryOutcome: NotificationDeliveryOutcome = .delivered
 
-    func requestAuthorizationIfNeeded() async {
+    func requestAuthorizationIfNeeded() async -> NotificationPermissionState {
         authorizationRequestCount += 1
+        return authorizationState
     }
 
-    func deliverSuspiciousScreenAlert(applicationName: String?) async {
+    func deliverSuspiciousScreenAlert(applicationName: String?) async -> NotificationDeliveryOutcome {
         deliveredApplicationNames.append(applicationName)
+        return deliveryOutcome
     }
 }
 
@@ -766,6 +798,12 @@ private final class StubCaptureCoordinator: ScreenCaptureCoordinating {
 
     func stop() async {
         stopCount += 1
+    }
+
+    private(set) var forceFullRescanCount = 0
+
+    func forceFullRescan() {
+        forceFullRescanCount += 1
     }
 
     func send(_ event: CaptureCoordinatorEvent) {

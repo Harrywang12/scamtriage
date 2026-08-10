@@ -51,6 +51,7 @@ final class LocalInferenceSidecar {
     private let knowledgeURL: URL
     private let startupTimeoutSeconds: Double
     private var process: Process?
+    private var startTask: Task<Void, any Error>?
     private var stoppingIntentionally = false
     private var terminationObserver: NSObjectProtocol?
     var modelLoadingHandler: ((Bool) -> Void)?
@@ -267,6 +268,22 @@ final class LocalInferenceSidecar {
     }
 
     func start() async throws {
+        // Coalesce concurrent callers (microphone preparation, Stage-2 screen
+        // analysis, and launch prewarm all call start). Without this, two
+        // callers racing through the reachability check spawn two server
+        // processes; the loser exits with "already running" and its
+        // termination handler tears down healthy audio sessions.
+        if let startTask {
+            try await startTask.value
+            return
+        }
+        let task = Task { try await performStart() }
+        startTask = task
+        defer { startTask = nil }
+        try await task.value
+    }
+
+    private func performStart() async throws {
         if UnixSocketClient.isServerReachable(at: socketURL) {
             return
         }
@@ -321,6 +338,12 @@ final class LocalInferenceSidecar {
         process.terminationHandler = { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, !self.stoppingIntentionally else { return }
+                // Only treat the exit as an interruption when no server owns
+                // the socket anymore. A redundant process that lost the
+                // socket race exits harmlessly while the real server keeps
+                // serving; the 500ms audio health probe still catches any
+                // genuine loss of the backend.
+                guard !UnixSocketClient.isServerReachable(at: self.socketURL) else { return }
                 self.audioInterruptionHandler?()
             }
         }

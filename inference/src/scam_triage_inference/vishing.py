@@ -40,18 +40,48 @@ CATEGORY_WEIGHTS = {
     VishingCategory.CALLBACK_AVOIDANCE: 2,
 }
 
+# Reasons that mean the transcript itself cannot be trusted, so Stage 2 is
+# skipped and the verdict is uncertain.
+#
+# "incomplete_transcript" is deliberately absent. A live call is always
+# incomplete while it is still in progress, so treating it as blocking kept
+# live voice analysis from ever reaching the model — the same message that was
+# analyzed correctly when pasted returned uncertain when spoken. It still marks
+# the response uncertain, which keeps a mid-call verdict labelled as
+# provisional without suppressing it.
+BLOCKING_UNCERTAINTY_REASONS = frozenset(
+    {
+        "timestamps_unavailable",
+        "inconsistent_timestamps",
+        "low_transcript_quality",
+    }
+)
+
+
+def blocking_uncertainty_reasons(reasons: Sequence[str]) -> list[str]:
+    return [reason for reason in reasons if reason in BLOCKING_UNCERTAINTY_REASONS]
+
 
 @dataclass(frozen=True)
 class VishingGateConfiguration:
     window_seconds: float = 45
     step_seconds: float = 15
     minimum_transcript_quality: float = 0.55
+    # Fallback escalation thresholds, used when no named scam pattern matches.
+    # Benign speech measures at one category and a score of one, so requiring
+    # two categories keeps a full category of headroom while letting ordinary
+    # scam phrasing ("this is the CRA, you owe back taxes, pay today") reach
+    # Stage 2 instead of stopping at the gate.
+    minimum_escalation_categories: int = 2
+    minimum_escalation_score: int = 2
 
     def __post_init__(self) -> None:
         if self.window_seconds <= 0 or self.step_seconds <= 0:
             raise ValueError("vishing window and step must be positive")
         if not 0 <= self.minimum_transcript_quality <= 1:
             raise ValueError("minimum transcript quality must be between zero and one")
+        if self.minimum_escalation_categories <= 0 or self.minimum_escalation_score <= 0:
+            raise ValueError("minimum escalation thresholds must be positive")
 
 
 @dataclass(frozen=True)
@@ -105,7 +135,12 @@ class VishingGate:
             score = sum(CATEGORY_WEIGHTS[category] for category in categories)
             maximum_score = max(maximum_score, score)
             window_text = " ".join(segment.text for segment in window.segments)
-            if _window_escalates(categories, window_text):
+            if _window_escalates(
+                categories,
+                window_text,
+                minimum_categories=self.configuration.minimum_escalation_categories,
+                minimum_score=self.configuration.minimum_escalation_score,
+            ):
                 escalated_indices.update(window.segment_indices)
 
         fired = [
@@ -113,7 +148,7 @@ class VishingGate:
             for category in CATEGORY_ORDER
             if any(item.category is category for item in all_evidence.values())
         ]
-        low_input_confidence = bool(uncertainty_reasons)
+        low_input_confidence = bool(blocking_uncertainty_reasons(uncertainty_reasons))
         escalated = bool(escalated_indices) and not low_input_confidence
         result = VishingGateResult(
             session_id=request.session_id,
@@ -174,7 +209,7 @@ class VishingAnalyzer:
         gate_result = evaluation.result
         reasons = list(evaluation.uncertainty_reasons)
 
-        if reasons:
+        if blocking_uncertainty_reasons(reasons):
             return self._response(
                 request,
                 gate_result,
@@ -182,7 +217,7 @@ class VishingAnalyzer:
                 reasons,
             )
         if not gate_result.escalated:
-            return self._response(request, gate_result, None, [])
+            return self._response(request, gate_result, None, reasons)
 
         segments = [request.segments[index] for index in evaluation.escalated_segment_indices]
         event = self._event(request, gate_result, segments)
@@ -192,7 +227,7 @@ class VishingAnalyzer:
                 request,
                 gate_result,
                 self._uncertain_result(request, gate_result),
-                [model_error],
+                reasons + [model_error],
             )
         assert result is not None
 
@@ -204,7 +239,7 @@ class VishingAnalyzer:
                 request,
                 gate_result,
                 self._uncertain_result(request, gate_result),
-                ["invalid_model_output"],
+                reasons + ["invalid_model_output"],
             )
         try:
             validate_audio_result(result, request.segments)
@@ -218,9 +253,9 @@ class VishingAnalyzer:
                 request,
                 gate_result,
                 self._uncertain_result(request, gate_result),
-                [reason],
+                reasons + [reason],
             )
-        return self._response(request, gate_result, result, [])
+        return self._response(request, gate_result, result, reasons)
 
     def _run_model(
         self,
@@ -393,7 +428,13 @@ def _transcript_uncertainty_reasons(
     return list(dict.fromkeys(reasons))
 
 
-def _window_escalates(categories: set[VishingCategory], text: str) -> bool:
+def _window_escalates(
+    categories: set[VishingCategory],
+    text: str,
+    *,
+    minimum_categories: int = 2,
+    minimum_score: int = 2,
+) -> bool:
     lowered = text.casefold()
     authority = VishingCategory.IMPERSONATION in categories
     government = bool(
@@ -432,4 +473,4 @@ def _window_escalates(categories: set[VishingCategory], text: str) -> bool:
     }.issubset(categories):
         return True
     score = sum(CATEGORY_WEIGHTS[category] for category in categories)
-    return len(categories) >= 3 and score >= 5
+    return len(categories) >= minimum_categories and score >= minimum_score

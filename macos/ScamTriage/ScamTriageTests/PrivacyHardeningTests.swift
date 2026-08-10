@@ -25,6 +25,23 @@ final class PrivacyHardeningTests: XCTestCase {
         XCTAssertTrue(coordinator.configuredDenylist.contains("harrisonwang.ScamTriage"))
     }
 
+    func testAppEntitlementsGrantMicrophoneAccess() throws {
+        // Hardened runtime blocks the microphone without this entitlement even
+        // when the user has granted permission in System Settings.
+        let entitlementsURL = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // ScamTriageTests/
+            .deletingLastPathComponent() // ScamTriage/
+            .appendingPathComponent("ScamTriageApp.entitlements")
+        let data = try Data(contentsOf: entitlementsURL)
+        let plist = try PropertyListSerialization.propertyList(from: data, format: nil)
+        let entitlements = try XCTUnwrap(plist as? [String: Any])
+
+        XCTAssertEqual(
+            entitlements["com.apple.security.device.audio-input"] as? Bool,
+            true
+        )
+    }
+
     func testDefaultApplicationExclusionsAndPersistedPolicy() throws {
         let (defaults, suiteName) = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }

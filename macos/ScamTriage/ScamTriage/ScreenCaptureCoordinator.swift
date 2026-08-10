@@ -135,6 +135,15 @@ final class ScreenCaptureCoordinator: NSObject, ScreenCaptureCoordinating {
         }
     }
 
+    /// Forces the next captured frame of every active stream to be treated as a
+    /// full replacement, re-running OCR over the entire selection even when the
+    /// screen content has not changed. Used by the periodic rescan heartbeat so
+    /// persistent threats keep re-detecting.
+    func forceFullRescan() {
+        guard !sessions.isEmpty, !paused, !pausedForLock else { return }
+        sessions.forEach { $0.scanNextFrameInFull() }
+    }
+
     func resume() async throws {
         guard !sessions.isEmpty, paused else { return }
         for session in sessions {
@@ -520,6 +529,10 @@ private final class CaptureStreamSession {
         processor.clearFrameData()
     }
 
+    func scanNextFrameInFull() {
+        processor.scanNextFrameInFull()
+    }
+
     private static func configuration(for filter: SCContentFilter) -> SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         let scale = max(1, Double(filter.pointPixelScale))
@@ -551,6 +564,11 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
     private let onReport: @MainActor (ChangedRegionReport) -> Void
     private let onOCR: @MainActor (OCRFrame) -> Void
     private var lastComparisonTime: TimeInterval = -.infinity
+    /// Makes the next processed frame scan the whole image instead of only the
+    /// tiles that changed. Set for the first frame of a session and by the
+    /// periodic rescan, so content that is already on screen — and stays there —
+    /// is analyzed rather than waiting for a pixel to change.
+    private var scansNextFrameInFull = true
 
     init(
         sourceName: String,
@@ -590,14 +608,21 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
         guard let pixelBuffer = sampleBuffer.imageBuffer,
               let frame = LuminanceFrame(pixelBuffer: pixelBuffer) else { return }
         let result = detector.analyze(frame)
-        let normalizedRectangles = result.rectangles.map { rectangle in
-            CGRect(
-                x: rectangle.minX / Double(frame.width),
-                y: rectangle.minY / Double(frame.height),
-                width: rectangle.width / Double(frame.width),
-                height: rectangle.height / Double(frame.height)
-            )
-        }
+        // A baseline frame reports no rectangles because there is nothing to
+        // compare against yet, so without this the very first frame of a
+        // session — and every forced rescan — would emit no OCR at all.
+        let scansInFull = scansNextFrameInFull
+        scansNextFrameInFull = false
+        let normalizedRectangles = scansInFull
+            ? [CGRect(x: 0, y: 0, width: 1, height: 1)]
+            : result.rectangles.map { rectangle in
+                CGRect(
+                    x: rectangle.minX / Double(frame.width),
+                    y: rectangle.minY / Double(frame.height),
+                    width: rectangle.width / Double(frame.width),
+                    height: rectangle.height / Double(frame.height)
+                )
+            }
         let report = ChangedRegionReport(
             sourceName: sourceName,
             kind: result.kind,
@@ -637,6 +662,17 @@ private final class CaptureFrameProcessor: NSObject, SCStreamOutput, @unchecked 
         queue.sync {
             detector.clear()
             lastComparisonTime = -.infinity
+            scansNextFrameInFull = true
+        }
+    }
+
+    /// Re-scans the whole frame on the next capture without discarding the
+    /// comparison baseline, so incremental change detection keeps working
+    /// between rescans.
+    func scanNextFrameInFull() {
+        queue.sync {
+            lastComparisonTime = -.infinity
+            scansNextFrameInFull = true
         }
     }
 }

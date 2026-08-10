@@ -17,6 +17,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var availableDisplays: [CaptureDisplayOption] = []
     @Published private(set) var latestChangeReport: ChangedRegionReport?
+    @Published private(set) var notificationPermissionState: NotificationPermissionState = .unknown
+    @Published private(set) var lastNotificationDeliveryFailure: String?
+    @Published private(set) var lastScreenScanAt: Date?
     @Published private(set) var latestBrokerRoute: InputBrokerRoute?
     @Published private(set) var latestDiagnostics: BrokerDiagnostics?
     @Published private(set) var captureSelection = CaptureSelectionSnapshot.empty
@@ -31,6 +34,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var audioProgress = 0.0
     @Published private(set) var importedAudioSession: ImportedAudioSession?
     @Published private(set) var audioErrorMessage: String?
+    @Published private(set) var microphoneLastError: MicrophoneCaptureError?
     @Published private(set) var latestASRDiagnostics: ASRDiagnostics?
     @Published private(set) var isAnalyzingTranscript = false
     @Published private(set) var microphoneState: MicrophoneSessionState = .idle
@@ -39,6 +43,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var microphoneTranscriptionState = "Waiting for speech"
     @Published private(set) var microphoneRiskState = "No risk signals yet"
     @Published private(set) var microphoneAnalysisResult: ScamAnalysisResult?
+    /// The verdict from the call session that just ended, kept on screen after
+    /// Stop so the finding can still be read instead of vanishing with the
+    /// session. Only the verdict and its quoted evidence survive: the
+    /// transcript, ring buffer, and audio are still wiped on stop.
+    @Published private(set) var lastCallAnalysisResult: ScamAnalysisResult?
     @Published private(set) var isLocalASRActive = false
     @Published private(set) var isLocalVishingAnalysisActive = false
     @Published private(set) var audioChunkCount = 0
@@ -79,12 +88,17 @@ final class AppModel: ObservableObject {
     private var browserBridgeServices: [SafariAppBridgeService] = []
     private var ocrTask: Task<Void, Never>?
     private var ocrTaskID: UUID?
+    private let screenRescanInterval: TimeInterval
+    private var rescanHeartbeatTask: Task<Void, Never>?
     private var timedPauseTask: Task<Void, Never>?
     private var browserConnectionExpiryTasks: [String: Task<Void, Never>] = [:]
     private var activationObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
     private var audioTask: Task<Void, Never>?
     private var vishingTask: Task<Void, Never>?
+    /// A transcript window arrived while an analysis was still running; the
+    /// newest transcript is analyzed once that analysis returns.
+    private var pendingVishingAnalysis = false
     private var microphoneTask: Task<Void, Never>?
     private var microphoneTimerTask: Task<Void, Never>?
     private var audioHealthTask: Task<Void, Never>?
@@ -159,8 +173,10 @@ final class AppModel: ObservableObject {
         localInferencePreparer: (() async throws -> Void)? = nil,
         languageDefaults: UserDefaults = .standard,
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
-        browserConnectionLifetime: TimeInterval = 60
+        browserConnectionLifetime: TimeInterval = 60,
+        screenRescanInterval: TimeInterval = 12
     ) {
+        self.screenRescanInterval = screenRescanInterval
         let policy = ApplicationPrivacyPolicy(
             defaults: languageDefaults,
             ownBundleIdentifier: ownBundleIdentifier
@@ -196,6 +212,15 @@ final class AppModel: ObservableObject {
         self.ocrService = ocrService
         self.inputBroker = inputBroker ?? InputBroker(
             stage2Client: client,
+            // Tuned below the broker defaults (30s/8s) so the periodic
+            // full-rescan heartbeat re-analyzes a still-visible threat every
+            // cycle: duplicateWindow stays under the heartbeat interval, and a
+            // short Stage-2 cooldown keeps new popups demo-snappy while still
+            // protecting the local sidecar from frame-rate hammering.
+            configuration: InputBroker.Configuration(
+                duplicateWindow: 10,
+                stage2Cooldown: 3
+            ),
             prepareStage2: {
                 if let inferenceSidecar {
                     try await inferenceSidecar.start()
@@ -272,6 +297,7 @@ final class AppModel: ObservableObject {
         audioTask?.cancel()
         audioHealthTask?.cancel()
         vishingTask?.cancel()
+        pendingVishingAnalysis = false
         microphoneTask?.cancel()
         microphoneTimerTask?.cancel()
         microphoneCapture.stop()
@@ -396,6 +422,7 @@ final class AppModel: ObservableObject {
         }
         guard permissionGranted else {
             microphoneState = .failed
+            microphoneLastError = .permissionDenied
             audioErrorMessage = MicrophoneCaptureError.permissionDenied.localizedDescription
             return
         }
@@ -407,6 +434,9 @@ final class AppModel: ObservableObject {
         microphoneState = .starting
         beginAudioFileAudit()
         audioErrorMessage = nil
+        microphoneLastError = nil
+        // A new session replaces the retained verdict from the previous one.
+        lastCallAnalysisResult = nil
         microphoneElapsedSeconds = 0
         microphoneTranscript = []
         microphoneTranscriptionState = "Preparing local speech recognition"
@@ -500,9 +530,11 @@ final class AppModel: ObservableObject {
             Task { await audioClient.cancel(requestID: requestID, sessionID: sessionID) }
         }
         vishingTask?.cancel()
+        pendingVishingAnalysis = false
         vishingTask = nil
         microphoneCapture.onPCMBuffer = nil
         microphoneCapture.onFailure = nil
+        if let analysis = microphoneAnalysisResult { lastCallAnalysisResult = analysis }
         clearMicrophoneSensitiveState()
         microphoneElapsedSeconds = 0
         isLocalASRActive = false
@@ -513,7 +545,10 @@ final class AppModel: ObservableObject {
         microphoneTranscriptionState = "Stopped; temporary microphone data cleared"
         microphoneRiskState = "No risk signals yet"
         microphoneState = error == nil ? .stopped : .failed
-        if let error { audioErrorMessage = error.localizedDescription }
+        if let error {
+            audioErrorMessage = error.localizedDescription
+            microphoneLastError = error
+        }
         endAudioFileAudit()
     }
 
@@ -527,6 +562,7 @@ final class AppModel: ObservableObject {
         audioHealthTask = nil
         microphoneCapture.onPCMBuffer = nil
         microphoneCapture.onFailure = nil
+        if let analysis = microphoneAnalysisResult { lastCallAnalysisResult = analysis }
         clearMicrophoneSensitiveState()
         microphoneElapsedSeconds = 0
         isLocalASRActive = false
@@ -536,7 +572,12 @@ final class AppModel: ObservableObject {
         audioBackpressureCount = 0
         microphoneState = .failed
         audioErrorMessage = error.localizedDescription
+        microphoneLastError = error
         endAudioFileAudit()
+    }
+
+    func openMicrophoneSettings() {
+        microphonePermission.openSystemSettings()
     }
 
     private func processMicrophoneWindows() async {
@@ -591,7 +632,7 @@ final class AppModel: ObservableObject {
                 await MainActor.run { [weak self] in
                     guard let self, self.microphoneSessionID == sessionID else { return }
                     let additions = self.microphoneDeduplicator.append(segments)
-                    self.microphoneTranscript.append(contentsOf: additions.map(EditableTranscriptSegment.init))
+                    self.appendToMicrophoneTranscript(additions)
                     self.pruneMicrophoneTranscriptWindow()
                     self.microphoneTranscriptionState = additions.isEmpty ? "Listening locally" : "Partial transcript updated"
                     if !additions.isEmpty { self.analyzeLiveVishing(sessionID: sessionID) }
@@ -610,7 +651,15 @@ final class AppModel: ObservableObject {
 
     private func analyzeLiveVishing(sessionID: UUID) {
         guard let client = vishingClient, !microphoneTranscript.isEmpty else { return }
-        vishingTask?.cancel()
+        // A Stage 2 analysis takes several seconds, while a new transcript
+        // window arrives every few seconds. Cancelling the running analysis for
+        // each new window meant it was always restarted before it could finish,
+        // so a live call never produced a verdict. A running analysis is left
+        // alone and the newest transcript is analyzed once it returns.
+        guard vishingTask == nil else {
+            pendingVishingAnalysis = true
+            return
+        }
         isLocalVishingAnalysisActive = true
         let segments = microphoneTranscript.map { segment in
             ASRTranscriptSegment(text: segment.text, startSeconds: segment.startSeconds, endSeconds: segment.endSeconds, confidence: segment.confidence, detectedLanguage: segment.detectedLanguage)
@@ -626,7 +675,11 @@ final class AppModel: ObservableObject {
                 self.microphoneRiskState = response.gateResult.firedCategories.isEmpty
                     ? "No risk signals yet"
                     : response.gateResult.firedCategories.map(\.rawValue).joined(separator: ", ")
-                self.microphoneAnalysisResult = response.analysisResult
+                // A later window that does not escalate on its own must not
+                // erase a verdict the call has already earned.
+                if let analysis = response.analysisResult {
+                    self.microphoneAnalysisResult = analysis
+                }
             } catch is CancellationError {
             } catch {
                 guard self.microphoneSessionID == sessionID else { return }
@@ -636,6 +689,10 @@ final class AppModel: ObservableObject {
             if self.microphoneSessionID == sessionID {
                 self.isLocalVishingAnalysisActive = false
                 self.vishingTask = nil
+                if self.pendingVishingAnalysis {
+                    self.pendingVishingAnalysis = false
+                    self.analyzeLiveVishing(sessionID: sessionID)
+                }
             }
         }
     }
@@ -644,6 +701,26 @@ final class AppModel: ObservableObject {
         guard let latestEnd = microphoneTranscript.last?.endSeconds else { return }
         let minimumStart = max(0, latestEnd - audioPrivacyLimits.transcriptWindowSeconds)
         microphoneTranscript.removeAll { $0.endSeconds < minimumStart }
+    }
+
+    /// Appends live segments on a single non-overlapping timeline.
+    ///
+    /// Capture windows overlap by design, so consecutive windows report times
+    /// that run backwards over each other. A transcript whose segments overlap
+    /// is rejected as inconsistent before it ever reaches the model, which made
+    /// live speech return "insufficient evidence" for content that analyzed
+    /// correctly when pasted.
+    private func appendToMicrophoneTranscript(_ additions: [ASRTranscriptSegment]) {
+        for addition in additions {
+            let earliestStart = microphoneTranscript.last?.endSeconds ?? 0
+            let aligned = addition.startingNoEarlierThan(earliestStart)
+            microphoneTranscript.append(EditableTranscriptSegment(aligned))
+        }
+    }
+
+    /// Discards the verdict kept on screen after a call session ended.
+    func clearLastCallAnalysis() {
+        lastCallAnalysisResult = nil
     }
 
     private func clearMicrophoneSensitiveState() {
@@ -794,6 +871,7 @@ final class AppModel: ObservableObject {
         audioTask?.cancel()
         audioTask = nil
         vishingTask?.cancel()
+        pendingVishingAnalysis = false
         vishingTask = nil
         audioHealthTask?.cancel()
         audioHealthTask = nil
@@ -825,6 +903,7 @@ final class AppModel: ObservableObject {
         audioTask?.cancel()
         audioTask = nil
         vishingTask?.cancel()
+        pendingVishingAnalysis = false
         vishingTask = nil
         audioHealthTask?.cancel()
         audioHealthTask = nil
@@ -966,6 +1045,7 @@ final class AppModel: ObservableObject {
         if importedAudioSession != nil || isAudioBusy || isAnalyzingTranscript {
             audioTask?.cancel()
             vishingTask?.cancel()
+            pendingVishingAnalysis = false
             clearAudioSessionData(
                 state: .failed,
                 errorMessage: AudioImportError.sidecarFailure.localizedDescription
@@ -1153,6 +1233,8 @@ final class AppModel: ObservableObject {
         stopMicrophoneAnalysis()
         timedPauseTask?.cancel()
         timedPauseTask = nil
+        stopRescanHeartbeat()
+        threatNotifier.dismissActiveAlert()
         cancelOCR()
         monitoringSessionActive = false
         capturePaused = false
@@ -1165,8 +1247,10 @@ final class AppModel: ObservableObject {
         latestChangeReport = nil
         latestBrokerRoute = nil
         latestDiagnostics = nil
-        result = nil
-        analysisNotice = nil
+        lastScreenScanAt = nil
+        // The finding stays readable after Stop instead of disappearing with
+        // the session. Everything the verdict was derived from — screenshots,
+        // OCR text, broker state — is still discarded below.
         currentApplicationBundleID = nil
         currentApplicationName = nil
         currentWebsiteOrigin = nil
@@ -1174,7 +1258,9 @@ final class AppModel: ObservableObject {
         pausedWebsiteOrigins.removeAll(keepingCapacity: false)
         await captureCoordinator.stop()
         await inputBroker.clearTransientState()
-        retentionState = .cleared
+        // Reported honestly: a retained verdict still holds quoted evidence in
+        // memory, so this is not a fully cleared state.
+        retentionState = result == nil ? .cleared : .transientMemoryOnly
     }
 
     func loadAvailableDisplays() async {
@@ -1208,7 +1294,17 @@ final class AppModel: ObservableObject {
     }
 
     func requestNotificationAuthorizationIfNeeded() async {
-        await threatNotifier.requestAuthorizationIfNeeded()
+        notificationPermissionState = await threatNotifier.requestAuthorizationIfNeeded()
+    }
+
+    func openNotificationSettings() {
+        let bundleID = Bundle.main.bundleIdentifier ?? "harrisonwang.ScamTriage"
+        let paneURL = URL(
+            string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)"
+        )
+        let fallbackURL = URL(string: "x-apple.systempreferences:com.apple.preference.notifications")
+        guard let url = paneURL ?? fallbackURL else { return }
+        NSWorkspace.shared.open(url)
     }
 
     /// Starts the local inference sidecar before it is needed.
@@ -1403,8 +1499,10 @@ final class AppModel: ObservableObject {
             retentionState = .transientMemoryOnly
             errorMessage = nil
             showsCaptureSelection = false
-            Task { [threatNotifier] in
-                await threatNotifier.requestAuthorizationIfNeeded()
+            startRescanHeartbeat()
+            Task { [weak self, threatNotifier] in
+                let state = await threatNotifier.requestAuthorizationIfNeeded()
+                self?.notificationPermissionState = state
             }
         case let .selectionChanged(selection):
             captureSelection = selection
@@ -1435,6 +1533,7 @@ final class AppModel: ObservableObject {
             cancelOCR()
             timedPauseTask?.cancel()
             timedPauseTask = nil
+            stopRescanHeartbeat()
             monitoringSessionActive = false
             capturePaused = false
             pauseReason = nil
@@ -1453,6 +1552,7 @@ final class AppModel: ObservableObject {
         cancelOCR()
         timedPauseTask?.cancel()
         timedPauseTask = nil
+        stopRescanHeartbeat()
         monitoringSessionActive = false
         capturePaused = false
         pauseReason = nil
@@ -1496,6 +1596,7 @@ final class AppModel: ObservableObject {
                 recognitionLanguages: []
             )
             guard !Task.isCancelled, monitoringSessionActive, !capturePaused else { return }
+            lastScreenScanAt = Date()
             guard !ocr.recognizedText.isEmpty else {
                 if result == nil {
                     analysisNotice = AnalysisNotice(
@@ -1564,10 +1665,20 @@ final class AppModel: ObservableObject {
                 capturePaused: capturePaused
             ) {
                 let applicationName = currentApplicationName
-                Task { [threatNotifier] in
-                    await threatNotifier.deliverSuspiciousScreenAlert(
+                Task { [weak self, threatNotifier] in
+                    let outcome = await threatNotifier.deliverSuspiciousScreenAlert(
                         applicationName: applicationName
                     )
+                    guard let self else { return }
+                    switch outcome {
+                    case .delivered, .throttled:
+                        self.notificationPermissionState = .authorized
+                        self.lastNotificationDeliveryFailure = nil
+                    case .notAuthorized:
+                        self.notificationPermissionState = .denied
+                    case let .failed(message):
+                        self.lastNotificationDeliveryFailure = message
+                    }
                 }
             }
         } else {
@@ -1683,6 +1794,31 @@ final class AppModel: ObservableObject {
         ocrTask?.cancel()
         ocrTask = nil
         ocrTaskID = nil
+    }
+
+    /// Periodically forces a full re-scan of the watched content so a threat
+    /// that stays on screen keeps being re-detected (and re-notified) instead
+    /// of only being analyzed once by the change-triggered pipeline. The task
+    /// stays alive across pauses; the guard simply skips those ticks.
+    private func startRescanHeartbeat() {
+        stopRescanHeartbeat()
+        guard screenRescanInterval > 0 else { return }
+        let interval = screenRescanInterval
+        rescanHeartbeatTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled else { return }
+                guard let self else { return }
+                guard self.monitoringSessionActive, !self.capturePaused,
+                      self.ocrTask == nil else { continue }
+                self.captureCoordinator.forceFullRescan()
+            }
+        }
+    }
+
+    private func stopRescanHeartbeat() {
+        rescanHeartbeatTask?.cancel()
+        rescanHeartbeatTask = nil
     }
 }
 

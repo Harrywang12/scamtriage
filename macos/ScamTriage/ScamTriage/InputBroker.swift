@@ -148,7 +148,11 @@ actor InputBroker: InputBrokering {
 
         if let previous = duplicateTimestamps[duplicateIdentity],
            receivedAt.timeIntervalSince(previous) < configuration.duplicateWindow {
-            duplicateTimestamps[duplicateIdentity] = receivedAt
+            // The timestamp deliberately is not refreshed here. Sliding it on
+            // every suppressed frame kept content that stays on screen — with
+            // any incidental pixel change nearby — permanently inside the
+            // duplicate window, so a persistent threat was analyzed once and
+            // never re-reported. The window now runs from the last analysis.
             return outcome(
                 event: routedEvent,
                 gateResult: gateResult,
